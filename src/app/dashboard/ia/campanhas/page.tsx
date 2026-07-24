@@ -140,64 +140,63 @@ export default function CampaignsPage() {
 
   return (
     <div className="p-8">
-      <header className="flex justify-between items-center mb-8">
+        <header className="flex justify-between items-center mb-8">
           <div>
-            <h1 className="text-3xl font-bold flex items-center gap-2">
-              <Megaphone className="text-emerald-500" />
-              Gestão de Múltiplos Produtos
-            </h1>
-            <p className="text-zinc-400 mt-1">Crie personas e prompts específicos para cada produto no mesmo WhatsApp.</p>
+            <h1 className="text-3xl font-black text-slate-900 tracking-tight">Gestão de Múltiplos Produtos</h1>
+            <p className="text-slate-500 text-sm mt-1">Crie personas e prompts específicos para cada produto no mesmo WhatsApp.</p>
           </div>
-          <button 
-            onClick={() => {
-                setIsEditing(null)
-                setNewName('')
-                setNewTrigger('')
-                setNewPrompt('')
-                setNewInstanceId('')
-                setIsAdding(true)
-            }}
-            className="bg-emerald-600 hover:bg-emerald-500 text-white px-4 py-2 rounded-lg flex items-center gap-2 transition-all shadow-lg shadow-emerald-900/20"
-          >
-            <Plus size={20} />
-            Nova Campanha
-          </button>
-          <Link 
-            href="/dashboard/ia/campanhas/desempenho"
-            className="bg-zinc-900 hover:bg-zinc-800 text-white px-4 py-2 rounded-lg flex items-center gap-2 border border-zinc-800 transition-all"
-          >
-            <BarChart3 size={20} className="text-emerald-500" />
-            Ver Desempenho
-          </Link>
+          <div className="flex gap-3">
+            <button 
+              onClick={() => {
+                  setIsEditing(null)
+                  setNewName('')
+                  setNewTrigger('')
+                  setNewPrompt('')
+                  setNewInstanceId('')
+                  setIsAdding(true)
+              }}
+              className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-4 py-2.5 rounded-xl flex items-center gap-2 transition-all shadow-md text-sm"
+            >
+              <Plus size={18} />
+              Nova Campanha
+            </button>
+            <Link 
+              href="/dashboard/ia/campanhas/desempenho"
+              className="bg-white hover:bg-slate-50 text-slate-700 font-semibold px-4 py-2.5 rounded-xl flex items-center gap-2 border border-slate-200 transition-all text-sm shadow-sm"
+            >
+              <BarChart3 size={18} className="text-emerald-600" />
+              Ver Desempenho
+            </Link>
+          </div>
         </header>
 
         {isAdding && (
-          <div className="bg-zinc-900 border border-zinc-800 p-6 rounded-xl mb-8 animate-in fade-in slide-in-from-top-4 duration-300">
-            <h3 className="text-lg font-semibold mb-4 text-emerald-400">
+          <div className="bg-white border border-slate-200 p-6 rounded-2xl mb-8 animate-in fade-in slide-in-from-top-4 duration-300 shadow-sm text-slate-900">
+            <h3 className="text-lg font-bold mb-4 text-emerald-600">
                 {isEditing ? 'Editar Configuração do Produto' : 'Configurar Novo Produto'}
             </h3>
             <div className="grid grid-cols-2 gap-4">
               <div>
-                <label className="block text-sm text-zinc-400 mb-1">Nome do Produto/Persona</label>
+                <label className="block text-xs font-bold text-slate-600 mb-1">Nome do Produto/Persona</label>
                 <input 
                   value={newName} onChange={e => setNewName(e.target.value)}
-                  className="w-full bg-zinc-950 border border-zinc-800 rounded-lg p-2 focus:border-emerald-500 outline-none"
+                  className="w-full bg-slate-50 border border-slate-200 text-slate-900 placeholder:text-slate-400 rounded-xl p-2.5 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 outline-none text-sm"
                   placeholder="Ex: Liso Mágico"
                 />
               </div>
               <div>
-                <label className="block text-sm text-zinc-400 mb-1">Frase de Gatilho (Mensagem enviada pelo cliente)</label>
+                <label className="block text-xs font-bold text-slate-600 mb-1">Frase de Gatilho (Mensagem enviada pelo cliente)</label>
                 <input 
                   value={newTrigger} onChange={e => setNewTrigger(e.target.value)}
-                  className="w-full bg-zinc-950 border border-zinc-800 rounded-lg p-2 focus:border-emerald-500 outline-none"
+                  className="w-full bg-slate-50 border border-slate-200 text-slate-900 placeholder:text-slate-400 rounded-xl p-2.5 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 outline-none text-sm"
                   placeholder="Ex: Quero o Liso Mágico"
                 />
               </div>
               <div className="col-span-2">
-                <label className="block text-sm text-zinc-400 mb-1">Selecione o WhatsApp</label>
+                <label className="block text-xs font-bold text-slate-600 mb-1">Selecione o WhatsApp</label>
                 <select 
                   value={newInstanceId} onChange={e => setNewInstanceId(e.target.value)}
-                  className="w-full bg-zinc-950 border border-zinc-800 rounded-lg p-2 focus:border-emerald-500 outline-none"
+                  className="w-full bg-slate-50 border border-slate-200 text-slate-900 rounded-xl p-2.5 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 outline-none text-sm cursor-pointer"
                 >
                   <option value="">Selecione uma instância conectada...</option>
                   {instances.map(i => (
@@ -209,19 +208,19 @@ export default function CampaignsPage() {
                 </select>
               </div>
               <div className="col-span-2">
-                <label className="block text-sm text-zinc-400 mb-1">Instrução da IA (Prompt Específico deste Produto)</label>
+                <label className="block text-xs font-bold text-slate-600 mb-1">Instrução da IA (Prompt Específico deste Produto)</label>
                 <textarea 
                   value={newPrompt} onChange={e => setNewPrompt(e.target.value)}
-                  className="w-full bg-zinc-950 border border-zinc-800 rounded-lg p-3 h-32 focus:border-emerald-500 outline-none"
+                  className="w-full bg-slate-50 border border-slate-200 text-slate-900 placeholder:text-slate-400 rounded-xl p-3 h-32 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 outline-none text-sm"
                   placeholder="Você é uma vendedora especialista no produto X. Suas regras são..."
                 />
               </div>
             </div>
             <div className="flex justify-end gap-3 mt-6">
-              <button onClick={() => { setIsAdding(false); setIsEditing(null); }} className="text-zinc-400 hover:text-white transition-colors">Cancelar</button>
+              <button onClick={() => { setIsAdding(false); setIsEditing(null); }} className="text-slate-500 hover:text-slate-800 transition-colors font-semibold text-sm">Cancelar</button>
               <button 
                 onClick={handleAdd}
-                className="bg-emerald-600 hover:bg-emerald-500 px-6 py-2 rounded-lg font-semibold"
+                className="bg-emerald-600 hover:bg-emerald-700 text-white px-6 py-2.5 rounded-xl font-bold text-sm"
               >
                 {isEditing ? 'Salvar Alterações' : 'Salvar Configuração'}
               </button>
@@ -230,49 +229,49 @@ export default function CampaignsPage() {
         )}
 
         {loading ? (
-          <div className="flex flex-col items-center justify-center h-64 text-zinc-500">
-            <Loader2 className="animate-spin mb-2" />
+          <div className="flex flex-col items-center justify-center h-64 text-slate-400">
+            <Loader2 className="animate-spin mb-2 text-emerald-600" />
             Carregando campanhas...
           </div>
         ) : campaigns.length === 0 ? (
-          <div className="text-center py-20 bg-zinc-900/30 rounded-2xl border border-dashed border-zinc-800">
-            <Megaphone size={48} className="mx-auto mb-4 text-zinc-700" />
-            <p className="text-zinc-400">Nenhuma campanha multi-produto cadastrada.</p>
+          <div className="text-center py-20 bg-white rounded-2xl border border-dashed border-slate-300 shadow-sm">
+            <Megaphone size={48} className="mx-auto mb-4 text-slate-300" />
+            <p className="text-slate-500 font-medium">Nenhuma campanha multi-produto cadastrada.</p>
           </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             {campaigns.map(camp => (
-              <div key={camp.id} className="bg-zinc-900 border border-zinc-800 p-6 rounded-xl hover:border-emerald-900/50 transition-all group">
+              <div key={camp.id} className="bg-white border border-slate-200 p-6 rounded-2xl shadow-sm hover:border-emerald-300 transition-all group">
                 <div className="flex justify-between items-start mb-4">
                   <div>
-                    <h3 className="text-xl font-bold text-emerald-400">{camp.name}</h3>
-                    <span className="text-xs bg-emerald-900/30 text-emerald-400 px-2 py-1 rounded mt-1 inline-block">
+                    <h3 className="text-xl font-black text-slate-900">{camp.name}</h3>
+                    <span className="text-xs bg-emerald-50 text-emerald-700 border border-emerald-200 font-semibold px-2.5 py-1 rounded-full mt-1.5 inline-block">
                       Instância: {instances.find(i => i.id === camp.instance_id)?.display_name || 'Desconectada'}
                     </span>
                   </div>
                   <div className="flex gap-2">
-                    <button onClick={() => startEdit(camp)} className="p-2 text-zinc-500 hover:text-emerald-400 hover:bg-emerald-400/10 rounded-lg transition-all">
+                    <button onClick={() => startEdit(camp)} className="p-2 text-slate-400 hover:text-emerald-600 hover:bg-emerald-50 rounded-lg transition-all border border-transparent hover:border-emerald-200">
                       <Edit3 size={18} />
                     </button>
-                    <button onClick={() => handleDelete(camp.id)} className="p-2 text-zinc-500 hover:text-red-400 hover:bg-red-400/10 rounded-lg transition-all">
+                    <button onClick={() => handleDelete(camp.id)} className="p-2 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-all border border-transparent hover:border-rose-200">
                       <Trash2 size={18} />
                     </button>
                   </div>
                 </div>
                 
-                <div className="space-y-4">
-                  <div className="bg-zinc-950 p-3 rounded-lg border border-zinc-800">
-                    <p className="text-xs uppercase text-zinc-500 font-bold mb-1">Gatilho da Mensagem</p>
-                    <p className="text-sm italic text-zinc-300">"{camp.trigger_phrase}"</p>
+                <div className="space-y-3">
+                  <div className="bg-slate-50 p-3 rounded-xl border border-slate-200">
+                    <p className="text-xs uppercase text-slate-500 font-bold mb-1">Gatilho da Mensagem</p>
+                    <p className="text-sm italic text-slate-800 font-medium">"{camp.trigger_phrase}"</p>
                   </div>
-                  <div className="bg-zinc-950 p-3 rounded-lg border border-zinc-800">
-                    <p className="text-xs uppercase text-zinc-500 font-bold mb-1">Instrução de Venda</p>
-                    <p className="text-sm text-zinc-400 line-clamp-3">{camp.system_prompt}</p>
+                  <div className="bg-slate-50 p-3 rounded-xl border border-slate-200">
+                    <p className="text-xs uppercase text-slate-500 font-bold mb-1">Instrução de Venda</p>
+                    <p className="text-sm text-slate-600 line-clamp-3">{camp.system_prompt}</p>
                   </div>
                 </div>
 
-                <div className="mt-6 flex items-center gap-2 text-xs text-zinc-500 bg-zinc-950/50 p-2 rounded border border-zinc-800/50">
-                  <AlertCircle size={14} className="text-emerald-500" />
+                <div className="mt-5 flex items-center gap-2 text-xs text-emerald-700 bg-emerald-50 p-2.5 rounded-xl border border-emerald-200 font-semibold">
+                  <AlertCircle size={14} className="text-emerald-600" />
                   <span>Ativa e monitorando mensagens.</span>
                 </div>
               </div>

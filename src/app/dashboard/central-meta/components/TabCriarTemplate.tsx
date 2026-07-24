@@ -99,29 +99,29 @@ export function TabCriarTemplate({ onSuccess }: { onSuccess: () => void }) {
                                 onChange={e => setName(e.target.value.toLowerCase().replace(/\s/g, '_').replace(/[^a-z0-9_]/g, ''))}
                                 placeholder="ex: recuperacao_pedido"
                                 className={cn(
-                                    "w-full px-4 py-2.5 bg-black/20 border rounded-xl text-sm text-white outline-none transition-all",
-                                    name && !isNameValid ? "border-red-500/50" : "border-white/10 focus:border-purple-500/50"
+                                    "w-full px-4 py-2.5 bg-white border rounded-xl text-sm text-slate-900 outline-none transition-all",
+                                    name && !isNameValid ? "border-red-400" : "border-slate-200 focus:border-purple-500/50"
                                 )}
                             />
-                            <p className="text-[10px] text-gray-500 ml-1">Apenas minúsculas, números e underscores.</p>
+                            <p className="text-[10px] text-slate-500 ml-1">Apenas minúsculas, números e underscores.</p>
                         </div>
 
                         <div className="grid grid-cols-2 gap-4">
                             <div className="space-y-2">
-                                <label className="text-xs font-medium text-gray-400 ml-1">Categoria</label>
+                                <label className="text-xs font-medium text-slate-500 ml-1">Categoria</label>
                                 <select 
                                     value={category}
                                     onChange={e => setCategory(e.target.value)}
-                                    className="w-full px-4 py-2.5 bg-[#0b141a] border border-white/10 rounded-xl text-sm text-white outline-none focus:border-purple-500/50 appearance-none cursor-pointer"
+                                    className="w-full px-4 py-2.5 bg-white border border-slate-200 rounded-xl text-sm text-slate-900 outline-none focus:border-purple-500/50 appearance-none cursor-pointer"
                                 >
-                                    <option value="MARKETING" className="bg-[#1f2c34] text-white">Marketing</option>
-                                    <option value="UTILITY" className="bg-[#1f2c34] text-white">Utilidade</option>
-                                    <option value="AUTHENTICATION" className="bg-[#1f2c34] text-white">Autenticação</option>
+                                    <option value="MARKETING">Marketing</option>
+                                    <option value="UTILITY">Utilidade</option>
+                                    <option value="AUTHENTICATION">Autenticação</option>
                                 </select>
                             </div>
                             <div className="space-y-2">
-                                <label className="text-xs font-medium text-gray-400 ml-1">Idioma</label>
-                                <div className="w-full px-4 py-2.5 bg-black/20 border border-white/5 rounded-xl text-sm text-gray-500 cursor-not-allowed">
+                                <label className="text-xs font-medium text-slate-500 ml-1">Idioma</label>
+                                <div className="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm text-slate-400 cursor-not-allowed">
                                     Português (BR)
                                 </div>
                             </div>

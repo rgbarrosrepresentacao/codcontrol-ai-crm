@@ -48,3 +48,5 @@ full_audit.js
 tmp_audit_users.js
 tmp_fix_users.js
 COOLIFY_ENV_VARS.txt
+.env.migration
+

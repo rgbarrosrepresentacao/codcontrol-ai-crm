@@ -24,6 +24,7 @@
     "node-fetch": "^3.3.2",
     "nodemailer": "^8.0.4",
     "openai": "^6.34.0",
+    "pg": "^8.22.0",
     "qrcode.react": "^4.2.0",
     "react": "19.2.3",
     "react-dom": "19.2.3",

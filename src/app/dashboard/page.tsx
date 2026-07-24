@@ -99,48 +99,48 @@ export default async function DashboardPage() {
             {/* ── HEADER ──────────────────────────────────────────────────── */}
             <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
                 <div>
-                    <div className="flex items-center gap-2 mb-2">
-                        <span className="px-2 py-0.5 bg-primary/10 border border-primary/20 rounded-md text-[10px] font-bold text-primary uppercase tracking-widest">
+                    <div className="flex items-center gap-2 mb-1.5">
+                        <span className="px-2.5 py-0.5 bg-teal-50 border border-teal-200/80 rounded-md text-[10px] font-extrabold text-teal-700 uppercase tracking-widest">
                             Dashboard Performance
                         </span>
-                        <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                        <span className="text-[10px] text-muted-foreground font-medium uppercase tracking-tighter">
+                        <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+                        <span className="text-[10px] text-slate-500 font-bold uppercase tracking-wider">
                             Monitor em Tempo Real
                         </span>
                     </div>
-                    <h1 className="text-3xl font-black text-foreground tracking-tight">
+                    <h1 className="text-3xl font-extrabold text-slate-900 tracking-tight">
                         Olá, {profile?.name?.split(' ')[0] || 'usuário'} <span className="animate-float inline-block">👋</span>
                     </h1>
-                    <p className="text-muted-foreground text-sm font-medium mt-0.5">
-                        {formatDate(new Date())} — Seu painel de atendimento
+                    <p className="text-slate-500 text-sm font-medium mt-1">
+                        {formatDate(new Date())} — Visão geral de seu negócio em tempo real
                     </p>
                 </div>
 
                 <div className="flex items-center gap-3">
                     <div className="hidden md:flex flex-col text-right">
-                        <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest">Status</span>
+                        <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Status</span>
                         <div className="flex items-center gap-1.5 justify-end">
-                            <div className="w-2 h-2 rounded-full bg-primary shadow-[0_0_8px_hsl(var(--primary))]" />
-                            <span className="text-xs font-bold text-foreground">Operacional</span>
+                            <div className="w-2 h-2 rounded-full bg-emerald-500 shadow-sm" />
+                            <span className="text-xs font-bold text-slate-900">Operacional</span>
                         </div>
                     </div>
-                    <div className="px-4 py-2.5 bg-zinc-900 border border-border/50 rounded-2xl flex items-center gap-2.5">
+                    <div className="px-4 py-2.5 bg-white border border-slate-200 shadow-sm rounded-2xl flex items-center gap-2.5">
                         {(!isAdmin && subscriptionStatus !== 'active' && trialEndsAt) ? (
                             <>
-                                <AlertCircle className="w-4 h-4 text-orange-400 shrink-0" />
+                                <AlertCircle className="w-4 h-4 text-amber-500 shrink-0" />
                                 <div>
-                                    <div className="text-xs font-bold text-orange-400 leading-none">Modo Teste</div>
-                                    <div className="text-[10px] text-muted-foreground mt-0.5">
+                                    <div className="text-xs font-bold text-amber-700 leading-none">Modo Teste</div>
+                                    <div className="text-[10px] text-slate-400 font-medium mt-0.5">
                                         Expira {new Date(trialEndsAt).toLocaleDateString('pt-BR')}
                                     </div>
                                 </div>
                             </>
                         ) : (
                             <>
-                                <Zap className="w-4 h-4 text-primary shrink-0" />
+                                <Zap className="w-4 h-4 text-teal-600 shrink-0" />
                                 <div>
-                                    <div className="text-xs font-bold text-primary leading-none">Plano {planName}</div>
-                                    <div className="text-[10px] text-muted-foreground mt-0.5">Ativo</div>
+                                    <div className="text-xs font-bold text-teal-700 leading-none">Plano {planName}</div>
+                                    <div className="text-[10px] text-slate-400 font-medium mt-0.5">Ativo</div>
                                 </div>
                             </>
                         )}
@@ -150,13 +150,13 @@ export default async function DashboardPage() {
 
             {/* ── SEÇÃO 1: KPIs ────────────────────────────────────────────── */}
             <div className="grid grid-cols-2 sm:grid-cols-4 xl:grid-cols-7 gap-3">
-                <MetricCard label="Iniciadas Hoje" value={tConvs} icon={MessageCircle} color="from-emerald-500/20 to-teal-500/20" textColor="text-emerald-400" trend={convGrowth} animationDelay="0s" />
-                <MetricCard label="Ativas no CRM" value={openConversations} icon={Users} color="from-purple-500/20 to-pink-500/20" textColor="text-purple-400" description="Em aberto" animationDelay="0.04s" />
-                <MetricCard label="Finalizadas" value={tClosed} icon={CheckCircle2} color="from-blue-500/20 to-indigo-500/20" textColor="text-blue-400" animationDelay="0.08s" />
-                <MetricCard label="Recebidas" value={tMsgRec} icon={MessageSquare} color="from-orange-500/20 to-amber-500/20" textColor="text-orange-400" trend={msgRecGrowth} animationDelay="0.12s" />
-                <MetricCard label="Enviadas" value={tMsgSent} icon={ZapIcon} color="from-cyan-500/20 to-blue-500/20" textColor="text-cyan-400" trend={msgSentGrowth} animationDelay="0.16s" />
-                <MetricCard label="Novos Contatos" value={tContacts} icon={UserPlus} color="from-emerald-500/20 to-lime-500/20" textColor="text-emerald-400" trend={contactGrowth} animationDelay="0.2s" />
-                <MetricCard label="Tempo Resposta" value={mockART} icon={Clock} color="from-rose-500/20 to-pink-500/20" textColor="text-rose-400" description="Média hoje" animationDelay="0.24s" />
+                <MetricCard label="Iniciadas Hoje" value={tConvs} icon={MessageCircle} color="from-teal-500 to-teal-600" textColor="text-slate-900" trend={convGrowth} animationDelay="0s" />
+                <MetricCard label="Ativas no CRM" value={openConversations} icon={Users} color="from-purple-500 to-indigo-600" textColor="text-slate-900" description="Em aberto" animationDelay="0.04s" />
+                <MetricCard label="Finalizadas" value={tClosed} icon={CheckCircle2} color="from-blue-500 to-cyan-600" textColor="text-slate-900" animationDelay="0.08s" />
+                <MetricCard label="Recebidas" value={tMsgRec} icon={MessageSquare} color="from-amber-500 to-orange-600" textColor="text-slate-900" trend={msgRecGrowth} animationDelay="0.12s" />
+                <MetricCard label="Enviadas" value={tMsgSent} icon={ZapIcon} color="from-cyan-500 to-blue-600" textColor="text-slate-900" trend={msgSentGrowth} animationDelay="0.16s" />
+                <MetricCard label="Novos Contatos" value={tContacts} icon={UserPlus} color="from-emerald-500 to-teal-600" textColor="text-slate-900" trend={contactGrowth} animationDelay="0.2s" />
+                <MetricCard label="Tempo Resposta" value={mockART} icon={Clock} color="from-rose-500 to-pink-600" textColor="text-slate-900" description="Média hoje" animationDelay="0.24s" />
             </div>
 
             {/* ── SEÇÃO 2: Gráficos (2 charts) + Performance Score ────────── */}

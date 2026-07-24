@@ -105,20 +105,20 @@ export default function CentralMetaPage() {
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
                 <div>
                     <div className="flex items-center gap-2">
-                        <div className="p-2 rounded-xl bg-purple-500/20 border border-purple-500/30">
-                            <Building2 className="w-5 h-5 text-purple-400" />
+                        <div className="p-2 rounded-xl bg-purple-500/10 border border-purple-500/20">
+                            <Building2 className="w-5 h-5 text-purple-600" />
                         </div>
-                        <h1 className="text-2xl font-bold text-white">Central Meta</h1>
-                        <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-purple-500/20 text-purple-300 border border-purple-500/30">PRO</span>
+                        <h1 className="text-2xl font-bold text-slate-900">Central Meta</h1>
+                        <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-purple-500/10 text-purple-600 border border-purple-500/20">PRO</span>
                     </div>
-                    <p className="text-gray-400 text-sm mt-1 ml-11">Gerencie sua conta da API Oficial do WhatsApp Business</p>
+                    <p className="text-slate-500 text-sm mt-1 ml-11">Gerencie sua conta da API Oficial do WhatsApp Business</p>
                 </div>
                 <div className="flex items-center gap-3">
-                    {lastSync && <span className="text-xs text-gray-500">Última sync: {lastSync}</span>}
+                    {lastSync && <span className="text-xs text-slate-400">Última sync: {lastSync}</span>}
                     <button
                         onClick={syncTemplates}
                         disabled={syncing}
-                        className="flex items-center gap-2 px-4 py-2 bg-purple-500 hover:bg-purple-600 disabled:opacity-50 text-white text-sm font-semibold rounded-xl transition-all shadow-lg shadow-purple-500/20"
+                        className="flex items-center gap-2 px-4 py-2 bg-purple-600 hover:bg-purple-700 disabled:opacity-50 text-white text-sm font-semibold rounded-xl transition-all shadow-md shadow-purple-500/20"
                     >
                         {syncing ? <Loader2 className="w-4 h-4 animate-spin" /> : <RefreshCcw className="w-4 h-4" />}
                         Sincronizar dados
@@ -127,7 +127,7 @@ export default function CentralMetaPage() {
             </div>
 
             {/* Tabs */}
-            <div className="flex items-center gap-1 p-1 bg-white/5 border border-white/10 rounded-2xl w-fit overflow-x-auto">
+            <div className="flex items-center gap-1 p-1 bg-slate-100 border border-slate-200 rounded-2xl w-fit overflow-x-auto">
                 {TABS.map(tab => (
                     <button
                         key={tab.id}
@@ -135,13 +135,13 @@ export default function CentralMetaPage() {
                         className={cn(
                             'px-5 py-2.5 rounded-xl text-sm font-medium transition-all whitespace-nowrap',
                             activeTab === tab.id
-                                ? 'bg-purple-500/20 text-purple-300 border border-purple-500/30'
-                                : 'text-gray-400 hover:text-white hover:bg-white/5'
+                                ? 'bg-white text-purple-700 border border-purple-200 shadow-sm font-bold'
+                                : 'text-slate-600 hover:text-slate-900 hover:bg-white/50'
                         )}
                     >
                         {tab.label}
                         {tab.id === 'janela-24h' && conversations?.closed > 0 && (
-                            <span className="ml-2 px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/20 text-amber-400">
+                            <span className="ml-2 px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/10 text-amber-600 border border-amber-500/20">
                                 {conversations.closed}
                             </span>
                         )}

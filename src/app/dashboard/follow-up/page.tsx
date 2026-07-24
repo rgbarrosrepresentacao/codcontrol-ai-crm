@@ -588,15 +588,15 @@ export default function FollowUpPage() {
                             Status: {settings.enabled ? 'Ativo' : 'Pausado'}
                         </span>
                     </div>
-                    <h1 className="text-3xl font-black text-white tracking-tight">Follow-up</h1>
-                    <p className="text-muted-foreground text-sm mt-1">
+                    <h1 className="text-3xl font-black text-slate-900 tracking-tight">Follow-up</h1>
+                    <p className="text-slate-500 text-sm mt-1">
                         Acompanhe seus envios e recupere leads frios de forma automatizada com inteligência artificial.
                     </p>
                 </div>
 
                 {/* Filtros de período */}
                 {activeTab !== 'settings' && activeTab !== 'simulator' && activeTab !== 'central' && (
-                    <div className="flex items-center bg-zinc-900 border border-border p-1 rounded-xl">
+                    <div className="flex items-center bg-slate-100 border border-slate-200 p-1 rounded-xl">
                         {[
                             { value: 'today', label: 'Hoje' },
                             { value: 'yesterday', label: 'Ontem' },
@@ -607,7 +607,7 @@ export default function FollowUpPage() {
                             <button
                                 key={f.value}
                                 onClick={() => setRange(f.value)}
-                                className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${range === f.value ? 'bg-zinc-800 text-white shadow-sm' : 'text-muted-foreground hover:text-white'}`}
+                                className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${range === f.value ? 'bg-white text-slate-900 shadow-sm border border-slate-200' : 'text-slate-500 hover:text-slate-900'}`}
                             >
                                 {f.label}
                             </button>
@@ -617,7 +617,7 @@ export default function FollowUpPage() {
             </div>
 
             {/* Menu de Abas */}
-            <div className="flex border-b border-border/60">
+            <div className="flex border-b border-slate-200">
                 {[
                     { id: 'overview', label: 'Visão Geral', icon: BarChart3 },
                     { id: 'insights', label: 'Insights IA', icon: Brain },
@@ -629,7 +629,7 @@ export default function FollowUpPage() {
                     <button
                         key={t.id}
                         onClick={() => setActiveTab(t.id as any)}
-                        className={`flex items-center gap-2 px-5 py-3 text-sm font-semibold transition-all border-b-2 -mb-px ${activeTab === t.id ? 'border-primary text-primary' : 'border-transparent text-muted-foreground hover:text-white'}`}
+                        className={`flex items-center gap-2 px-5 py-3 text-sm font-semibold transition-all border-b-2 -mb-px ${activeTab === t.id ? 'border-primary text-primary font-bold' : 'border-transparent text-slate-500 hover:text-slate-900'}`}
                     >
                         <t.icon className="w-4 h-4" />
                         {t.label}
@@ -646,86 +646,86 @@ export default function FollowUpPage() {
                     {loadingAnalytics ? (
                         <div className="grid grid-cols-2 md:grid-cols-6 gap-4 animate-pulse">
                             {[1, 2, 3, 4, 5, 6].map(n => (
-                                <div key={n} className="bg-zinc-900 border border-border/40 h-28 rounded-2xl" />
+                                <div key={n} className="bg-white border border-slate-200 h-28 rounded-2xl" />
                             ))}
                         </div>
                     ) : (
                         <div className="grid grid-cols-2 md:grid-cols-6 gap-4">
-                            <div className="bg-zinc-900 border border-border p-4 rounded-2xl flex flex-col justify-between">
+                            <div className="bg-white border border-slate-200 p-4 rounded-2xl flex flex-col justify-between shadow-sm">
                                 <div className="flex items-center justify-between">
-                                    <span className="text-[10px] text-muted-foreground font-bold uppercase tracking-wider">Enviados</span>
-                                    <MessageCircle className="w-4 h-4 text-emerald-400" />
+                                    <span className="text-[10px] text-slate-500 font-bold uppercase tracking-wider">Enviados</span>
+                                    <MessageCircle className="w-4 h-4 text-emerald-500" />
                                 </div>
                                 <div className="mt-2">
-                                    <div className="text-2xl font-black text-white">{analytics?.sent || 0}</div>
-                                    <p className="text-[9px] text-muted-foreground mt-0.5 leading-tight">Disparados com sucesso</p>
+                                    <div className="text-2xl font-black text-slate-900">{analytics?.sent || 0}</div>
+                                    <p className="text-[9px] text-slate-500 mt-0.5 leading-tight">Disparados com sucesso</p>
                                 </div>
                             </div>
 
-                            <div className="bg-zinc-900 border border-border p-4 rounded-2xl flex flex-col justify-between">
+                            <div className="bg-white border border-slate-200 p-4 rounded-2xl flex flex-col justify-between shadow-sm">
                                 <div className="flex items-center justify-between">
-                                    <span className="text-[10px] text-muted-foreground font-bold uppercase tracking-wider">Retornos</span>
-                                    <Users className="w-4 h-4 text-blue-400" />
+                                    <span className="text-[10px] text-slate-500 font-bold uppercase tracking-wider">Retornos</span>
+                                    <Users className="w-4 h-4 text-blue-500" />
                                 </div>
                                 <div className="mt-2">
-                                    <div className="text-2xl font-black text-white">{analytics?.replied || 0}</div>
-                                    <p className="text-[9px] text-muted-foreground mt-0.5 leading-tight">Leads que responderam</p>
+                                    <div className="text-2xl font-black text-slate-900">{analytics?.replied || 0}</div>
+                                    <p className="text-[9px] text-slate-500 mt-0.5 leading-tight">Leads que responderam</p>
                                 </div>
                             </div>
 
-                            <div className="bg-zinc-900 border border-border p-4 rounded-2xl flex flex-col justify-between">
+                            <div className="bg-white border border-slate-200 p-4 rounded-2xl flex flex-col justify-between shadow-sm">
                                 <div className="flex items-center justify-between">
-                                    <span className="text-[10px] text-muted-foreground font-bold uppercase tracking-wider">Taxa Resposta</span>
+                                    <span className="text-[10px] text-slate-500 font-bold uppercase tracking-wider">Taxa Resposta</span>
                                     <TrendingUp className="w-4 h-4 text-primary" />
                                 </div>
                                 <div className="mt-2">
-                                    <div className="text-2xl font-black text-white">{analytics?.recovery_rate || 0}%</div>
-                                    <p className="text-[9px] text-muted-foreground mt-0.5 leading-tight">Respostas / Enviados</p>
+                                    <div className="text-2xl font-black text-slate-900">{analytics?.recovery_rate || 0}%</div>
+                                    <p className="text-[9px] text-slate-500 mt-0.5 leading-tight">Respostas / Enviados</p>
                                 </div>
                             </div>
 
-                            <div className="bg-zinc-900 border border-border p-4 rounded-2xl flex flex-col justify-between">
+                            <div className="bg-white border border-slate-200 p-4 rounded-2xl flex flex-col justify-between shadow-sm">
                                 <div className="flex items-center justify-between">
-                                    <span className="text-[10px] text-muted-foreground font-bold uppercase tracking-wider">Pendentes</span>
-                                    <Clock className="w-4 h-4 text-yellow-500" />
+                                    <span className="text-[10px] text-slate-500 font-bold uppercase tracking-wider">Pendentes</span>
+                                    <Clock className="w-4 h-4 text-amber-500" />
                                 </div>
                                 <div className="mt-2">
-                                    <div className="text-2xl font-black text-white">{analytics?.pending || 0}</div>
-                                    <p className="text-[9px] text-muted-foreground mt-0.5 leading-tight">Aguardando na fila</p>
+                                    <div className="text-2xl font-black text-slate-900">{analytics?.pending || 0}</div>
+                                    <p className="text-[9px] text-slate-500 mt-0.5 leading-tight">Aguardando na fila</p>
                                 </div>
                             </div>
 
-                            <div className="bg-zinc-900 border border-border p-4 rounded-2xl flex flex-col justify-between">
+                            <div className="bg-white border border-slate-200 p-4 rounded-2xl flex flex-col justify-between shadow-sm">
                                 <div className="flex items-center justify-between">
-                                    <span className="text-[10px] text-muted-foreground font-bold uppercase tracking-wider">Prontos</span>
-                                    <PlayCircle className="w-4 h-4 text-purple-400" />
+                                    <span className="text-[10px] text-slate-500 font-bold uppercase tracking-wider">Prontos</span>
+                                    <PlayCircle className="w-4 h-4 text-purple-500" />
                                 </div>
                                 <div className="mt-2">
-                                    <div className="text-2xl font-black text-white">{analytics?.ready || 0}</div>
-                                    <p className="text-[9px] text-muted-foreground mt-0.5 leading-tight">Gerações aprovadas</p>
+                                    <div className="text-2xl font-black text-slate-900">{analytics?.ready || 0}</div>
+                                    <p className="text-[9px] text-slate-500 mt-0.5 leading-tight">Gerações aprovadas</p>
                                 </div>
                             </div>
 
-                            <div className="bg-zinc-900 border border-border p-4 rounded-2xl flex flex-col justify-between">
+                            <div className="bg-white border border-slate-200 p-4 rounded-2xl flex flex-col justify-between shadow-sm">
                                 <div className="flex items-center justify-between">
-                                    <span className="text-[10px] text-muted-foreground font-bold uppercase tracking-wider">Falhas</span>
+                                    <span className="text-[10px] text-slate-500 font-bold uppercase tracking-wider">Falhas</span>
                                     <Ban className="w-4 h-4 text-rose-500" />
                                 </div>
                                 <div className="mt-2">
-                                    <div className="text-2xl font-black text-white">{analytics?.failed || 0}</div>
-                                    <p className="text-[9px] text-muted-foreground mt-0.5 leading-tight">Falhas no envio/IA</p>
+                                    <div className="text-2xl font-black text-slate-900">{analytics?.failed || 0}</div>
+                                    <p className="text-[9px] text-slate-500 mt-0.5 leading-tight">Falhas no envio/IA</p>
                                 </div>
                             </div>
                         </div>
                     )}
 
                     {/* Gráficos Recharts */}
-                    <div className="bg-zinc-900 border border-border p-5 rounded-3xl space-y-4">
+                    <div className="bg-white border border-slate-200 p-5 rounded-3xl space-y-4 shadow-sm">
                         <div>
-                            <h3 className="text-base font-bold text-white flex items-center gap-2">
+                            <h3 className="text-base font-bold text-slate-900 flex items-center gap-2">
                                 <BarChart3 className="w-5 h-5 text-primary" /> Histórico de Recuperação
                             </h3>
-                            <p className="text-xs text-muted-foreground mt-0.5">Visão temporal dos disparos e respostas no período selecionado.</p>
+                            <p className="text-xs text-slate-500 mt-0.5">Visão temporal dos disparos e respostas no período selecionado.</p>
                         </div>
                         
                         <div className="h-72 w-full pr-4">
@@ -735,28 +735,28 @@ export default function FollowUpPage() {
                                 </div>
                             ) : chartData.length === 0 || chartData.every(c => c.sent === 0 && c.replied === 0 && c.failed === 0) ? (
                                 <div className="flex flex-col h-full items-center justify-center text-center">
-                                    <AlertTriangle className="w-8 h-8 text-zinc-600 mb-2" />
-                                    <span className="text-sm text-muted-foreground">Sem dados de movimentação no período.</span>
+                                    <AlertTriangle className="w-8 h-8 text-slate-300 mb-2" />
+                                    <span className="text-sm text-slate-500">Sem dados de movimentação no período.</span>
                                 </div>
                             ) : (
                                 <ResponsiveContainer width="100%" height="100%">
                                     <AreaChart data={chartData}>
                                         <defs>
                                             <linearGradient id="colorSent" x1="0" y1="0" x2="0" y2="1">
-                                                <stop offset="5%" stopColor="var(--color-emerald-500, #10b981)" stopOpacity={0.2}/>
-                                                <stop offset="95%" stopColor="var(--color-emerald-500, #10b981)" stopOpacity={0}/>
+                                                <stop offset="5%" stopColor="#10b981" stopOpacity={0.2}/>
+                                                <stop offset="95%" stopColor="#10b981" stopOpacity={0}/>
                                             </linearGradient>
                                             <linearGradient id="colorReplied" x1="0" y1="0" x2="0" y2="1">
-                                                <stop offset="5%" stopColor="var(--color-primary, #f97316)" stopOpacity={0.2}/>
-                                                <stop offset="95%" stopColor="var(--color-primary, #f97316)" stopOpacity={0}/>
+                                                <stop offset="5%" stopColor="#14b8a6" stopOpacity={0.2}/>
+                                                <stop offset="95%" stopColor="#14b8a6" stopOpacity={0}/>
                                             </linearGradient>
                                         </defs>
-                                        <CartesianGrid strokeDasharray="3 3" stroke="#27272a" />
-                                        <XAxis dataKey="date" stroke="#71717a" fontSize={11} tickLine={false} />
-                                        <YAxis stroke="#71717a" fontSize={11} tickLine={false} />
+                                        <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
+                                        <XAxis dataKey="date" stroke="#64748b" fontSize={11} tickLine={false} />
+                                        <YAxis stroke="#64748b" fontSize={11} tickLine={false} />
                                         <Tooltip 
-                                            contentStyle={{ backgroundColor: '#09090b', borderColor: '#27272a', borderRadius: '12px' }} 
-                                            labelStyle={{ color: '#fff', fontWeight: 'bold', fontSize: '12px' }}
+                                            contentStyle={{ backgroundColor: '#ffffff', borderColor: '#e2e8f0', color: '#0f172a', borderRadius: '12px', boxShadow: '0 4px 12px rgba(0,0,0,0.05)' }} 
+                                            labelStyle={{ color: '#0f172a', fontWeight: 'bold', fontSize: '12px' }}
                                             itemStyle={{ fontSize: '12px' }}
                                         />
                                         <Area type="monotone" dataKey="sent" name="Enviados" stroke="#10b981" strokeWidth={2} fillOpacity={1} fill="url(#colorSent)" />

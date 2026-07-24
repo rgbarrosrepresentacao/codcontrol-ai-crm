@@ -181,21 +181,21 @@ function SaleModal({ contact, conversationId, onClose, onSuccess }: SaleModalPro
             <div className="absolute inset-0 bg-black/70 backdrop-blur-sm" onClick={onClose} />
 
             {/* Modal */}
-            <div className="relative w-full max-w-md bg-[#0f1117] border border-border/60 rounded-2xl shadow-2xl shadow-black/50 overflow-hidden animate-in zoom-in-95 duration-200">
+            <div className="relative w-full max-w-md bg-white border border-slate-200 rounded-2xl shadow-2xl overflow-hidden animate-in zoom-in-95 duration-200 text-slate-900">
                 {/* Header */}
-                <div className="px-6 py-4 border-b border-border/40 flex items-center justify-between bg-gradient-to-r from-emerald-500/10 via-transparent to-transparent">
+                <div className="px-6 py-4 border-b border-slate-200 flex items-center justify-between bg-emerald-50">
                     <div className="flex items-center gap-3">
-                        <div className="w-9 h-9 rounded-xl bg-emerald-500/20 flex items-center justify-center border border-emerald-500/30">
-                            <ShoppingBag className="w-5 h-5 text-emerald-400" />
+                        <div className="w-9 h-9 rounded-xl bg-emerald-100 flex items-center justify-center border border-emerald-200">
+                            <ShoppingBag className="w-5 h-5 text-emerald-600" />
                         </div>
                         <div>
-                            <h2 className="font-bold text-sm text-foreground">Marcar Venda</h2>
-                            <p className="text-[11px] text-muted-foreground truncate max-w-[200px]">
+                            <h2 className="font-bold text-sm text-slate-900">Marcar Venda</h2>
+                            <p className="text-[11px] text-slate-500 truncate max-w-[200px]">
                                 {contact.name || contact.push_name || contact.phone}
                             </p>
                         </div>
                     </div>
-                    <button onClick={onClose} className="p-1.5 hover:bg-secondary rounded-lg transition-colors text-muted-foreground hover:text-foreground">
+                    <button onClick={onClose} className="p-1.5 hover:bg-slate-100 rounded-lg transition-colors text-slate-400 hover:text-slate-700">
                         <X className="w-4 h-4" />
                     </button>
                 </div>
@@ -422,12 +422,12 @@ export default function LeadPanel({ contact, conversationId, onClose, onUpdate, 
                 />
             )}
 
-            <aside className="w-[320px] xl:w-[360px] border-l border-border bg-sidebar flex flex-col h-full animate-in slide-in-from-right duration-300 shadow-2xl shadow-black/20 z-50 flex-shrink-0">
+            <aside className="w-[320px] xl:w-[360px] border-l border-slate-200 bg-white text-slate-900 flex flex-col h-full animate-in slide-in-from-right duration-300 shadow-lg z-50 flex-shrink-0">
                 {/* ── Header ── */}
-                <div className="h-14 border-b border-border px-4 flex items-center justify-between bg-background/60 backdrop-blur-sm flex-shrink-0">
+                <div className="h-14 border-b border-slate-200 px-4 flex items-center justify-between bg-white flex-shrink-0">
                     <div className="flex items-center gap-2">
                         <Info className="w-4 h-4 text-primary" />
-                        <h3 className="font-bold text-sm">Informações</h3>
+                        <h3 className="font-bold text-sm text-slate-900">Informações</h3>
                     </div>
                     <button
                         onClick={onClose}

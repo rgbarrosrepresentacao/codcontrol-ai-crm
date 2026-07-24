@@ -1,11 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getSupabaseAdmin } from '@/lib/supabase-admin'
+import { MetaProvider } from '@/services/whatsapp/MetaProvider'
 
 export const dynamic = 'force-dynamic'
-
-const EVOLUTION_API_URL = process.env.EVOLUTION_API_URL!
-const INSTANCE_NAME = process.env.AUTH_INSTANCE_NAME
-const INSTANCE_API_KEY = process.env.AUTH_INSTANCE_API_KEY
 
 // Rate limit simples: 60 segundos entre tentativas por número
 const rateLimitMap = new Map<string, number>()
@@ -33,15 +30,6 @@ export async function POST(req: NextRequest) {
 
         if (!whatsapp || !email) {
             return NextResponse.json({ error: 'WhatsApp e email são obrigatórios.' }, { status: 400 })
-        }
-
-        if (!INSTANCE_NAME || !INSTANCE_API_KEY || !EVOLUTION_API_URL) {
-            console.error('[OTP_SEND_FAILED] Variáveis ausentes:', {
-                EVOLUTION_API_URL: !!EVOLUTION_API_URL,
-                AUTH_INSTANCE_NAME: !!INSTANCE_NAME,
-                AUTH_INSTANCE_API_KEY: !!INSTANCE_API_KEY,
-            })
-            return NextResponse.json({ error: 'Serviço de verificação indisponível por falta de configuração.' }, { status: 503 })
         }
 
         const formattedWA = formatWhatsApp(whatsapp)
@@ -100,37 +88,88 @@ export async function POST(req: NextRequest) {
             return NextResponse.json({ error: 'Erro interno ao gerar código.' }, { status: 500 })
         }
 
-        console.log(`[OTP_SEND_START] whatsapp=${formattedWA} | instance=${INSTANCE_NAME}`)
+        console.log(`[OTP_SEND_START_META_ONLY] whatsapp=${formattedWA}`)
 
-        // ─── ENVIAR VIA EVOLUTION API ─────────────────────────────────────────
-        const message = `🔐 *CodControl AI CRM*\n\nSeu código de ativação é: *${code}*\n\nEle expira em 10 minutos.\nNão compartilhe este código com ninguém.`
+        // ─── 100% META API OFICIAL DO WHATSAPP ─────────────────────────────────
+        const { data: metaInstance } = await supabase
+            .from('whatsapp_instances')
+            .select('*')
+            .eq('provider_type', 'META')
+            .order('updated_at', { ascending: false })
+            .limit(1)
+            .maybeSingle()
 
-        const evoRes = await fetch(`${EVOLUTION_API_URL}/message/sendText/${INSTANCE_NAME}`, {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-                'apikey': INSTANCE_API_KEY
-            },
-            body: JSON.stringify({
-                number: formattedWA,
-                text: message
-            })
-        })
-
-        if (!evoRes.ok) {
-            const evoErr = await evoRes.text()
-            console.error(`[OTP_SEND_FAILED] whatsapp=${formattedWA} | status=${evoRes.status} | instance=${INSTANCE_NAME} | error=${evoErr}`)
-            return NextResponse.json({ error: 'Falha ao enviar WhatsApp. Verifique o número e tente novamente.' }, { status: 502 })
+        if (!metaInstance || !metaInstance.meta_access_token_encrypted || !metaInstance.meta_config) {
+            console.error('[OTP_SEND_META_FAILED] Instância da Meta API Oficial não configurada ou sem token.')
+            return NextResponse.json({ error: 'Serviço de verificação por WhatsApp desativado no momento.' }, { status: 503 })
         }
 
-        // Atualizar rate limit
-        rateLimitMap.set(formattedWA, Date.now())
+        try {
+            const provider = new MetaProvider(
+                metaInstance.meta_config as any,
+                metaInstance.meta_access_token_encrypted
+            )
 
-        console.log(`[OTP_SEND_SUCCESS] whatsapp=${formattedWA} | instance=${INSTANCE_NAME}`)
-        return NextResponse.json({ success: true, message: 'Código enviado com sucesso!' })
+            // Nome do template pode vir de ENV ou busca no banco de templates
+            let templateName = process.env.META_OTP_TEMPLATE_NAME
+
+            if (!templateName) {
+                // Tentar achar um template aprovado na tabela whatsapp_templates
+                const { data: dbTemplate } = await supabase
+                    .from('whatsapp_templates')
+                    .select('name')
+                    .or('category.eq.authentication,category.eq.utility,name.ilike.%codigo%,name.ilike.%otp%')
+                    .eq('status', 'APPROVED')
+                    .limit(1)
+                    .maybeSingle()
+
+                if (dbTemplate?.name) {
+                    templateName = dbTemplate.name
+                }
+            }
+
+            // Se houver nome de template, disparar template com variável {{1}}
+            if (templateName) {
+                console.log(`[OTP_SEND_META] Disparando template "${templateName}" para ${formattedWA}`)
+                const res = await provider.sendTemplate(
+                    formattedWA,
+                    templateName,
+                    'pt_BR',
+                    [{ type: 'body', parameters: [{ type: 'text', text: code }] }]
+                )
+
+                if (res.success) {
+                    rateLimitMap.set(formattedWA, Date.now())
+                    console.log(`[OTP_SEND_META_SUCCESS] Template "${templateName}" enviado com sucesso! MessageId: ${res.message_id}`)
+                    return NextResponse.json({ success: true, message: 'Código enviado com sucesso via WhatsApp Oficial Meta!' })
+                } else {
+                    console.error(`[OTP_SEND_META_FAILED] Falha ao enviar template "${templateName}":`, res.error)
+                    return NextResponse.json({ error: `Falha ao enviar WhatsApp Oficial: ${res.error || 'Erro na Meta'}` }, { status: 502 })
+                }
+            } else {
+                // Sem template específico definido, tentar envio de texto direto
+                console.log(`[OTP_SEND_META] Nenhum template especificado. Tentando sendText para ${formattedWA}`)
+                const messageText = `🔐 *CodControl AI CRM*\n\nSeu código de ativação é: *${code}*\n\nEle expira em 10 minutos.\nNão compartilhe este código com ninguém.`
+                const res = await provider.sendText(formattedWA, messageText)
+
+                if (res.success) {
+                    rateLimitMap.set(formattedWA, Date.now())
+                    console.log(`[OTP_SEND_META_SUCCESS] Texto direto enviado com sucesso! MessageId: ${res.message_id}`)
+                    return NextResponse.json({ success: true, message: 'Código enviado com sucesso via WhatsApp Oficial Meta!' })
+                } else {
+                    console.error(`[OTP_SEND_META_FAILED] Falha ao enviar texto direto via Meta:`, res.error)
+                    return NextResponse.json({ error: `Falha ao enviar WhatsApp Oficial: ${res.error || 'Erro na Meta'}` }, { status: 502 })
+                }
+            }
+        } catch (err: any) {
+            console.error('[OTP_SEND_META_EXCEPT]', err)
+            return NextResponse.json({ error: 'Erro de comunicação com a API Oficial do WhatsApp.' }, { status: 500 })
+        }
 
     } catch (err: any) {
         console.error('[SEND_CODE] Erro fatal:', err)
         return NextResponse.json({ error: 'Erro interno do servidor.' }, { status: 500 })
     }
 }
+
+

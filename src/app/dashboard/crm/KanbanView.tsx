@@ -182,11 +182,11 @@ export default function KanbanView({ leads, onRefresh }: KanbanViewProps) {
                 <div key={stage.id} className="flex-shrink-0 w-80 flex flex-col gap-3">
                     {/* Header da Coluna */}
                     <div className={cn(
-                        "p-3 rounded-xl border flex items-center justify-between font-bold text-xs sticky top-0 z-10 backdrop-blur-md",
+                        "p-3 rounded-xl border flex items-center justify-between font-bold text-xs sticky top-0 z-10 backdrop-blur-md bg-white shadow-sm border-slate-200",
                         stage.color
                     )}>
-                        <span>{stage.label}</span>
-                        <span className="bg-background/50 px-2 py-0.5 rounded-full border border-current/20">
+                        <span className="text-slate-900 font-extrabold">{stage.label}</span>
+                        <span className="bg-slate-100 text-slate-700 px-2 py-0.5 rounded-full border border-slate-200 font-black">
                             {columns[stage.id]?.length || 0}
                         </span>
                     </div>
@@ -209,21 +209,21 @@ export default function KanbanView({ leads, onRefresh }: KanbanViewProps) {
                                     draggable
                                     onDragStart={(e) => onDragStart(e, lead.id)}
                                     className={cn(
-                                        "w-full bg-secondary/20 border border-border/50 rounded-xl p-4 text-left transition-all hover:scale-[1.02] hover:border-primary/30 group relative overflow-hidden cursor-grab active:cursor-grabbing",
-                                        urgency === 'critical' && "border-red-500/30 bg-red-500/5",
-                                        urgency === 'warning' && "border-yellow-500/30 bg-yellow-500/5",
-                                        urgency === 'normal' && "border-emerald-500/30 bg-emerald-500/5"
+                                        "w-full bg-white border rounded-xl p-4 text-left transition-all hover:scale-[1.02] hover:border-primary/40 shadow-sm group relative overflow-hidden cursor-grab active:cursor-grabbing",
+                                        urgency === 'critical' && "border-rose-200 bg-rose-50/40",
+                                        urgency === 'warning' && "border-amber-200 bg-amber-50/40",
+                                        urgency === 'normal' && "border-slate-200 bg-white"
                                     )}
                                 >
 
                                     {/* Indicador Lateral de Urgência */}
                                     <div className={cn(
                                         "absolute left-0 top-0 bottom-0 w-1",
-                                        urgency === 'critical' ? "bg-red-500" : urgency === 'warning' ? "bg-yellow-500" : "bg-emerald-500"
+                                        urgency === 'critical' ? "bg-rose-500" : urgency === 'warning' ? "bg-amber-500" : "bg-emerald-500"
                                     )} />
 
                                     <div className="flex justify-between items-start mb-2">
-                                        <span className="font-bold text-sm text-foreground truncate max-w-[150px]">
+                                        <span className="font-bold text-sm text-slate-900 truncate max-w-[150px]">
                                             {displayName}
                                         </span>
                                         <div className="flex items-center gap-2">
@@ -232,7 +232,7 @@ export default function KanbanView({ leads, onRefresh }: KanbanViewProps) {
                                                     e.stopPropagation()
                                                     deleteLead(lead)
                                                 }}
-                                                className="p-1.5 rounded-lg bg-red-500/10 text-red-500 opacity-0 group-hover:opacity-100 hover:bg-red-500/20 transition-all"
+                                                className="p-1.5 rounded-lg bg-rose-50 text-rose-600 opacity-0 group-hover:opacity-100 hover:bg-rose-100 transition-all border border-rose-200"
                                                 title="Excluir Contato"
                                             >
                                                 <Trash2 className="w-3 h-3" />
@@ -242,7 +242,7 @@ export default function KanbanView({ leads, onRefresh }: KanbanViewProps) {
                                                     e.stopPropagation()
                                                     router.push(`/dashboard/chat?contactId=${lead.id}`)
                                                 }}
-                                                className="p-1.5 rounded-lg bg-primary/10 text-primary opacity-0 group-hover:opacity-100 hover:bg-primary/20 transition-all font-bold"
+                                                className="p-1.5 rounded-lg bg-teal-50 text-teal-700 opacity-0 group-hover:opacity-100 hover:bg-teal-100 transition-all font-bold border border-teal-200"
                                                 title="Ir para o Chat"
                                             >
                                                 <MessageCircle className="w-3 h-3" />
@@ -253,10 +253,10 @@ export default function KanbanView({ leads, onRefresh }: KanbanViewProps) {
                                                     toggleHumano(lead)
                                                 }}
                                                 className={cn(
-                                                    "p-1.5 rounded-lg transition-all",
+                                                    "p-1.5 rounded-lg transition-all border",
                                                     lead.ai_tag === 'HUMANO' 
-                                                    ? "bg-amber-500/20 text-amber-500" 
-                                                    : "bg-blue-500/10 text-blue-400 opacity-0 group-hover:opacity-100"
+                                                    ? "bg-amber-50 text-amber-700 border-amber-200" 
+                                                    : "bg-blue-50 text-blue-600 border-blue-200 opacity-0 group-hover:opacity-100"
                                                 )}
                                                 title={lead.ai_tag === 'HUMANO' ? 'Devolver para IA' : 'Assumir Atendimento'}
                                             >
@@ -267,13 +267,13 @@ export default function KanbanView({ leads, onRefresh }: KanbanViewProps) {
                                                     e.stopPropagation()
                                                     setSelectedLead(lead)
                                                 }}
-                                                className="p-1.5 rounded-lg bg-secondary text-muted-foreground opacity-0 group-hover:opacity-100 hover:bg-secondary/50 transition-all"
+                                                className="p-1.5 rounded-lg bg-slate-100 text-slate-600 opacity-0 group-hover:opacity-100 hover:bg-slate-200 transition-all border border-slate-200"
                                                 title="Mover Manualmente"
                                             >
                                                 <ChevronRight className="w-3 h-3" />
                                             </button>
-                                            <div className="flex items-center gap-1 text-[10px] whitespace-nowrap text-muted-foreground">
-                                                <Clock className="w-3 h-3" />
+                                            <div className="flex items-center gap-1 text-[10px] whitespace-nowrap text-slate-500 font-semibold">
+                                                <Clock className="w-3 h-3 text-slate-400" />
                                                 {getTimeDiff(lead.last_message_at)}
                                             </div>
 

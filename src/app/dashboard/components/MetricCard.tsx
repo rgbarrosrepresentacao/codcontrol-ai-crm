@@ -27,36 +27,38 @@ export function MetricCard({
 
     return (
         <div
-            className="gradient-card border border-border rounded-2xl p-4 hover:border-primary/40 transition-all group animate-slide-up relative overflow-hidden"
+            className="bg-white border border-slate-200/80 rounded-2xl p-5 shadow-sm hover:shadow-md hover:border-teal-500/30 transition-all duration-200 group relative overflow-hidden flex flex-col justify-between"
             style={{ animationDelay }}
         >
             <div className="flex items-start justify-between mb-3">
                 <div className={cn(
-                    "w-10 h-10 rounded-xl bg-gradient-to-br flex items-center justify-center transition-transform group-hover:scale-105 shrink-0",
+                    "w-11 h-11 rounded-xl bg-gradient-to-br flex items-center justify-center transition-transform group-hover:scale-105 shrink-0 shadow-sm",
                     color
                 )}>
-                    <Icon className={cn("w-5 h-5", textColor)} />
+                    <Icon className="w-5 h-5 text-white" />
                 </div>
                 {trend !== undefined && (
                     <div className={cn(
-                        "flex items-center gap-0.5 text-[10px] font-bold px-1.5 py-0.5 rounded-full shrink-0",
-                        isPositive ? "bg-emerald-500/10 text-emerald-400 border border-emerald-500/20" :
-                        isNegative ? "bg-rose-500/10 text-rose-400 border border-rose-500/20" :
-                        "bg-zinc-800 text-muted-foreground border border-border"
+                        "flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 rounded-full shrink-0",
+                        isPositive ? "bg-emerald-50 text-emerald-600 border border-emerald-200" :
+                        isNegative ? "bg-rose-50 text-rose-600 border border-rose-200" :
+                        "bg-slate-100 text-slate-600 border border-slate-200"
                     )}>
-                        {isPositive ? <TrendingUp className="w-2.5 h-2.5" /> : isNegative ? <TrendingDown className="w-2.5 h-2.5" /> : <Minus className="w-2.5 h-2.5" />}
+                        {isPositive ? <TrendingUp className="w-3 h-3" /> : isNegative ? <TrendingDown className="w-3 h-3" /> : <Minus className="w-3 h-3" />}
                         {Math.abs(trend)}%
                     </div>
                 )}
             </div>
 
-            <div className={cn("text-2xl font-black tracking-tight leading-none mb-1", textColor)}>
-                {value}
+            <div>
+                <div className="text-3xl font-extrabold text-slate-900 tracking-tight leading-none mb-1.5">
+                    {value}
+                </div>
+                <div className="text-slate-700 text-xs font-bold leading-tight">{label}</div>
+                {description && (
+                    <div className="text-slate-400 text-[11px] mt-1 font-medium">{description}</div>
+                )}
             </div>
-            <div className="text-foreground text-xs font-semibold leading-tight">{label}</div>
-            {description && (
-                <div className="text-muted-foreground text-[10px] mt-0.5 leading-none">{description}</div>
-            )}
         </div>
     );
 }

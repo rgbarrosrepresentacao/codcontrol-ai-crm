@@ -184,11 +184,11 @@ export default function CRMPage() {
       {/* Header com Stats Pro */}
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-6">
         <div className="space-y-2">
-          <h1 className="text-3xl font-bold bg-gradient-to-r from-white to-gray-400 bg-clip-text text-transparent flex items-center gap-3">
-            <Target className="w-8 h-8 text-blue-500" />
+          <h1 className="text-3xl font-black text-slate-900 flex items-center gap-3 tracking-tight">
+            <Target className="w-8 h-8 text-primary" />
             CRM Inteligente
           </h1>
-          <p className="text-gray-400 max-w-lg">
+          <p className="text-slate-500 max-w-lg">
             Gestão avançada de leads com análise preditiva por IA e fluxos de automação.
           </p>
         </div>
@@ -197,21 +197,21 @@ export default function CRMPage() {
           <button
             onClick={analyzeLeads}
             disabled={isRefreshing}
-            className="flex items-center gap-2 px-4 py-2 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white rounded-xl font-medium transition-all shadow-lg shadow-blue-900/20 active:scale-95"
+            className="flex items-center gap-2 px-4 py-2.5 bg-primary hover:bg-primary/90 disabled:opacity-50 text-white rounded-xl font-bold transition-all shadow-md shadow-primary/20 active:scale-95 text-sm"
           >
             {isRefreshing ? (
               <RefreshCcw className="w-4 h-4 animate-spin" />
             ) : (
-              <Sparkles className="w-4 h-4" />
+              <Sparkles className="w-4 h-4 text-white" />
             )}
             Escanear com IA
           </button>
           
           <button
             onClick={exportLeads}
-            className="flex items-center gap-2 px-4 py-2 bg-gray-800 hover:bg-gray-700 text-white rounded-xl font-medium transition-all border border-gray-700 active:scale-95"
+            className="flex items-center gap-2 px-4 py-2.5 bg-white hover:bg-slate-50 text-slate-700 rounded-xl font-semibold transition-all border border-slate-200 active:scale-95 shadow-sm text-sm"
           >
-            <Download className="w-4 h-4" />
+            <Download className="w-4 h-4 text-slate-500" />
             Exportar
           </button>
         </div>
@@ -222,64 +222,64 @@ export default function CRMPage() {
         <MetricCard 
           label="Total de Leads" 
           value={stats.total} 
-          icon={<Users className="w-5 h-5 text-blue-400" />}
+          icon={<Users className="w-5 h-5 text-blue-600" />}
           color="blue"
         />
         <MetricCard 
           label="Leads Quentes" 
           value={stats.hot} 
-          icon={<Zap className="w-5 h-5 text-orange-400" />}
+          icon={<Zap className="w-5 h-5 text-orange-600" />}
           color="orange"
         />
         <MetricCard 
           label="Aguardando Resposta" 
           value={stats.waiting} 
-          icon={<Clock className="w-5 h-5 text-purple-400" />}
+          icon={<Clock className="w-5 h-5 text-purple-600" />}
           color="purple"
         />
         <MetricCard 
           label="Conversões" 
           value={stats.converted} 
-          icon={<TrendingUp className="w-5 h-5 text-emerald-400" />}
+          icon={<TrendingUp className="w-5 h-5 text-emerald-600" />}
           color="emerald"
         />
       </div>
 
       {/* Toolbar de Filtros */}
-      <div className="bg-gray-900/50 border border-gray-800 p-4 rounded-2xl flex flex-col md:flex-row items-center justify-between gap-4">
+      <div className="bg-white border border-slate-200 p-4 rounded-2xl flex flex-col md:flex-row items-center justify-between gap-4 shadow-sm">
         <div className="relative w-full md:w-96">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
           <input
             type="text"
             placeholder="Buscar por nome ou WhatsApp..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full pl-10 pr-4 py-2 bg-gray-950 border border-gray-800 rounded-xl focus:ring-2 focus:ring-blue-500/50 outline-none transition-all placeholder:text-gray-600 text-sm"
+            className="w-full pl-10 pr-4 py-2 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-primary/40 focus:border-primary outline-none transition-all placeholder:text-slate-400 text-slate-900 text-sm"
           />
         </div>
 
-        <div className="flex items-center gap-2 w-full md:w-auto">
-          <div className="flex items-center bg-gray-950 p-1 rounded-xl border border-gray-800">
+        <div className="flex items-center gap-3 w-full md:w-auto">
+          <div className="flex items-center bg-slate-100 p-1 rounded-xl border border-slate-200">
             <button
               onClick={() => setViewMode('kanban')}
-              className={`flex items-center gap-2 px-4 py-1.5 rounded-lg text-sm font-medium transition-all ${
+              className={`flex items-center gap-2 px-4 py-1.5 rounded-lg text-sm font-semibold transition-all ${
                 viewMode === 'kanban' 
-                ? 'bg-blue-600 text-white shadow-lg' 
-                : 'text-gray-400 hover:text-white'
+                ? 'bg-white text-slate-900 shadow-sm font-bold border border-slate-200' 
+                : 'text-slate-600 hover:text-slate-900'
               }`}
             >
-              <LayoutGrid className="w-4 h-4" />
+              <LayoutGrid className="w-4 h-4 text-primary" />
               Kanban
             </button>
             <button
               onClick={() => setViewMode('list')}
-              className={`flex items-center gap-2 px-4 py-1.5 rounded-lg text-sm font-medium transition-all ${
+              className={`flex items-center gap-2 px-4 py-1.5 rounded-lg text-sm font-semibold transition-all ${
                 viewMode === 'list' 
-                ? 'bg-blue-600 text-white shadow-lg' 
-                : 'text-gray-400 hover:text-white'
+                ? 'bg-white text-slate-900 shadow-sm font-bold border border-slate-200' 
+                : 'text-slate-600 hover:text-slate-900'
               }`}
             >
-              <ListIcon className="w-4 h-4" />
+              <ListIcon className="w-4 h-4 text-primary" />
               Lista
             </button>
           </div>
@@ -287,17 +287,17 @@ export default function CRMPage() {
           <select
             value={filterTag}
             onChange={(e) => setFilterTag(e.target.value)}
-            className="px-4 py-2 bg-gray-950 border border-gray-800 rounded-xl focus:ring-2 focus:ring-blue-500/50 outline-none transition-all text-sm appearance-none cursor-pointer"
+            className="px-4 py-2 bg-white text-slate-900 border border-slate-200 rounded-xl focus:ring-2 focus:ring-primary/40 focus:border-primary outline-none transition-all text-sm cursor-pointer shadow-sm"
           >
-            <option value="all">Todas as Tags</option>
-            <option value="NOVO">Novo</option>
-            <option value="AGUARDANDO_RESPOSTA">Aguardando Resposta</option>
-            <option value="INTERESSADO">Interessado</option>
-            <option value="QUENTE">Quente</option>
-            <option value="CONVERTIDO">Convertido</option>
-            <option value="PERDIDO">Perdido</option>
-            <option value="LEAD_FRIO">Lead Frio</option>
-            <option value="HUMANO">Humano</option>
+            <option value="all" className="bg-white text-slate-900">Todas as Tags</option>
+            <option value="NOVO" className="bg-white text-slate-900">Novo</option>
+            <option value="AGUARDANDO_RESPOSTA" className="bg-white text-slate-900">Aguardando Resposta</option>
+            <option value="INTERESSADO" className="bg-white text-slate-900">Interessado</option>
+            <option value="QUENTE" className="bg-white text-slate-900">Quente</option>
+            <option value="CONVERTIDO" className="bg-white text-slate-900">Convertido</option>
+            <option value="PERDIDO" className="bg-white text-slate-900">Perdido</option>
+            <option value="LEAD_FRIO" className="bg-white text-slate-900">Lead Frio</option>
+            <option value="HUMANO" className="bg-white text-slate-900">Humano</option>
           </select>
         </div>
       </div>
@@ -314,28 +314,28 @@ export default function CRMPage() {
         ) : viewMode === 'kanban' ? (
           <KanbanView leads={filteredLeads} onRefresh={fetchLeads} />
         ) : (
-          <div className="bg-gray-900/30 border border-gray-800 rounded-2xl overflow-hidden overflow-x-auto shadow-2xl">
+          <div className="bg-white border border-slate-200 rounded-2xl overflow-hidden overflow-x-auto shadow-sm">
             <table className="w-full text-left border-collapse">
               <thead>
-                <tr className="bg-gray-900/50 border-b border-gray-800">
-                  <th className="p-4 text-xs font-semibold text-gray-400 uppercase tracking-wider">Lead</th>
-                  <th className="p-4 text-xs font-semibold text-gray-400 uppercase tracking-wider">Status/Tag</th>
-                  <th className="p-4 text-xs font-semibold text-gray-400 uppercase tracking-wider">Última Mensagem</th>
-                  <th className="p-4 text-xs font-semibold text-gray-400 uppercase tracking-wider">Data</th>
-                  <th className="p-4 text-xs font-semibold text-gray-400 uppercase tracking-wider">Ações</th>
+                <tr className="bg-slate-50 border-b border-slate-200">
+                  <th className="p-4 text-xs font-bold text-slate-600 uppercase tracking-wider">Lead</th>
+                  <th className="p-4 text-xs font-bold text-slate-600 uppercase tracking-wider">Status/Tag</th>
+                  <th className="p-4 text-xs font-bold text-slate-600 uppercase tracking-wider">Última Mensagem</th>
+                  <th className="p-4 text-xs font-bold text-slate-600 uppercase tracking-wider">Data</th>
+                  <th className="p-4 text-xs font-bold text-slate-600 uppercase tracking-wider">Ações</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-gray-800/50">
+              <tbody className="divide-y divide-slate-100">
                 {filteredLeads.map((lead) => (
-                  <tr key={lead.id} className="hover:bg-gray-800/40 transition-colors group">
+                  <tr key={lead.id} className="hover:bg-slate-50 transition-colors group">
                     <td className="p-4">
                       <div className="flex items-center gap-3">
-                        <div className="w-10 h-10 rounded-full bg-gradient-to-br from-blue-500/10 to-purple-500/10 border border-gray-700 flex items-center justify-center group-hover:border-blue-500/30 transition-all">
-                          <User className="w-5 h-5 text-gray-400 group-hover:text-blue-400" />
+                        <div className="w-10 h-10 rounded-full bg-teal-50 border border-teal-200 flex items-center justify-center group-hover:border-primary transition-all">
+                          <User className="w-5 h-5 text-primary" />
                         </div>
                         <div>
-                          <p className="font-medium text-white group-hover:text-blue-400 transition-colors">{lead.name}</p>
-                          <p className="text-xs text-gray-500">{lead.whatsapp_id.replace('@s.whatsapp.net', '')}</p>
+                          <p className="font-bold text-slate-900 group-hover:text-primary transition-colors">{lead.name}</p>
+                          <p className="text-xs text-slate-500 font-medium">{lead.whatsapp_id.replace('@s.whatsapp.net', '')}</p>
                         </div>
                       </div>
                     </td>
@@ -343,16 +343,16 @@ export default function CRMPage() {
                       <TagBadge tag={lead.ai_tag} />
                     </td>
                     <td className="p-4">
-                      <p className="text-sm text-gray-300 truncate max-w-[200px]" title={lead.last_message}>
+                      <p className="text-sm text-slate-700 truncate max-w-[200px]" title={lead.last_message}>
                         {lead.last_message}
                       </p>
                     </td>
                     <td className="p-4">
                       <div className="flex flex-col gap-0.5">
-                        <p className="text-xs text-gray-300">
+                        <p className="text-xs text-slate-900 font-semibold">
                           {lead.last_message_at ? new Date(lead.last_message_at).toLocaleDateString('pt-BR') : '-'}
                         </p>
-                        <p className="text-[10px] text-gray-500 uppercase">
+                        <p className="text-[10px] text-slate-400 uppercase font-medium">
                           {lead.last_message_at ? new Date(lead.last_message_at).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : ''}
                         </p>
                       </div>
@@ -361,7 +361,7 @@ export default function CRMPage() {
                       <div className="flex items-center gap-2">
                         <button 
                           onClick={() => router.push(`/dashboard/chat?contactId=${lead.id}`)}
-                          className="p-2 hover:bg-gray-700/50 rounded-lg text-gray-400 hover:text-white transition-all" 
+                          className="p-2 bg-slate-100 hover:bg-slate-200 rounded-lg text-slate-600 hover:text-slate-900 transition-all border border-slate-200" 
                           title="Ver Conversa"
                         >
                           <MessageSquare className="w-4 h-4" />
@@ -375,14 +375,14 @@ export default function CRMPage() {
                               fetchLeads()
                             }
                           }}
-                          className={`p-2 rounded-lg transition-all ${
+                          className={`p-2 rounded-lg transition-all border ${
                             lead.ai_tag === 'HUMANO' 
-                            ? 'bg-amber-500/20 text-amber-500 hover:bg-amber-500/30' 
-                            : 'hover:bg-gray-700/50 text-gray-400 hover:text-white'
+                            ? 'bg-amber-50 text-amber-700 border-amber-200 hover:bg-amber-100' 
+                            : 'bg-slate-100 hover:bg-slate-200 text-slate-600 border-slate-200'
                           }`}
                           title={lead.ai_tag === 'HUMANO' ? 'Devolver para IA' : 'Assumir Atendimento'}
                         >
-                          {lead.ai_tag === 'HUMANO' ? <Bot className="w-4 h-4" /> : <User className="w-4 h-4" />}
+                          {lead.ai_tag === 'HUMANO' ? <Bot className="w-4 h-4 text-amber-700" /> : <User className="w-4 h-4 text-slate-600" />}
                         </button>
                         <button 
                           onClick={async () => {
@@ -395,7 +395,7 @@ export default function CRMPage() {
                               toast.error('Erro ao excluir: ' + error.message)
                             }
                           }}
-                          className="p-2 hover:bg-red-500/10 rounded-lg text-gray-400 hover:text-red-500 transition-all" 
+                          className="p-2 bg-rose-50 hover:bg-rose-100 rounded-lg text-rose-600 transition-all border border-rose-200" 
                           title="Excluir Contato"
                         >
                           <Trash2 className="w-4 h-4" />
@@ -409,10 +409,10 @@ export default function CRMPage() {
             
             {filteredLeads.length === 0 && (
               <div className="p-12 text-center">
-                <div className="w-16 h-16 bg-gray-800 rounded-full flex items-center justify-center mx-auto mb-4 border border-gray-700">
-                  <Search className="w-8 h-8 text-gray-500" />
+                <div className="w-16 h-16 bg-slate-100 rounded-full flex items-center justify-center mx-auto mb-4 border border-slate-200">
+                  <Search className="w-8 h-8 text-slate-400" />
                 </div>
-                <p className="text-gray-400">Nenhum lead encontrado com os filtros atuais.</p>
+                <p className="text-slate-500 font-medium">Nenhum lead encontrado com os filtros atuais.</p>
               </div>
             )}
           </div>
@@ -420,29 +420,29 @@ export default function CRMPage() {
       </div>
 
        {/* Banner de Feedback IA */}
-       <div className="bg-gradient-to-r from-blue-900/20 via-purple-900/20 to-blue-900/20 border border-blue-500/20 rounded-2xl p-6 flex flex-col md:flex-row items-center gap-6 overflow-hidden relative group">
+       <div className="bg-gradient-to-r from-teal-500/10 via-blue-500/10 to-teal-500/10 border border-teal-200/60 rounded-2xl p-6 flex flex-col md:flex-row items-center gap-6 overflow-hidden relative group shadow-sm">
         <div className="absolute top-0 right-0 p-4 opacity-10 group-hover:opacity-20 transition-opacity">
-          <BrainCircuit className="w-24 h-24 text-blue-400" />
+          <BrainCircuit className="w-24 h-24 text-teal-600" />
         </div>
         
-        <div className="bg-blue-600/20 p-4 rounded-full border border-blue-500/30">
-          <Sparkles className="w-8 h-8 text-blue-400" />
+        <div className="bg-teal-100 p-4 rounded-full border border-teal-200">
+          <Sparkles className="w-8 h-8 text-teal-600" />
         </div>
 
         <div className="flex-1 space-y-2 text-center md:text-left">
-          <h3 className="text-lg font-semibold text-white">Análise Preditiva v1.6.0</h3>
-          <p className="text-sm text-gray-400 max-w-2xl">
+          <h3 className="text-lg font-bold text-slate-900">Análise Preditiva v1.6.0</h3>
+          <p className="text-sm text-slate-600 max-w-2xl font-medium">
             Nossa IA classifica automaticamente seus leads baseada na intenção das mensagens. 
             Isso permite que você foque onde há maior probabilidade de fechamento.
           </p>
         </div>
 
-        <div className="flex items-center gap-4 text-xs font-medium text-gray-400">
+        <div className="flex items-center gap-4 text-xs font-semibold text-slate-500">
           <div className="flex items-center gap-2">
             <div className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
             Processamento Ativo
           </div>
-          <div className="text-gray-700">|</div>
+          <div className="text-slate-300">|</div>
           <div>Precisão: 94%</div>
         </div>
       </div>
@@ -452,22 +452,21 @@ export default function CRMPage() {
 
 function MetricCard({ label, value, icon, color }: { label: string, value: number, icon: React.ReactNode, color: string }) {
   const colors: Record<string, string> = {
-    blue: 'bg-blue-500/10 border-blue-500/20',
-    orange: 'bg-orange-500/10 border-orange-500/20',
-    purple: 'bg-purple-500/10 border-purple-500/20',
-    emerald: 'bg-emerald-500/10 border-emerald-500/20'
+    blue: 'bg-blue-50 border-blue-200 text-blue-600',
+    orange: 'bg-orange-50 border-orange-200 text-orange-600',
+    purple: 'bg-purple-50 border-purple-200 text-purple-600',
+    emerald: 'bg-emerald-50 border-emerald-200 text-emerald-600'
   }
 
   return (
-    <div className={`p-6 rounded-2xl border ${colors[color]} backdrop-blur-sm hover:scale-[1.02] transition-all duration-300 relative overflow-hidden group`}>
-      <div className="absolute top-0 right-0 p-3 opacity-5 group-hover:opacity-10 transition-opacity">
-        {icon}
-      </div>
+    <div className="p-6 rounded-2xl border border-slate-200 bg-white shadow-sm hover:shadow-md transition-all duration-300 relative overflow-hidden group">
       <div className="flex items-center gap-3 mb-3">
-        {icon}
-        <span className="text-sm font-medium text-gray-400">{label}</span>
+        <div className={`p-2 rounded-xl border ${colors[color]}`}>
+          {icon}
+        </div>
+        <span className="text-xs font-semibold text-slate-500">{label}</span>
       </div>
-      <div className="text-3xl font-bold text-white tabular-nums">{value}</div>
+      <div className="text-3xl font-black text-slate-900 tabular-nums">{value}</div>
     </div>
   )
 }

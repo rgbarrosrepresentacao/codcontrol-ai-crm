@@ -10,34 +10,34 @@ interface PerformanceScoreProps {
 
 export function PerformanceScore({ score, responseTime, answeredRate, activityScore }: PerformanceScoreProps) {
     const getColor = (val: number) => {
-        if (val >= 80) return { text: 'text-emerald-400', bar: 'bg-emerald-500', badge: 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20', label: 'Excelente' };
-        if (val >= 50) return { text: 'text-yellow-400', bar: 'bg-yellow-500', badge: 'bg-yellow-500/10 text-yellow-400 border-yellow-500/20', label: 'Regular' };
-        return { text: 'text-rose-400', bar: 'bg-rose-500', badge: 'bg-rose-500/10 text-rose-400 border-rose-500/20', label: 'Baixo' };
+        if (val >= 80) return { text: 'text-emerald-600', bar: 'bg-emerald-500', badge: 'bg-emerald-50 text-emerald-700 border-emerald-200', label: 'Excelente' };
+        if (val >= 50) return { text: 'text-amber-600', bar: 'bg-amber-500', badge: 'bg-amber-50 text-amber-700 border-amber-200', label: 'Regular' };
+        return { text: 'text-rose-600', bar: 'bg-rose-500', badge: 'bg-rose-50 text-rose-700 border-rose-200', label: 'Baixo' };
     };
 
     const c = getColor(score);
 
     return (
-        <div className="gradient-card border border-border rounded-2xl p-5">
+        <div className="bg-white border border-slate-200/80 rounded-2xl p-5 shadow-sm">
             {/* Header */}
-            <div className="flex items-center justify-between mb-5">
+            <div className="flex items-center justify-between mb-4">
                 <div>
-                    <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest mb-0.5">Score</p>
-                    <h3 className="font-bold text-base text-foreground">Performance</h3>
+                    <p className="text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-0.5">Score</p>
+                    <h3 className="font-extrabold text-base text-slate-900">Performance</h3>
                 </div>
-                <div className={cn("px-2.5 py-1 rounded-full text-xs font-bold border", c.badge)}>
+                <div className={cn("px-2.5 py-0.5 rounded-full text-xs font-bold border", c.badge)}>
                     {c.label}
                 </div>
             </div>
 
-            {/* Score Circle */}
+            {/* Score Display */}
             <div className="flex items-center gap-4 mb-5">
-                <div className={cn("text-5xl font-black tabular-nums leading-none", c.text)}>
+                <div className={cn("text-5xl font-black tabular-nums leading-none tracking-tight", c.text)}>
                     {score}
                 </div>
-                <div className="flex flex-col gap-1 flex-1">
-                    <div className="text-xs text-muted-foreground font-semibold">/ 100 pontos</div>
-                    <div className="h-2.5 w-full bg-secondary/50 rounded-full overflow-hidden border border-border/40">
+                <div className="flex flex-col gap-1.5 flex-1">
+                    <div className="text-xs text-slate-500 font-bold">/ 100 pontos de eficiência</div>
+                    <div className="h-3 w-full bg-slate-100 rounded-full overflow-hidden border border-slate-200">
                         <div
                             className={cn("h-full rounded-full transition-all duration-1000", c.bar)}
                             style={{ width: `${score}%` }}
@@ -46,36 +46,36 @@ export function PerformanceScore({ score, responseTime, answeredRate, activitySc
                 </div>
             </div>
 
-            {/* Metrics */}
-            <div className="space-y-3 border-t border-border/30 pt-4">
+            {/* Metrics Breakdown */}
+            <div className="space-y-3 border-t border-slate-100 pt-4">
                 <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-2">
-                        <div className="w-7 h-7 rounded-lg bg-orange-500/10 flex items-center justify-center">
-                            <Clock className="w-3.5 h-3.5 text-orange-400" />
+                    <div className="flex items-center gap-2.5">
+                        <div className="w-8 h-8 rounded-lg bg-amber-50 flex items-center justify-center border border-amber-200/60">
+                            <Clock className="w-4 h-4 text-amber-600" />
                         </div>
-                        <span className="text-xs font-semibold text-muted-foreground">Tempo Médio</span>
+                        <span className="text-xs font-bold text-slate-600">Tempo Médio</span>
                     </div>
-                    <span className="text-sm font-black text-foreground">{responseTime}</span>
+                    <span className="text-sm font-extrabold text-slate-900">{responseTime}</span>
                 </div>
 
                 <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-2">
-                        <div className="w-7 h-7 rounded-lg bg-blue-500/10 flex items-center justify-center">
-                            <MessageSquare className="w-3.5 h-3.5 text-blue-400" />
+                    <div className="flex items-center gap-2.5">
+                        <div className="w-8 h-8 rounded-lg bg-blue-50 flex items-center justify-center border border-blue-200/60">
+                            <MessageSquare className="w-4 h-4 text-blue-600" />
                         </div>
-                        <span className="text-xs font-semibold text-muted-foreground">Taxa de Resposta</span>
+                        <span className="text-xs font-bold text-slate-600">Taxa de Resposta</span>
                     </div>
-                    <span className="text-sm font-black text-foreground">{answeredRate}%</span>
+                    <span className="text-sm font-extrabold text-slate-900">{answeredRate}%</span>
                 </div>
 
                 <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-2">
-                        <div className="w-7 h-7 rounded-lg bg-purple-500/10 flex items-center justify-center">
-                            <Zap className="w-3.5 h-3.5 text-purple-400" />
+                    <div className="flex items-center gap-2.5">
+                        <div className="w-8 h-8 rounded-lg bg-purple-50 flex items-center justify-center border border-purple-200/60">
+                            <Zap className="w-4 h-4 text-purple-600" />
                         </div>
-                        <span className="text-xs font-semibold text-muted-foreground">Atividade do Sistema</span>
+                        <span className="text-xs font-bold text-slate-600">Atividade do Sistema</span>
                     </div>
-                    <span className="text-sm font-black text-foreground">{activityScore}%</span>
+                    <span className="text-sm font-extrabold text-slate-900">{activityScore}%</span>
                 </div>
             </div>
         </div>

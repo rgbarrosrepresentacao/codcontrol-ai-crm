@@ -16,7 +16,7 @@ export function Navbar() {
   return (
     <nav className={`fixed top-0 left-0 right-0 z-[100] transition-all duration-300 ${scrolled ? 'py-4' : 'py-6'}`}>
       <div className="container-7xl">
-        <div className="glass px-6 py-3 rounded-2xl flex items-center justify-between border-white/5 mx-4 md:mx-0">
+        <div className="glass px-6 py-3 rounded-2xl flex items-center justify-between border-slate-200 mx-4 md:mx-0">
           <Link href="/" className="flex items-center gap-3">
             <Image src="/logo.png" alt="CodControl Logo" width={32} height={32} className="w-8 h-8 rounded-lg" />
             <div className="flex flex-col">

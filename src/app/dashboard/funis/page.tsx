@@ -169,21 +169,21 @@ function NodeEditor({ node, onChange, onDelete, onClose }: {
   return (
     <div style={{
       position: 'absolute', right: 0, top: 0, bottom: 0, width: 300, zIndex: 10,
-      background: '#0d1117', borderLeft: '1px solid #1e293b',
-      boxShadow: '-8px 0 32px rgba(0,0,0,0.6)', display: 'flex', flexDirection: 'column'
+      background: '#FFFFFF', borderLeft: '1px solid #E2E8F0',
+      boxShadow: '-4px 0 24px rgba(0,0,0,0.08)', display: 'flex', flexDirection: 'column'
     }}>
       {/* Header */}
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '16px 18px', borderBottom: '1px solid #1e293b' }}>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '16px 18px', borderBottom: '1px solid #E2E8F0' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
           <div style={{ background: cfg.color + '20', borderRadius: 8, padding: 7, display: 'flex' }}>
             <cfg.icon size={16} color={cfg.color} />
           </div>
           <div>
-            <div style={{ fontWeight: 700, color: '#f1f5f9', fontSize: 14 }}>Editar Bloco</div>
-            <div style={{ fontSize: 11, color: cfg.color, fontWeight: 600 }}>{cfg.label}</div>
+            <div style={{ fontWeight: 800, color: '#0F172A', fontSize: 14 }}>Editar Bloco</div>
+            <div style={{ fontSize: 11, color: cfg.color, fontWeight: 700 }}>{cfg.label}</div>
           </div>
         </div>
-        <button onClick={onClose} style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#64748b', padding: 4 }}>
+        <button onClick={onClose} style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#94A3B8', padding: 4 }}>
           <X size={18} />
         </button>
       </div>
@@ -192,21 +192,21 @@ function NodeEditor({ node, onChange, onDelete, onClose }: {
       <div style={{ flex: 1, overflowY: 'auto', padding: 18, display: 'flex', flexDirection: 'column', gap: 16 }}>
         {(type === 'text' || type === 'end') && (
           <div>
-            <label style={{ display: 'block', fontSize: 12, fontWeight: 600, color: '#94a3b8', marginBottom: 8 }}>
+            <label style={{ display: 'block', fontSize: 12, fontWeight: 700, color: '#475569', marginBottom: 8 }}>
               💬 Mensagem
             </label>
             <textarea
               value={d.content || ''}
               onChange={e => onChange({ ...d, content: e.target.value })}
               placeholder="Digite a mensagem que será enviada..."
-              style={{ width: '100%', minHeight: 120, background: '#1e293b', border: '1px solid #334155', borderRadius: 10, padding: 12, color: '#f1f5f9', fontSize: 13, resize: 'vertical', outline: 'none', boxSizing: 'border-box' }}
+              style={{ width: '100%', minHeight: 120, background: '#F8FAFC', border: '1px solid #E2E8F0', borderRadius: 10, padding: 12, color: '#0F172A', fontSize: 13, resize: 'vertical', outline: 'none', boxSizing: 'border-box' }}
             />
           </div>
         )}
 
         {(type === 'audio' || type === 'image' || type === 'video' || type === 'action') && (
           <div>
-            <label style={{ display: 'block', fontSize: 12, fontWeight: 600, color: '#94a3b8', marginBottom: 8 }}>
+            <label style={{ display: 'block', fontSize: 12, fontWeight: 700, color: '#475569', marginBottom: 8 }}>
               🔗 URL do arquivo
             </label>
             <div style={{ display: 'flex', gap: 8 }}>
@@ -215,12 +215,12 @@ function NodeEditor({ node, onChange, onDelete, onClose }: {
                 value={d.content || d.url || ''}
                 onChange={e => onChange({ ...d, content: e.target.value, url: e.target.value })}
                 placeholder={type === 'audio' ? 'https://... (.ogg, .mp3)' : type === 'image' ? 'https://... (.jpg, .png)' : 'https://...'}
-                style={{ flex: 1, background: '#1e293b', border: '1px solid #334155', borderRadius: 10, padding: '10px 14px', color: '#f1f5f9', fontSize: 13, outline: 'none', boxSizing: 'border-box', minWidth: 0 }}
+                style={{ flex: 1, background: '#F8FAFC', border: '1px solid #E2E8F0', borderRadius: 10, padding: '10px 14px', color: '#0F172A', fontSize: 13, outline: 'none', boxSizing: 'border-box', minWidth: 0 }}
               />
               <label style={{
                 display: 'flex', alignItems: 'center', justifyContent: 'center',
-                background: '#334155', borderRadius: 10, width: 42, height: 42, flexShrink: 0,
-                cursor: uploading ? 'wait' : 'pointer', border: '1px solid #475569', color: '#f1f5f9'
+                background: '#E2E8F0', borderRadius: 10, width: 42, height: 42, flexShrink: 0,
+                cursor: uploading ? 'wait' : 'pointer', border: '1px solid #CBD5E1', color: '#0F172A'
               }}>
                 {uploading ? <Loader2 size={18} className="animate-spin" /> : <Upload size={18} />}
                 <input type="file" style={{ display: 'none' }} onChange={handleFileUpload} disabled={uploading} accept={type === 'audio' ? 'audio/*' : type === 'image' ? 'image/*' : type === 'video' ? 'video/*' : '*/*'} />
@@ -292,20 +292,20 @@ function NodeEditor({ node, onChange, onDelete, onClose }: {
           </div>
         )}
 
-        {/* wait_for_reply for media and action nodes */}
+      {/* wait_for_reply for media and action nodes */}
         {(type === 'text' || type === 'action' || type === 'audio' || type === 'image' || type === 'video') && (
           <div>
             <button
               onClick={() => onChange({ ...d, wait_for_reply: !d.wait_for_reply })}
               style={{
                 width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-                padding: '12px 14px', background: d.wait_for_reply ? '#a78bfa15' : '#1e293b',
-                border: `1px solid ${d.wait_for_reply ? '#a78bfa50' : '#334155'}`,
-                borderRadius: 10, cursor: 'pointer', color: d.wait_for_reply ? '#a78bfa' : '#94a3b8'
+                padding: '12px 14px', background: d.wait_for_reply ? '#F3E8FF' : '#F8FAFC',
+                border: `1px solid ${d.wait_for_reply ? '#C084FC' : '#E2E8F0'}`,
+                borderRadius: 10, cursor: 'pointer', color: d.wait_for_reply ? '#7E22CE' : '#475569'
               }}>
-              <span style={{ fontSize: 12, fontWeight: 600 }}>⏸ Pausar e aguardar resposta</span>
+              <span style={{ fontSize: 12, fontWeight: 700 }}>⏸ Pausar e aguardar resposta</span>
               <div style={{
-                width: 38, height: 22, borderRadius: 11, background: d.wait_for_reply ? '#a78bfa' : '#334155',
+                width: 38, height: 22, borderRadius: 11, background: d.wait_for_reply ? '#9333EA' : '#CBD5E1',
                 position: 'relative', transition: 'all 0.2s'
               }}>
               <div style={{
@@ -314,7 +314,7 @@ function NodeEditor({ node, onChange, onDelete, onClose }: {
                 }} />
               </div>
             </button>
-            <p style={{ fontSize: 11, color: '#64748b', marginTop: 6 }}>
+            <p style={{ fontSize: 11, color: '#64748B', marginTop: 6 }}>
               Quando ativo, o funil pausa aqui e aguarda o cliente responder antes de continuar.
             </p>
           </div>
@@ -323,10 +323,10 @@ function NodeEditor({ node, onChange, onDelete, onClose }: {
 
       {/* Footer */}
       {type !== 'start' && (
-        <div style={{ padding: '14px 18px', borderTop: '1px solid #1e293b' }}>
+        <div style={{ padding: '14px 18px', borderTop: '1px solid #E2E8F0' }}>
           <button
             onClick={onDelete}
-            style={{ width: '100%', padding: '10px', background: '#f8717115', border: '1px solid #f8717130', borderRadius: 10, color: '#f87171', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, fontSize: 13, fontWeight: 600 }}>
+            style={{ width: '100%', padding: '10px', background: '#FFF1F2', border: '1px solid #FECDD3', borderRadius: 10, color: '#E11D48', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, fontSize: 13, fontWeight: 700 }}>
             <Trash2 size={14} /> Remover este bloco
           </button>
         </div>
@@ -544,8 +544,8 @@ function FunnelCanvas({ selectedFunnel, onFunnelUpdate }: { selectedFunnel: Funn
   return (
     <div style={{ display: 'flex', flexDirection: 'column', height: '100%', position: 'relative' }}>
       {/* Toolbar */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '10px 16px', background: '#0d1117', borderBottom: '1px solid #1e293b', flexWrap: 'wrap' }}>
-        <span style={{ fontSize: 11, color: '#64748b', fontWeight: 600, marginRight: 4 }}>ARRASTE:</span>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '10px 16px', background: '#FFFFFF', borderBottom: '1px solid #E2E8F0', flexWrap: 'wrap' }}>
+        <span style={{ fontSize: 11, color: '#64748B', fontWeight: 700, marginRight: 4 }}>ARRASTE:</span>
         {(Object.entries(NC).filter(([t]) => t !== 'start') as [NType, typeof NC.text][]).map(([type, cfg]) => {
           const Icon = cfg.icon
           return (
@@ -557,15 +557,15 @@ function FunnelCanvas({ selectedFunnel, onFunnelUpdate }: { selectedFunnel: Funn
               style={{
                 display: 'flex', alignItems: 'center', gap: 6, padding: '6px 12px',
                 background: cfg.bg, border: `1px solid ${cfg.color}50`, borderRadius: 8,
-                cursor: 'grab', fontSize: 12, color: cfg.color, fontWeight: 600, userSelect: 'none',
-                touchAction: 'none' // Evita que o navegador tente rolar ao arrastar no mobile
+                cursor: 'grab', fontSize: 12, color: cfg.color, fontWeight: 700, userSelect: 'none',
+                touchAction: 'none'
               }}>
               <Icon size={12} /> {cfg.label}
             </div>
           )
         })}
         <button onClick={saveFunnel} disabled={saving}
-          style={{ marginLeft: 'auto', marginRight: 40, display: 'flex', alignItems: 'center', gap: 8, padding: '8px 20px', background: 'linear-gradient(135deg,#10b981,#0891b2)', border: 'none', borderRadius: 10, color: '#fff', fontWeight: 700, fontSize: 13, cursor: 'pointer', opacity: saving ? 0.6 : 1 }}>
+          style={{ marginLeft: 'auto', marginRight: 40, display: 'flex', alignItems: 'center', gap: 8, padding: '8px 20px', background: 'linear-gradient(135deg,#14B8A6,#0D9488)', border: 'none', borderRadius: 10, color: '#fff', fontWeight: 700, fontSize: 13, cursor: 'pointer', opacity: saving ? 0.6 : 1, boxShadow: '0 2px 8px rgba(20,184,166,0.3)' }}>
           {saving ? <Loader2 size={14} className="animate-spin" /> : <Save size={14} />}
           {saving ? 'Salvando...' : 'Salvar Funil'}
         </button>
@@ -658,15 +658,15 @@ export default function FunnelsPage() {
   return (
     <div style={{ display: 'flex', height: 'calc(100vh - 64px)', overflow: 'hidden', fontFamily: 'system-ui, sans-serif' }}>
       {/* ── Left Sidebar ── */}
-      <div style={{ width: 260, background: '#0d1117', borderRight: '1px solid #1e293b', display: 'flex', flexDirection: 'column', flexShrink: 0 }}>
-        <div style={{ padding: '18px 16px 12px', borderBottom: '1px solid #1e293b' }}>
+      <div style={{ width: 260, background: '#FFFFFF', borderRight: '1px solid #E2E8F0', display: 'flex', flexDirection: 'column', flexShrink: 0 }}>
+        <div style={{ padding: '18px 16px 12px', borderBottom: '1px solid #E2E8F0' }}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
             <div>
-              <h2 style={{ margin: 0, fontWeight: 800, color: '#f1f5f9', fontSize: 16 }}>Funis de Venda</h2>
-              <p style={{ margin: '3px 0 0', fontSize: 11, color: '#64748b' }}>Automações do WhatsApp</p>
+              <h2 style={{ margin: 0, fontWeight: 800, color: '#0F172A', fontSize: 16 }}>Funis de Venda</h2>
+              <p style={{ margin: '3px 0 0', fontSize: 11, color: '#64748B' }}>Automações do WhatsApp</p>
             </div>
             <button onClick={createFunnel}
-              style={{ width: 32, height: 32, borderRadius: 8, background: 'linear-gradient(135deg,#10b981,#0891b2)', border: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#fff' }}>
+              style={{ width: 32, height: 32, borderRadius: 8, background: 'linear-gradient(135deg,#14B8A6,#0D9488)', border: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#fff', boxShadow: '0 2px 8px rgba(20,184,166,0.3)' }}>
               <Plus size={16} />
             </button>
           </div>
@@ -674,9 +674,9 @@ export default function FunnelsPage() {
 
         <div style={{ flex: 1, overflowY: 'auto', padding: '10px 8px' }}>
           {loading ? (
-            <div style={{ padding: 20, textAlign: 'center', color: '#64748b', fontSize: 12 }}>Carregando...</div>
+            <div style={{ padding: 20, textAlign: 'center', color: '#64748B', fontSize: 12 }}>Carregando...</div>
           ) : funnels.length === 0 ? (
-            <div style={{ padding: '30px 16px', textAlign: 'center', color: '#64748b', fontSize: 12 }}>
+            <div style={{ padding: '30px 16px', textAlign: 'center', color: '#64748B', fontSize: 12 }}>
               <div style={{ fontSize: 28, marginBottom: 8 }}>🗂️</div>
               Nenhum funil ainda.<br />Clique em + para criar.
             </div>
@@ -686,21 +686,21 @@ export default function FunnelsPage() {
                 onClick={() => setSelected(f)}
                 style={{
                   display: 'flex', alignItems: 'center', gap: 8, padding: '10px 12px', borderRadius: 10, marginBottom: 4, cursor: 'pointer',
-                  background: selected?.id === f.id ? 'rgba(16,185,129,0.12)' : 'transparent',
-                  border: `1px solid ${selected?.id === f.id ? '#10b98140' : 'transparent'}`,
+                  background: selected?.id === f.id ? 'rgba(20,184,166,0.1)' : 'transparent',
+                  border: `1px solid ${selected?.id === f.id ? '#14B8A6' : 'transparent'}`,
                   transition: 'all 0.15s',
                 }}>
-                {f.is_default && <Star size={12} style={{ color: '#facc15', flexShrink: 0, fill: '#facc15' }} />}
-                <span style={{ flex: 1, fontSize: 13, fontWeight: selected?.id === f.id ? 700 : 500, color: selected?.id === f.id ? '#10b981' : '#94a3b8', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                {f.is_default && <Star size={12} style={{ color: '#EAB308', flexShrink: 0, fill: '#EAB308' }} />}
+                <span style={{ flex: 1, fontSize: 13, fontWeight: selected?.id === f.id ? 700 : 500, color: selected?.id === f.id ? '#0D9488' : '#334155', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                   {f.name}
                 </span>
                 <div style={{ display: 'flex', gap: 4, opacity: 0, transition: 'opacity 0.15s' }} className="funnel-actions">
                   <button onClick={e => { e.stopPropagation(); toggleDefault(f) }}
-                    style={{ background: 'none', border: 'none', cursor: 'pointer', padding: 3, color: f.is_default ? '#facc15' : '#64748b' }}>
-                    <Star size={12} fill={f.is_default ? '#facc15' : 'none'} />
+                    style={{ background: 'none', border: 'none', cursor: 'pointer', padding: 3, color: f.is_default ? '#EAB308' : '#94A3B8' }}>
+                    <Star size={12} fill={f.is_default ? '#EAB308' : 'none'} />
                   </button>
                   <button onClick={e => { e.stopPropagation(); deleteFunnel(f) }}
-                    style={{ background: 'none', border: 'none', cursor: 'pointer', padding: 3, color: '#f87171' }}>
+                    style={{ background: 'none', border: 'none', cursor: 'pointer', padding: 3, color: '#F43F5E' }}>
                     <Trash2 size={12} />
                   </button>
                 </div>
@@ -710,9 +710,9 @@ export default function FunnelsPage() {
         </div>
 
         {/* Info box */}
-        <div style={{ padding: 14, borderTop: '1px solid #1e293b' }}>
-          <div style={{ padding: '10px 12px', background: '#10b98110', border: '1px solid #10b98130', borderRadius: 10 }}>
-            <p style={{ margin: 0, fontSize: 11, color: '#10b981', lineHeight: 1.6 }}>
+        <div style={{ padding: 14, borderTop: '1px solid #E2E8F0' }}>
+          <div style={{ padding: '10px 12px', background: '#F0FDF4', border: '1px solid #BBF7D0', borderRadius: 10 }}>
+            <p style={{ margin: 0, fontSize: 11, color: '#15803D', lineHeight: 1.6 }}>
               ⭐ <strong>Funil Padrão</strong> é enviado automaticamente para novos contatos.<br /><br />
               🔗 Conecte blocos arrastando do ponto de saída (●) para a entrada.
             </p>
@@ -721,20 +721,20 @@ export default function FunnelsPage() {
       </div>
 
       {/* ── Main Canvas ── */}
-      <div style={{ flex: 1, display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
+      <div style={{ flex: 1, display: 'flex', flexDirection: 'column', overflow: 'hidden', background: '#F8FAFC' }}>
         {selected ? (
           <ReactFlowProvider>
             <FunnelCanvas selectedFunnel={selected} onFunnelUpdate={f => setFunnels(fns => fns.map(x => x.id === f.id ? f : x))} />
           </ReactFlowProvider>
         ) : (
-          <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', color: '#64748b', gap: 16 }}>
+          <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', color: '#64748B', gap: 16, background: '#F8FAFC' }}>
             <div style={{ fontSize: 56 }}>🧩</div>
             <div style={{ textAlign: 'center' }}>
-              <h3 style={{ margin: 0, color: '#94a3b8', fontSize: 20, fontWeight: 700 }}>Selecione um Funil</h3>
-              <p style={{ margin: '8px 0 0', fontSize: 14 }}>Escolha um funil na lateral ou crie um novo</p>
+              <h3 style={{ margin: 0, color: '#0F172A', fontSize: 20, fontWeight: 700 }}>Selecione um Funil</h3>
+              <p style={{ margin: '8px 0 0', fontSize: 14, color: '#64748B' }}>Escolha um funil na lateral ou crie um novo</p>
             </div>
             <button onClick={createFunnel}
-              style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '12px 24px', background: 'linear-gradient(135deg,#10b981,#0891b2)', border: 'none', borderRadius: 12, color: '#fff', fontWeight: 700, fontSize: 14, cursor: 'pointer' }}>
+              style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '12px 24px', background: 'linear-gradient(135deg,#14B8A6,#0D9488)', border: 'none', borderRadius: 12, color: '#fff', fontWeight: 700, fontSize: 14, cursor: 'pointer', boxShadow: '0 4px 12px rgba(20,184,166,0.3)' }}>
               <Plus size={16} /> Novo Funil
             </button>
           </div>
@@ -746,9 +746,9 @@ export default function FunnelsPage() {
         div:hover > .funnel-actions { opacity: 1 !important }
         .react-flow__node { cursor: pointer }
         .react-flow__node.selected { filter: none }
-        .react-flow__controls button { background: #1e293b !important; border-color: #334155 !important; color: #94a3b8 !important; }
-        .react-flow__controls button:hover { background: #334155 !important; }
-        .react-flow__minimap { border: 1px solid #1e293b !important; border-radius: 10px !important; }
+        .react-flow__controls button { background: #FFFFFF !important; border-color: #E2E8F0 !important; color: #475569 !important; }
+        .react-flow__controls button:hover { background: #F1F5F9 !important; }
+        .react-flow__minimap { border: 1px solid #E2E8F0 !important; border-radius: 10px !important; background: #FFFFFF !important; }
       `}</style>
     </div>
   )

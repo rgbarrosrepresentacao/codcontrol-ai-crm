@@ -136,22 +136,22 @@ export function TabTemplates({ templates, loading, onSync, syncing }: any) {
 
                     {/* Preview Panel */}
                     {preview && (
-                        <div className="border-t border-white/10 p-5 bg-white/3">
+                        <div className="border-t border-slate-200 p-5 bg-slate-50/50">
                             <div className="flex items-center justify-between mb-3">
-                                <p className="text-sm font-semibold text-white">Preview — {preview.name}</p>
-                                <button onClick={() => setPreview(null)} className="text-xs text-gray-500 hover:text-white">Fechar</button>
+                                <p className="text-sm font-semibold text-slate-900">Preview — {preview.name}</p>
+                                <button onClick={() => setPreview(null)} className="text-xs text-slate-500 hover:text-slate-900">Fechar</button>
                             </div>
-                            <div className="max-w-sm bg-[#0a1628] border border-white/10 rounded-2xl p-4 space-y-2">
+                            <div className="max-w-sm bg-white border border-slate-200 rounded-2xl p-4 space-y-2 shadow-sm">
                                 {Array.isArray(preview.components) && preview.components.map((comp: any, i: number) => (
                                     <div key={i}>
                                         {comp.type === 'HEADER' && comp.format === 'TEXT' && (
-                                            <p className="text-sm font-bold text-white">{comp.text}</p>
+                                            <p className="text-sm font-bold text-slate-900">{comp.text}</p>
                                         )}
                                         {comp.type === 'BODY' && (
-                                            <p className="text-sm text-gray-300 whitespace-pre-wrap">{comp.text}</p>
+                                            <p className="text-sm text-slate-700 whitespace-pre-wrap">{comp.text}</p>
                                         )}
                                         {comp.type === 'FOOTER' && (
-                                            <p className="text-xs text-gray-500 mt-2">{comp.text}</p>
+                                            <p className="text-xs text-slate-400 mt-2">{comp.text}</p>
                                         )}
                                     </div>
                                 ))}

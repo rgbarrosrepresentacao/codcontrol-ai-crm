@@ -276,20 +276,23 @@ export default function IAPage() {
     )
 
     return (
-        <div className="p-6 md:p-8 space-y-6 animate-fade-in">
+        <div className="p-6 space-y-6">
             <div>
-                <h1 className="text-2xl font-bold text-foreground flex items-center gap-2">
-                    <Brain className="w-6 h-6 text-primary" />Inteligência Artificial
-                </h1>
-                <p className="text-muted-foreground text-sm mt-1">Configure o comportamento da IA para cada WhatsApp</p>
+                <div className="flex items-center gap-2 mb-1">
+                    <span className="px-2.5 py-0.5 bg-teal-50 border border-teal-200/80 rounded-md text-[10px] font-extrabold text-teal-700 uppercase tracking-wider">
+                        Automação de Atendimento
+                    </span>
+                </div>
+                <h1 className="text-3xl font-extrabold text-slate-900 tracking-tight">Inteligência Artificial</h1>
+                <p className="text-slate-500 text-sm font-medium mt-1">Configure o comportamento da IA, tom de voz e chaves de API para cada WhatsApp.</p>
             </div>
 
-            {/* OpenAI API Key */}
-            <div className="gradient-card border border-border rounded-xl p-6">
-                <h2 className="font-semibold text-foreground mb-1 flex items-center gap-2">
-                    🔑 API Key OpenAI
+            {/* OpenAI API Key Card */}
+            <div className="bg-white border border-slate-200/80 rounded-2xl p-6 shadow-sm">
+                <h2 className="font-extrabold text-slate-900 mb-1 flex items-center gap-2 text-base">
+                    🔑 Chave API OpenAI
                 </h2>
-                <p className="text-muted-foreground text-sm mb-4">Sua chave da OpenAI é usada para gerar as respostas automáticas. Nunca é compartilhada.</p>
+                <p className="text-slate-500 text-xs font-medium mb-4">Sua chave da OpenAI é usada para gerar as respostas automáticas do robô. É armazenada de forma segura.</p>
                 <div className="flex gap-3">
                     <div className="relative flex-1">
                         <input
@@ -297,19 +300,19 @@ export default function IAPage() {
                             value={openaiKey}
                             onChange={(e) => setOpenaiKey(e.target.value)}
                             placeholder="sk-proj-..."
-                            className="w-full bg-input border border-border rounded-lg px-4 py-2.5 pr-10 text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary transition-all text-sm font-mono"
+                            className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 pr-10 text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-teal-500/50 focus:border-teal-500 text-sm font-mono"
                         />
-                        <button onClick={() => setShowKey(!showKey)} className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground">
+                        <button onClick={() => setShowKey(!showKey)} className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600">
                             {showKey ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                         </button>
                     </div>
-                    <button onClick={handleSaveKey} disabled={savingKey} className="gradient-primary text-black font-semibold px-4 py-2.5 rounded-lg hover:opacity-90 transition-all flex items-center gap-2 text-sm disabled:opacity-60">
+                    <button onClick={handleSaveKey} disabled={savingKey} className="bg-teal-500 hover:bg-teal-600 text-white font-extrabold px-5 py-2.5 rounded-xl transition-all shadow-sm flex items-center gap-2 text-sm disabled:opacity-60">
                         {savingKey ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
-                        Salvar
+                        Salvar Chave
                     </button>
                 </div>
                 {!openaiKey && (
-                    <p className="text-yellow-400 text-xs mt-2 flex items-center gap-1">⚠️ Sem API Key, a IA não conseguirá responder mensagens</p>
+                    <p className="text-amber-600 text-xs font-bold mt-2.5 flex items-center gap-1.5 bg-amber-50 p-2 rounded-lg border border-amber-200">⚠️ Sem API Key, a IA não conseguirá responder mensagens.</p>
                 )}
             </div>
 
@@ -317,7 +320,7 @@ export default function IAPage() {
             <div className="flex gap-2 overflow-x-auto pb-1">
                 <button
                     onClick={() => setActiveTab('global')}
-                    className={`px-4 py-2 rounded-lg text-sm font-medium whitespace-nowrap transition-all ${activeTab === 'global' ? 'gradient-primary text-black' : 'border border-border text-muted-foreground hover:text-foreground hover:bg-secondary'}`}
+                    className={`px-4 py-2.5 rounded-xl text-xs font-extrabold whitespace-nowrap transition-all ${activeTab === 'global' ? 'bg-teal-500 text-white shadow-sm' : 'bg-white border border-slate-200 text-slate-600 hover:bg-slate-50'}`}
                 >
                     🌐 Configuração Global
                 </button>
@@ -325,52 +328,52 @@ export default function IAPage() {
                     <button
                         key={inst.id}
                         onClick={() => setActiveTab(inst.id)}
-                        className={`px-4 py-2 rounded-lg text-sm font-medium whitespace-nowrap transition-all flex items-center gap-1.5 ${activeTab === inst.id ? 'gradient-primary text-black' : 'border border-border text-muted-foreground hover:text-foreground hover:bg-secondary'}`}
+                        className={`px-4 py-2.5 rounded-xl text-xs font-extrabold whitespace-nowrap transition-all flex items-center gap-2 ${activeTab === inst.id ? 'bg-teal-500 text-white shadow-sm' : 'bg-white border border-slate-200 text-slate-600 hover:bg-slate-50'}`}
                     >
-                        <div className={`w-1.5 h-1.5 rounded-full status-${inst.status}`} />
+                        <div className={`w-2 h-2 rounded-full ${inst.status === 'connected' ? 'bg-emerald-400' : 'bg-slate-300'}`} />
                         {inst.display_name || inst.instance_name}
                     </button>
                 ))}
             </div>
 
             {/* Config Form */}
-            <div className="gradient-card border border-border rounded-xl p-6 space-y-6">
-                <div className="flex items-center justify-between">
-                    <h2 className="font-semibold text-foreground">
+            <div className="bg-white border border-slate-200/80 rounded-2xl p-6 space-y-6 shadow-sm">
+                <div className="flex items-center justify-between border-b border-slate-100 pb-4">
+                    <h2 className="font-extrabold text-slate-900 text-base">
                         {activeTab === 'global' ? '🌐 Configuração Global' : instances.find(i => i.id === activeTab)?.display_name || 'Instância'}
                     </h2>
                     <button
                         onClick={handleToggleActive}
-                        className={`flex items-center gap-2 px-3 py-1.5 rounded-lg text-sm font-medium transition-all ${currentConfig.is_active ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30' : 'bg-red-500/10 text-red-400 border border-red-500/30'}`}
+                        className={`flex items-center gap-2 px-3 py-1.5 rounded-xl text-xs font-extrabold transition-all border ${currentConfig.is_active ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-rose-50 text-rose-700 border-rose-200'}`}
                     >
-                        {currentConfig.is_active ? <ToggleRight className="w-4 h-4" /> : <ToggleLeft className="w-4 h-4" />}
+                        {currentConfig.is_active ? <ToggleRight className="w-4 h-4 text-emerald-600" /> : <ToggleLeft className="w-4 h-4 text-rose-600" />}
                         {currentConfig.is_active ? 'IA Ativa' : 'IA Inativa'}
                     </button>
                 </div>
 
                 {/* Bot Name */}
                 <div>
-                    <label className="block text-sm font-medium text-foreground mb-1.5">Nome do bot</label>
+                    <label className="block text-xs font-extrabold text-slate-700 mb-1.5 uppercase tracking-wider">Nome do Bot / Atendente</label>
                     <input
                         value={currentConfig.bot_name}
                         onChange={(e) => updateConfig('bot_name', e.target.value)}
                         placeholder="Assistente IA"
-                        className="w-full bg-input border border-border rounded-lg px-4 py-2.5 text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary transition-all text-sm"
+                        className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-teal-500/50 focus:border-teal-500 text-sm font-medium"
                     />
                 </div>
 
                 {/* Tone */}
                 <div>
-                    <label className="block text-sm font-medium text-foreground mb-2">Tom de conversa</label>
-                    <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
+                    <label className="block text-xs font-extrabold text-slate-700 mb-2 uppercase tracking-wider">Tom de Conversa</label>
+                    <div className="grid grid-cols-2 md:grid-cols-4 gap-2.5">
                         {tones.map(t => (
                             <button
                                 key={t.value}
                                 onClick={() => updateConfig('tone', t.value)}
-                                className={`p-3 rounded-xl border text-left transition-all ${currentConfig.tone === t.value ? 'border-primary bg-primary/10' : 'border-border hover:border-primary/30 hover:bg-secondary/50'}`}
+                                className={`p-3.5 rounded-xl border text-left transition-all ${currentConfig.tone === t.value ? 'border-teal-500 bg-teal-50/70 shadow-sm' : 'border-slate-200 bg-slate-50/50 hover:border-slate-300'}`}
                             >
-                                <div className="text-sm font-medium text-foreground">{t.label}</div>
-                                <div className="text-xs text-muted-foreground mt-0.5">{t.desc}</div>
+                                <div className="text-xs font-extrabold text-slate-900">{t.label}</div>
+                                <div className="text-[11px] text-slate-500 font-medium mt-1">{t.desc}</div>
                             </button>
                         ))}
                     </div>
@@ -378,30 +381,30 @@ export default function IAPage() {
 
                 {/* Language */}
                 <div>
-                    <label className="block text-sm font-medium text-foreground mb-1.5">Idioma</label>
+                    <label className="block text-xs font-extrabold text-slate-700 mb-1.5 uppercase tracking-wider">Idioma de Atendimento</label>
                     <select
                         value={currentConfig.language}
                         onChange={(e) => updateConfig('language', e.target.value)}
-                        className="w-full bg-input border border-border rounded-lg px-4 py-2.5 text-foreground focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary transition-all text-sm"
+                        className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 text-slate-900 focus:outline-none focus:ring-2 focus:ring-teal-500/50 focus:border-teal-500 text-sm font-bold"
                     >
                         <option value="pt-BR">🇧🇷 Português (Brasil)</option>
                     </select>
                 </div>
 
-                {/* Voice Selection (New Section) */}
-                <div className="pt-4 border-t border-border">
+                {/* Voice Selection */}
+                <div className="pt-4 border-t border-slate-100">
                     <div className="flex items-center justify-between mb-4">
                         <div>
-                            <h3 className="text-sm font-semibold text-foreground flex items-center gap-2">
+                            <h3 className="text-sm font-extrabold text-slate-900 flex items-center gap-2">
                                 🎙️ Voz da Atendente (IA)
                             </h3>
-                            <p className="text-xs text-muted-foreground">Escolha a voz que será usada quando o cliente pedir áudio.</p>
+                            <p className="text-xs text-slate-500 font-medium">Escolha a voz que será usada quando o cliente solicitar áudio.</p>
                         </div>
                         <button
                             onClick={() => updateConfig('audio_enabled', !currentConfig.audio_enabled)}
-                            className={`flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-medium transition-all ${currentConfig.audio_enabled ? 'bg-primary/20 text-primary border border-primary/30' : 'bg-secondary text-muted-foreground border border-border'}`}
+                            className={`flex items-center gap-2 px-3 py-1.5 rounded-xl text-xs font-bold transition-all border ${currentConfig.audio_enabled ? 'bg-teal-50 text-teal-700 border-teal-200' : 'bg-slate-100 text-slate-500 border-slate-200'}`}
                         >
-                            {currentConfig.audio_enabled ? <ToggleRight className="w-4 h-4" /> : <ToggleLeft className="w-4 h-4" />}
+                            {currentConfig.audio_enabled ? <ToggleRight className="w-4 h-4 text-teal-600" /> : <ToggleLeft className="w-4 h-4 text-slate-400" />}
                             {currentConfig.audio_enabled ? 'Respostas por Áudio Ativas' : 'Áudio Desativado'}
                         </button>
                     </div>
@@ -409,7 +412,7 @@ export default function IAPage() {
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                         {/* Femininas */}
                         <div className="space-y-2">
-                            <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider">Vozes Femininas</span>
+                            <span className="text-[10px] font-extrabold text-slate-400 uppercase tracking-wider">Vozes Femininas</span>
                             {[
                                 { id: 'marin', name: 'Marin ⭐ (Recomendada)', desc: 'Excelente sotaque e dicção natural' },
                                 { id: 'nova', name: 'Nova', desc: 'Energética e vibrante' },
@@ -417,15 +420,15 @@ export default function IAPage() {
                                 { id: 'coral', name: 'Coral', desc: 'Amigável e clara' },
                                 { id: 'sage', name: 'Sage', desc: 'Quente e atenciosa' }
                             ].map(v => (
-                                <div key={v.id} className={`flex items-center justify-between p-3 rounded-xl border transition-all ${currentConfig.voice_id === v.id ? 'border-primary bg-primary/5' : 'border-border'}`}>
+                                <div key={v.id} className={`flex items-center justify-between p-3 rounded-xl border transition-all ${currentConfig.voice_id === v.id ? 'border-teal-500 bg-teal-50/60 shadow-sm' : 'border-slate-200 bg-slate-50/30 hover:border-slate-300'}`}>
                                     <div onClick={() => updateConfig('voice_id', v.id)} className="flex-1 cursor-pointer">
-                                        <div className="text-sm font-medium text-foreground">{v.name}</div>
-                                        <div className="text-[11px] text-muted-foreground">{v.desc}</div>
+                                        <div className="text-xs font-bold text-slate-900">{v.name}</div>
+                                        <div className="text-[11px] text-slate-500 font-medium">{v.desc}</div>
                                     </div>
                                     <button 
                                         onClick={() => playSample(v.id)}
                                         disabled={playingVoiceId !== null}
-                                        className="p-2 hover:bg-primary/10 rounded-full text-primary transition-all disabled:opacity-55"
+                                        className="p-2 hover:bg-teal-100 rounded-full text-teal-600 transition-all disabled:opacity-55"
                                         title="Ouvir Amostra"
                                     >
                                         {playingVoiceId === v.id ? (
@@ -440,7 +443,7 @@ export default function IAPage() {
 
                         {/* Masculinas */}
                         <div className="space-y-2">
-                            <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider">Vozes Masculinas</span>
+                            <span className="text-[10px] font-extrabold text-slate-400 uppercase tracking-wider">Vozes Masculinas</span>
                             {[
                                 { id: 'cedar', name: 'Cedar ⭐ (Recomendada)', desc: 'Excelente sotaque e clareza natural' },
                                 { id: 'echo', name: 'Echo', desc: 'Confiante e maduro' },
@@ -449,15 +452,15 @@ export default function IAPage() {
                                 { id: 'onyx', name: 'Onyx', desc: 'Robusta e confiante' },
                                 { id: 'fable', name: 'Fable', desc: 'Narrador expressivo' }
                             ].map(v => (
-                                <div key={v.id} className={`flex items-center justify-between p-3 rounded-xl border transition-all ${currentConfig.voice_id === v.id ? 'border-primary bg-primary/5' : 'border-border'}`}>
+                                <div key={v.id} className={`flex items-center justify-between p-3 rounded-xl border transition-all ${currentConfig.voice_id === v.id ? 'border-teal-500 bg-teal-50/60 shadow-sm' : 'border-slate-200 bg-slate-50/30 hover:border-slate-300'}`}>
                                     <div onClick={() => updateConfig('voice_id', v.id)} className="flex-1 cursor-pointer">
-                                        <div className="text-sm font-medium text-foreground">{v.name}</div>
-                                        <div className="text-[11px] text-muted-foreground">{v.desc}</div>
+                                        <div className="text-xs font-bold text-slate-900">{v.name}</div>
+                                        <div className="text-[11px] text-slate-500 font-medium">{v.desc}</div>
                                     </div>
                                     <button 
                                         onClick={() => playSample(v.id)}
                                         disabled={playingVoiceId !== null}
-                                        className="p-2 hover:bg-primary/10 rounded-full text-primary transition-all disabled:opacity-55"
+                                        className="p-2 hover:bg-teal-100 rounded-full text-teal-600 transition-all disabled:opacity-55"
                                         title="Ouvir Amostra"
                                     >
                                         {playingVoiceId === v.id ? (
@@ -470,43 +473,38 @@ export default function IAPage() {
                             ))}
                         </div>
                     </div>
-                    {currentConfig.audio_enabled && (
-                        <p className="mt-3 text-[11px] text-yellow-500 flex items-center gap-1.5">
-                            <Info className="w-3.5 h-3.5" /> A IA responderá por áudio apenas se o cliente pedir ou mandar áudio primeiro.
-                        </p>
-                    )}
                 </div>
 
                 {/* System Prompt */}
-                <div>
-                    <div className="flex items-center justify-between mb-1.5">
-                        <label className="block text-sm font-medium text-foreground">Prompt do assistente</label>
+                <div className="pt-4 border-t border-slate-100">
+                    <div className="flex items-center justify-between mb-2">
+                        <label className="block text-xs font-extrabold text-slate-700 uppercase tracking-wider">Prompt de Instruções da IA</label>
                         <button
                             onClick={() => setShowWizard(true)}
-                            className="text-xs font-semibold gradient-primary text-black px-3 py-1.5 rounded-lg flex items-center gap-1.5 hover:opacity-90 transition-all shadow-sm"
+                            className="text-xs font-bold bg-teal-50 border border-teal-200 text-teal-700 px-3 py-1.5 rounded-xl flex items-center gap-1.5 hover:bg-teal-100 transition-all shadow-sm"
                         >
-                            <Sparkles className="w-3.5 h-3.5" /> Gerar Prompt de Elite (Modo Joe Girard)
+                            <Sparkles className="w-3.5 h-3.5 text-teal-600" /> Gerar Prompt com Assistente
                         </button>
                     </div>
-                    <p className="text-xs text-muted-foreground mb-2">Defina como o bot deve se comportar, o que pode e não pode responder.</p>
+                    <p className="text-xs text-slate-500 font-medium mb-3">Instruções de como a IA deve se comportar, saudações, tabela de preços e regras de atendimento.</p>
                     <textarea
                         value={currentConfig.system_prompt}
                         onChange={(e) => updateConfig('system_prompt', e.target.value)}
                         rows={10}
                         placeholder={defaultPrompt}
-                        className="w-full bg-input border border-border rounded-lg px-4 py-3 text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary transition-all text-sm font-mono resize-y"
+                        className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-teal-500/50 focus:border-teal-500 text-sm font-mono leading-relaxed resize-y"
                     />
-                    <p className="text-xs text-muted-foreground mt-1">{currentConfig.system_prompt.length} caracteres</p>
+                    <p className="text-xs text-slate-400 font-medium mt-1.5 text-right">{currentConfig.system_prompt.length} caracteres</p>
                 </div>
 
                 {/* Save Button */}
                 <button
                     onClick={handleSave}
                     disabled={saving}
-                    className="w-full gradient-primary text-black font-semibold py-3 rounded-lg hover:opacity-90 transition-all flex items-center justify-center gap-2 disabled:opacity-60"
+                    className="w-full bg-teal-500 hover:bg-teal-600 text-white font-extrabold py-3.5 rounded-xl transition-all shadow-sm flex items-center justify-center gap-2 text-sm disabled:opacity-60"
                 >
                     {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
-                    {saving ? 'Salvando...' : 'Salvar configuração'}
+                    {saving ? 'Salvando...' : 'Salvar Configuração'}
                 </button>
             </div>
 
