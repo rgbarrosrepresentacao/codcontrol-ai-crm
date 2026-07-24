@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getSupabaseAdmin } from '@/lib/supabase-admin'
 import { MetaProvider } from '@/services/whatsapp/MetaProvider'
+import { decrypt } from '@/lib/crypto'
 
 export const dynamic = 'force-dynamic'
 
@@ -112,12 +113,13 @@ export async function POST(req: NextRequest) {
 
             // Nome do template pode vir de ENV ou busca no banco de templates
             let templateName = process.env.META_OTP_TEMPLATE_NAME
+            let templateLanguage = 'pt_BR'
 
             if (!templateName) {
-                // Tentar achar um template aprovado na tabela whatsapp_templates
+                // 1. Tentar achar um template aprovado na tabela whatsapp_templates
                 const { data: dbTemplate } = await supabase
                     .from('whatsapp_templates')
-                    .select('name')
+                    .select('name, language')
                     .or('category.eq.authentication,category.eq.utility,name.ilike.%codigo%,name.ilike.%otp%')
                     .eq('status', 'APPROVED')
                     .limit(1)
@@ -125,6 +127,50 @@ export async function POST(req: NextRequest) {
 
                 if (dbTemplate?.name) {
                     templateName = dbTemplate.name
+                    templateLanguage = dbTemplate.language || 'pt_BR'
+                } else {
+                    // 2. Se não houver no banco local, consultar a Graph API da Meta diretamente
+                    try {
+                        const rawToken = decrypt(metaInstance.meta_access_token_encrypted)
+                        const wabaId = (metaInstance.meta_config as any)?.waba_id
+                        if (rawToken && wabaId) {
+                            console.log(`[OTP_SEND_META] Sincronizando templates diretamente da Meta Graph API para WABA ${wabaId}...`)
+                            const metaTplRes = await fetch(
+                                `https://graph.facebook.com/v19.0/${wabaId}/message_templates?limit=100&access_token=${rawToken}`
+                            )
+                            if (metaTplRes.ok) {
+                                const metaTplData = await metaTplRes.json()
+                                const approvedList = (metaTplData.data || []).filter((t: any) => t.status === 'APPROVED')
+                                if (approvedList.length > 0) {
+                                    // Sincronizar no banco para envios futuros
+                                    const upsertPayload = approvedList.map((t: any) => ({
+                                        user_id: metaInstance.user_id,
+                                        meta_template_id: t.id,
+                                        name: t.name,
+                                        category: t.category?.toLowerCase() || 'utility',
+                                        status: t.status || 'APPROVED',
+                                        language: t.language || 'pt_BR',
+                                        components: t.components || [],
+                                        updated_at: new Date().toISOString()
+                                    }))
+                                    await supabase.from('whatsapp_templates').upsert(upsertPayload, { onConflict: 'user_id,name,language' })
+
+                                    // Escolher preferencialmente template de Autenticação/Utilitário ou o primeiro aprovado
+                                    const chosen = approvedList.find((t: any) => ['AUTHENTICATION', 'UTILITY'].includes(t.category?.toUpperCase())) || approvedList[0]
+                                    templateName = chosen.name
+                                    templateLanguage = chosen.language || 'pt_BR'
+                                    console.log(`[OTP_SEND_META] Template aprovado encontrado na Meta: "${templateName}" (${templateLanguage})`)
+                                } else {
+                                    console.warn('[OTP_SEND_META] Nenhum template com status APPROVED foi retornado pela Meta.')
+                                }
+                            } else {
+                                const errTxt = await metaTplRes.text()
+                                console.error('[OTP_SEND_META] Erro ao consultar templates da Meta:', errTxt)
+                            }
+                        }
+                    } catch (syncErr: any) {
+                        console.error('[OTP_SEND_META] Exceção na busca de templates Meta:', syncErr.message)
+                    }
                 }
             }
 
@@ -134,9 +180,27 @@ export async function POST(req: NextRequest) {
                 const res = await provider.sendTemplate(
                     formattedWA,
                     templateName,
-                    'pt_BR',
+                    templateLanguage,
                     [{ type: 'body', parameters: [{ type: 'text', text: code }] }]
                 )
+
+            // Salvar log na tabela meta_message_logs
+            try {
+                await supabase.from('meta_message_logs').insert({
+                    user_id: metaInstance.user_id,
+                    template_name: templateName,
+                    category: 'authentication',
+                    recipient_phone: formattedWA,
+                    message_id: res.message_id || null,
+                    status: res.success ? 'sent' : 'failed',
+                    error_code: res.error ? 'META_OTP_ERROR' : null,
+                    error_message: res.error || null,
+                    cost_estimated: 0.09
+                })
+            } catch (logErr) {
+                console.error('[OTP_SEND_META] Erro ao salvar log:', logErr)
+            }
+
 
                 if (res.success) {
                     rateLimitMap.set(formattedWA, Date.now())
@@ -144,22 +208,14 @@ export async function POST(req: NextRequest) {
                     return NextResponse.json({ success: true, message: 'Código enviado com sucesso via WhatsApp Oficial Meta!' })
                 } else {
                     console.error(`[OTP_SEND_META_FAILED] Falha ao enviar template "${templateName}":`, res.error)
-                    return NextResponse.json({ error: `Falha ao enviar WhatsApp Oficial: ${res.error || 'Erro na Meta'}` }, { status: 502 })
+                    return NextResponse.json({ error: `Falha no envio via WhatsApp Oficial: ${res.error}` }, { status: 502 })
                 }
             } else {
-                // Sem template específico definido, tentar envio de texto direto
-                console.log(`[OTP_SEND_META] Nenhum template especificado. Tentando sendText para ${formattedWA}`)
-                const messageText = `🔐 *CodControl AI CRM*\n\nSeu código de ativação é: *${code}*\n\nEle expira em 10 minutos.\nNão compartilhe este código com ninguém.`
-                const res = await provider.sendText(formattedWA, messageText)
-
-                if (res.success) {
-                    rateLimitMap.set(formattedWA, Date.now())
-                    console.log(`[OTP_SEND_META_SUCCESS] Texto direto enviado com sucesso! MessageId: ${res.message_id}`)
-                    return NextResponse.json({ success: true, message: 'Código enviado com sucesso via WhatsApp Oficial Meta!' })
-                } else {
-                    console.error(`[OTP_SEND_META_FAILED] Falha ao enviar texto direto via Meta:`, res.error)
-                    return NextResponse.json({ error: `Falha ao enviar WhatsApp Oficial: ${res.error || 'Erro na Meta'}` }, { status: 502 })
-                }
+                // Sem template aprovado encontrado na Meta
+                console.warn(`[OTP_SEND_META] Nenhum template aprovado encontrado para envio out-of-session.`)
+                return NextResponse.json({ 
+                    error: 'Nenhum template de mensagem aprovado foi encontrado na sua conta da Meta API Oficial. Acesse a Central Meta no painel para sincronizar ou criar um template.' 
+                }, { status: 400 })
             }
         } catch (err: any) {
             console.error('[OTP_SEND_META_EXCEPT]', err)
@@ -171,5 +227,6 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ error: 'Erro interno do servidor.' }, { status: 500 })
     }
 }
+
 
 
