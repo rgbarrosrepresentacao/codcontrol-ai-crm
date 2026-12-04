@@ -55,7 +55,7 @@ export const evolutionApi = {
                 webhook: {
                     enabled: true,
                     url: webhookUrl,
-                    webhookByEvents: true,
+                    webhookByEvents: false,
                     webhookBase64: true,
                     events: [
                         'MESSAGES_UPSERT',
