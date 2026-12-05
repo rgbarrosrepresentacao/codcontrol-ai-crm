@@ -1,0 +1,131 @@
+import { describe, it, expect } from 'vitest';
+import {
+    buildDedupKeys, shouldPauseAI, sanitizeClassifierTag, canClassifierOverwrite,
+    isOptOut, isHumanRequest, buildDateTimeContext, extractAdContext, formatOriginSource,
+    resolveContactName, resolveContactStatus, safeEqual, getRawText,
+} from './rules';
+
+describe('buildDedupKeys (B4)', () => {
+    const now = new Date('2026-12-05T15:30:10Z');
+    it('usa ID + hash quando há texto', () => {
+        const keys = buildDedupKeys('5511@s.whatsapp.net', 'ID1', 'Oi', now);
+        expect(keys).toHaveLength(2);
+        expect(keys[0]).toBe('ID1');
+        expect(keys[1]).toMatch(/^HASH_/);
+    });
+    it('não gera hash para mídia sem texto: dois áudios no mesmo minuto não colidem', () => {
+        const a = buildDedupKeys('5511@s.whatsapp.net', 'AUDIO1', '', now);
+        const b = buildDedupKeys('5511@s.whatsapp.net', 'AUDIO2', '   ', now);
+        expect(a).toEqual(['AUDIO1']);
+        expect(b).toEqual(['AUDIO2']);
+    });
+    it('mesmo texto no mesmo minuto gera o mesmo hash', () => {
+        const a = buildDedupKeys('x', 'A', 'quero', now);
+        const b = buildDedupKeys('x', 'B', 'quero', new Date('2026-12-05T15:30:50Z'));
+        expect(a[1]).toBe(b[1]);
+    });
+});
+
+describe('shouldPauseAI (B2)', () => {
+    it('pausa só em tags de decisão explícita', () => {
+        expect(shouldPauseAI('HUMANO')).toBe(true);
+        expect(shouldPauseAI('PEDIDO_FECHADO')).toBe(true);
+        expect(shouldPauseAI('OPT_OUT')).toBe(true);
+    });
+    it('classificações automáticas não pausam', () => {
+        for (const t of ['FECHADO', 'PERDIDO', 'COMPRADOR', 'QUENTE', null, undefined, '']) {
+            expect(shouldPauseAI(t as any)).toBe(false);
+        }
+    });
+});
+
+describe('classificador', () => {
+    it('saneia a saída', () => {
+        expect(sanitizeClassifierTag(' quente. ')).toBe('QUENTE');
+        expect(sanitizeClassifierTag('COMPRADOR\n')).toBe('COMPRADOR');
+        expect(sanitizeClassifierTag('Acho que é QUENTE')).toBeNull();
+        expect(sanitizeClassifierTag('')).toBeNull();
+    });
+    it('não sobrescreve tags protegidas', () => {
+        expect(canClassifierOverwrite('HUMANO')).toBe(false);
+        expect(canClassifierOverwrite('OPT_OUT')).toBe(false);
+        expect(canClassifierOverwrite('MORNO')).toBe(true);
+        expect(canClassifierOverwrite(null)).toBe(true);
+    });
+});
+
+describe('opt-out e pedido de atendente (P0.7)', () => {
+    it('detecta opt-out só como mensagem inteira', () => {
+        expect(isOptOut('Parar')).toBe(true);
+        expect(isOptOut('não quero!')).toBe(true);
+        expect(isOptOut('não quero o kit de 3, só 1')).toBe(false);
+    });
+    it('detecta pedido de humano', () => {
+        expect(isHumanRequest('atendente')).toBe(true);
+        expect(isHumanRequest('Quero falar com um atendente')).toBe(true);
+        expect(isHumanRequest('posso falar com uma pessoa real?')).toBe(true);
+        expect(isHumanRequest('me passa pro vendedor por favor')).toBe(true);
+    });
+    it('não confunde perguntas comuns', () => {
+        expect(isHumanRequest('quanto custa?')).toBe(false);
+        expect(isHumanRequest('a pessoa que recebe precisa pagar na hora?')).toBe(false);
+        expect(isHumanRequest('')).toBe(false);
+    });
+});
+
+describe('buildDateTimeContext (B8)', () => {
+    it('usa o fuso de São Paulo', () => {
+        // 21:00 UTC = 18:00 em São Paulo
+        const ctx = buildDateTimeContext(new Date('2026-12-05T21:00:00Z'));
+        expect(ctx).toContain('18:00');
+        expect(ctx).toContain('05/12/2026');
+    });
+});
+
+describe('extractAdContext', () => {
+    it('lê externalAdReply da Evolution', () => {
+        const body = { data: { message: { extendedTextMessage: { text: 'Oi', contextInfo: { externalAdReply: { title: 'Kit Massageador', sourceId: '123', sourceUrl: 'https://fb.me/x', ctwaClid: 'abc' } } } } } };
+        const ad = extractAdContext(body)!;
+        expect(ad.source).toBe('ctwa_evolution');
+        expect(ad.sourceId).toBe('123');
+        expect(ad.ctwaClid).toBe('abc');
+        expect(formatOriginSource(ad)).toBe('anuncio "Kit Massageador" id:123');
+    });
+    it('lê referral da Meta', () => {
+        const ad = extractAdContext({ data: { message: { conversation: 'Oi' }, referral: { source_id: '999', source_type: 'ad', ctwa_clid: 'zz', headline: 'Promo' } } })!;
+        expect(ad.source).toBe('ctwa_meta');
+        expect(ad.sourceId).toBe('999');
+        expect(ad.title).toBe('Promo');
+    });
+    it('retorna null sem anúncio', () => {
+        expect(extractAdContext({ data: { message: { conversation: 'Oi' } } })).toBeNull();
+    });
+});
+
+describe('contato (B7)', () => {
+    it('não sobrescreve nome editado no CRM', () => {
+        expect(resolveContactName({ name: 'Maria Silva', push_name: 'Mari', phone: '5511' }, 'Mari 🌸', '5511')).toBe('Maria Silva');
+    });
+    it('atualiza nome automático', () => {
+        expect(resolveContactName({ name: '5511', push_name: null, phone: '5511' }, 'Mari', '5511')).toBe('Mari');
+        expect(resolveContactName({ name: 'Mari', push_name: 'Mari', phone: '5511' }, 'Mariana', '5511')).toBe('Mariana');
+    });
+    it('não rebaixa cliente', () => {
+        expect(resolveContactStatus('customer')).toBe('customer');
+        expect(resolveContactStatus('new')).toBe('active');
+    });
+});
+
+describe('utilitários', () => {
+    it('safeEqual', () => {
+        expect(safeEqual('abc', 'abc')).toBe(true);
+        expect(safeEqual('abc', 'abd')).toBe(false);
+        expect(safeEqual('abc', '')).toBe(false);
+        expect(safeEqual(null, 'abc')).toBe(false);
+    });
+    it('getRawText', () => {
+        expect(getRawText({ data: { message: { conversation: 'a' } } })).toBe('a');
+        expect(getRawText({ data: { message: { extendedTextMessage: { text: 'b' } } } })).toBe('b');
+        expect(getRawText({})).toBe('');
+    });
+});

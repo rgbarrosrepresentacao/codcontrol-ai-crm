@@ -1,0 +1,173 @@
+/**
+ * Regras puras do atendimento (sem banco, sem rede) — testáveis com Vitest.
+ * Pacote 1: deduplicação, pausa da IA, opt-out, pedido de atendente,
+ * contexto temporal, origem do anúncio e saneamento de tags.
+ */
+import crypto from 'crypto';
+
+export const TIMEZONE_BR = 'America/Sao_Paulo';
+
+/** Extrai o texto "cru" de uma mensagem no formato Evolution (ou Meta normalizado). */
+export function getRawText(body: any): string {
+    const msg = body?.data?.message || {};
+    return msg.conversation || msg.extendedTextMessage?.text || '';
+}
+
+/**
+ * Chaves de deduplicação de uma mensagem recebida.
+ * - Sempre usa o ID original da mensagem.
+ * - O hash de conteúdo (mesmo texto, mesmo contato, mesmo minuto) só é usado
+ *   quando há texto. Áudio, foto sem legenda e figurinha não têm texto e
+ *   geravam o mesmo hash, descartando a segunda mídia do cliente (bug B4).
+ */
+export function buildDedupKeys(remoteJid: string, messageId: string, rawText: string, now: Date = new Date()): string[] {
+    const keys = [messageId];
+    const text = (rawText || '').trim();
+    if (text.length > 0) {
+        const timeWindow = now.toISOString().slice(0, 16);
+        const contentHash = crypto.createHash('md5').update(`${remoteJid}:${text}:${timeWindow}`).digest('hex');
+        keys.push(`HASH_${contentHash}`);
+    }
+    return keys;
+}
+
+/**
+ * Tags que pausam a IA. Só tags colocadas por uma decisão explícita
+ * (pessoa assumiu, pedido fechado manualmente, cliente pediu para parar).
+ * FECHADO e PERDIDO são classificações automáticas/Kanban e NÃO pausam mais
+ * a IA: um cliente que comprou ou "sumiu" e volta a escrever deve ser atendido (bug B2).
+ */
+export const PAUSE_TAGS = ['HUMANO', 'PEDIDO_FECHADO', 'OPT_OUT'] as const;
+
+export function shouldPauseAI(currentTag: string | null | undefined): boolean {
+    return !!currentTag && (PAUSE_TAGS as readonly string[]).includes(currentTag);
+}
+
+/** Tags que o classificador automático pode gravar. */
+export const CLASSIFIER_TAGS = [
+    'FRIO', 'MORNO', 'QUENTE', 'COMPRADOR', 'LEAD_QUALIFICADO', 'NOVO_LEAD', 'EM_ATENDIMENTO',
+    'QUALIFICADO', 'INTERESSADO', 'PROPOSTA_ENVIADA', 'AGUARDANDO_RESPOSTA', 'FECHADO', 'PERDIDO',
+] as const;
+
+/** Normaliza a saída do classificador; devolve null se não for uma tag conhecida. */
+export function sanitizeClassifierTag(raw: string | null | undefined): string | null {
+    if (!raw) return null;
+    const tag = raw.trim().toUpperCase().replace(/[^A-Z_]/g, '');
+    return (CLASSIFIER_TAGS as readonly string[]).includes(tag) ? tag : null;
+}
+
+/** Tags que nunca podem ser sobrescritas pelo classificador automático. */
+export const PROTECTED_TAGS = ['HUMANO', 'PEDIDO_FECHADO', 'OPT_OUT', 'ATENCAO'] as const;
+
+export function canClassifierOverwrite(currentTag: string | null | undefined): boolean {
+    return !currentTag || !(PROTECTED_TAGS as readonly string[]).includes(currentTag);
+}
+
+/** Pedido para parar de receber mensagens (mensagem inteira). Mesmo padrão já usado nos disparos. */
+export const OPT_OUT_REGEX = /^(sair|parar|stop|cancelar|nao quero|não quero|descadastrar|remover|bloquear|chega|para|pare)\s*[!.]*$/i;
+
+export function isOptOut(text: string): boolean {
+    return OPT_OUT_REGEX.test((text || '').trim());
+}
+
+/** Pedido explícito para falar com uma pessoa. */
+const HUMAN_REQUEST_REGEX = /\b(falar|conversar|chamar|quero|preciso|passa|passar|transferir|me (?:passa|transfere))\b[^.?!]{0,30}\b(atendente|humano|humana|pessoa( real)?|algu[eé]m( da equipe)?|vendedor(a)?|gerente|suporte)\b/i;
+const HUMAN_DIRECT_REGEX = /^(atendente|humano|falar com (um |uma )?(atendente|humano|pessoa)|quero (um |uma )?(atendente|humano|pessoa))\s*[!.?]*$/i;
+
+export function isHumanRequest(text: string): boolean {
+    const t = (text || '').trim();
+    if (!t) return false;
+    return HUMAN_DIRECT_REGEX.test(t) || HUMAN_REQUEST_REGEX.test(t);
+}
+
+/** Contexto temporal no fuso de São Paulo, independentemente do fuso do servidor (bug B8). */
+export function buildDateTimeContext(now: Date = new Date()): string {
+    const date = now.toLocaleDateString('pt-BR', { timeZone: TIMEZONE_BR });
+    const time = now.toLocaleTimeString('pt-BR', { timeZone: TIMEZONE_BR, hour: '2-digit', minute: '2-digit' });
+    const weekday = now.toLocaleDateString('pt-BR', { timeZone: TIMEZONE_BR, weekday: 'long' });
+    return `\n[CONTEXTO TEMPORAL]\nData/Hora Atual: ${date} ${time}\nDia da Semana: ${weekday}\n`;
+}
+
+export interface AdContext {
+    source: 'ctwa_evolution' | 'ctwa_meta';
+    sourceId: string | null;
+    sourceUrl: string | null;
+    title: string | null;
+    ctwaClid: string | null;
+}
+
+/**
+ * Lê os dados de anúncio Click-to-WhatsApp quando a plataforma os envia.
+ * - Evolution/Baileys: contextInfo.externalAdReply (em extendedTextMessage ou na raiz da mensagem/data).
+ * - Meta Cloud API (normalizado pelo nosso webhook): data.referral.
+ * Os campos reais da Evolution v2.3.8 ainda precisam ser confirmados com um anúncio de teste.
+ */
+export function extractAdContext(body: any): AdContext | null {
+    const data = body?.data || {};
+    const msg = data.message || {};
+
+    const referral = data.referral || body?.referral;
+    if (referral && (referral.source_id || referral.source_url || referral.ctwa_clid)) {
+        return {
+            source: 'ctwa_meta',
+            sourceId: referral.source_id || null,
+            sourceUrl: referral.source_url || null,
+            title: referral.headline || referral.body || null,
+            ctwaClid: referral.ctwa_clid || null,
+        };
+    }
+
+    const ctxCandidates = [
+        msg.extendedTextMessage?.contextInfo,
+        msg.contextInfo,
+        msg.messageContextInfo,
+        data.contextInfo,
+    ];
+    for (const ctx of ctxCandidates) {
+        const ad = ctx?.externalAdReply;
+        if (ad && (ad.sourceId || ad.sourceUrl || ad.ctwaClid || ad.title)) {
+            return {
+                source: 'ctwa_evolution',
+                sourceId: ad.sourceId ? String(ad.sourceId) : null,
+                sourceUrl: ad.sourceUrl || null,
+                title: ad.title || null,
+                ctwaClid: ad.ctwaClid || null,
+            };
+        }
+    }
+    return null;
+}
+
+/** Texto curto gravado em contacts.origin_source e usado pela detecção de produto. */
+export function formatOriginSource(ad: AdContext): string {
+    const parts = ['anuncio'];
+    if (ad.title) parts.push(`"${ad.title.slice(0, 80)}"`);
+    if (ad.sourceId) parts.push(`id:${ad.sourceId}`);
+    return parts.join(' ');
+}
+
+/**
+ * Decide o nome a gravar num contato existente: só troca pelo pushName
+ * se o nome atual ainda for automático (vazio, telefone ou o pushName antigo).
+ * Assim, um nome editado no CRM não é sobrescrito (bug B7).
+ */
+export function resolveContactName(existing: { name?: string | null; push_name?: string | null; phone?: string | null }, pushName: string | null, phone: string): string {
+    const current = (existing.name || '').trim();
+    const isAuto = !current || current === existing.phone || current === phone || current === (existing.push_name || '').trim();
+    if (isAuto) return pushName || current || phone;
+    return current;
+}
+
+/** Status de contato que não pode ser rebaixado por uma nova mensagem. */
+export function resolveContactStatus(currentStatus: string | null | undefined): string {
+    return currentStatus === 'customer' ? 'customer' : 'active';
+}
+
+/** Compara segredos em tempo constante. */
+export function safeEqual(a: string | null | undefined, b: string | null | undefined): boolean {
+    if (!a || !b) return false;
+    const ba = Buffer.from(a);
+    const bb = Buffer.from(b);
+    if (ba.length !== bb.length) return false;
+    return crypto.timingSafeEqual(ba, bb);
+}
