@@ -1,4 +1,5 @@
 import { LANGUAGE_GUARD } from '@/lib/constants';
+import { sanitizeClassifierTag } from '@/services/whatsapp/rules';
 
 export type AiTag = 'NOVO_LEAD' | 'EM_ATENDIMENTO' | 'QUALIFICADO' | 'INTERESSADO' | 'PROPOSTA_ENVIADA' | 'AGUARDANDO_RESPOSTA' | 'FECHADO' | 'PERDIDO' | 'FRIO' | 'MORNO' | 'QUENTE' | 'COMPRADOR' | 'LEAD_QUALIFICADO';
 
@@ -88,7 +89,8 @@ export class AIService {
             }, 15000); // 15s timeout
             await AIService.handleResponseStatus(response);
             const data = await response.json();
-            const tag = data.choices[0].message.content.trim().toUpperCase() as AiTag;
+            // Saída validada: respostas fora da lista (frases, pontuação) são descartadas.
+            const tag = sanitizeClassifierTag(data.choices?.[0]?.message?.content) as AiTag | null;
             return tag;
         } catch (err: any) {
             if (err?.message === 'OPENAI_QUOTA_EXCEEDED' || err?.message === 'OPENAI_INVALID_KEY' || err?.message === 'OPENAI_TIMEOUT') {

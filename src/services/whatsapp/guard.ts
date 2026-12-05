@@ -1,4 +1,5 @@
 import { SUBSCRIPTION_CONSTANTS } from '@/lib/constants';
+import { shouldPauseAI } from '@/services/whatsapp/rules';
 
 export interface ProfileAccess {
     id: string;
@@ -46,7 +47,8 @@ export class GuardService {
      * Verifica se a IA deve ser pausada (Handoff)
      */
     static shouldPauseAI(currentTag: string | null): boolean {
-        const HANDOFF_TAGS = ['PEDIDO_FECHADO', 'FECHADO', 'PERDIDO', 'HUMANO'];
-        return !!currentTag && HANDOFF_TAGS.includes(currentTag);
+        // Só decisões explícitas pausam a IA (HUMANO, PEDIDO_FECHADO, OPT_OUT).
+        // FECHADO/PERDIDO vêm do classificador automático e não silenciam mais o cliente (B2).
+        return shouldPauseAI(currentTag);
     }
 }

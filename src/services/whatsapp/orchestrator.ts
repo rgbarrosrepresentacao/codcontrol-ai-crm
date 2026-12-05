@@ -10,7 +10,7 @@ import { KnowledgeService } from '@/services/whatsapp/knowledge';
 import { NotificationService } from '@/services/whatsapp/notifications';
 import { evolutionApi } from '@/lib/evolution';
 import { generateSpeech } from '@/lib/openai-tts';
-import { buildDedupKeys, getRawText } from '@/services/whatsapp/rules';
+import { buildDedupKeys, getRawText, PROTECTED_TAGS } from '@/services/whatsapp/rules';
 
 // ── Utilitário: limpa texto antes de converter em áudio ────────────────────
 function cleanTextForAudio(text: string): string {
@@ -795,6 +795,8 @@ async function handleWebhookLogic(body: any, correlationId: string, isRetry: boo
         const runSecondaryTasks = async () => {
             try {
                 let newTag: string | null = null;
+                // true somente na mensagem em que o contato PASSA a ser comprador (B1).
+                let becameBuyer = false;
 
                 // 1. Classificação de Contato (Background)
                 if (!classifyDecision.skip) {
@@ -804,7 +806,24 @@ async function handleWebhookLogic(body: any, correlationId: string, isRetry: boo
                         const duration = Date.now() - start;
                         console.log(`[AI_PERF] [OPENAI_LATENCY] [${correlationId}] classifyContact completou em ${duration}ms`);
                         if (newTag) {
-                            await supabase.from('contacts').update({ ai_tag: newTag }).eq('id', contact.id);
+                            // Atualização condicional: nunca sobrescreve uma decisão humana/explícita
+                            // (HUMANO, PEDIDO_FECHADO, OPT_OUT, ATENCAO) tomada enquanto a IA respondia.
+                            const protectedList = `(${PROTECTED_TAGS.join(',')})`;
+                            if (newTag === 'COMPRADOR') {
+                                const { data: became } = await supabase
+                                    .from('contacts')
+                                    .update({ ai_tag: 'COMPRADOR' })
+                                    .eq('id', contact.id)
+                                    .or(`ai_tag.is.null,ai_tag.not.in.(COMPRADOR,${PROTECTED_TAGS.join(',')})`)
+                                    .select('id');
+                                becameBuyer = !!became && became.length > 0;
+                            } else {
+                                await supabase
+                                    .from('contacts')
+                                    .update({ ai_tag: newTag })
+                                    .eq('id', contact.id)
+                                    .or(`ai_tag.is.null,ai_tag.not.in.${protectedList}`);
+                            }
                         }
                     } catch (classifyErr: any) {
                         console.error(`[AI_SECONDARY_FAILED] [${correlationId}] classifyContact falhou:`, classifyErr.message || classifyErr);
@@ -831,13 +850,28 @@ async function handleWebhookLogic(body: any, correlationId: string, isRetry: boo
                 }
 
                 // 3. Notificação de Venda e Fechamento (Background)
-                if ((newTag === 'COMPRADOR' || contact.ai_tag === 'COMPRADOR') && profile.sale_notifications_enabled && profile.notification_whatsapp) {
+                // B1: dispara uma única vez, na transição para COMPRADOR. Antes, toda nova
+                // mensagem de um comprador repetia o aviso ao dono e a despedida ao cliente.
+                if (becameBuyer && profile.sale_notifications_enabled && profile.notification_whatsapp) {
                     try {
                         const orderData = await AIService.extractOrderData([...formattedHistory, { role: 'assistant', content: reply }], profile.openai_api_key);
                         if (orderData) {
                             await NotificationService.sendSaleNotification(instanceName, orderData, phone, profile.notification_whatsapp);
                             const closingMsg = await AIService.generateClosingMessage(formattedHistory, aiConfig, profile.openai_api_key);
-                            await MessageService.send(instance.id, remoteJid, closingMsg);
+                            const closingResult = await MessageService.send(instance.id, remoteJid, closingMsg);
+                            // B10: a despedida entra no histórico para a IA saber que já se despediu.
+                            await supabase.from('messages').insert({
+                                user_id: profile.id,
+                                conversation_id: conversationId,
+                                instance_id: instance.id,
+                                contact_id: contact.id,
+                                from_me: true,
+                                content: closingMsg,
+                                type: 'text',
+                                status: closingResult?.success ? 'sent' : 'failed',
+                                ai_generated: true,
+                                message_id: closingResult?.messageId
+                            });
                         }
                     } catch (saleErr: any) {
                         console.error(`[AI_SECONDARY_FAILED] [${correlationId}] Processamento de venda/fechamento falhou:`, saleErr.message || saleErr);
