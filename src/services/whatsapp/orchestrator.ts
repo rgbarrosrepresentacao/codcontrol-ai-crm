@@ -12,6 +12,7 @@ import { evolutionApi } from '@/lib/evolution';
 import { generateSpeech } from '@/lib/openai-tts';
 import { buildDedupKeys, getRawText, PROTECTED_TAGS, buildDateTimeContext, isOptOut, isHumanRequest } from '@/services/whatsapp/rules';
 import { HANDOFF_MESSAGES } from '@/lib/constants';
+import { ProductService } from '@/services/whatsapp/products';
 
 // ── Utilitário: limpa texto antes de converter em áudio ────────────────────
 function cleanTextForAudio(text: string): string {
@@ -376,6 +377,13 @@ async function handleWebhookLogic(body: any, correlationId: string, isRetry: boo
         if (campaignId) {
             const { data: campData } = await supabase.from('campaigns').select('system_prompt').eq('id', campaignId).maybeSingle();
             if (campData) campaignPrompt = campData.system_prompt;
+
+            // P0.3: ficha oficial do produto (só quando existe e está ativa para a IA).
+            const { sheet, productId } = await ProductService.getSheetForCampaign(profile.id, campaignId);
+            if (sheet) {
+                campaignPrompt = `${sheet}\n\nMANUAL DA CAMPANHA:\n${campaignPrompt || ''}`;
+                console.log(`[PRODUCT_SHEET] [${correlationIdFinal}] Ficha ${productId} aplicada (campanha ${campaignId}).`);
+            }
         }
 
         const funnelStatus = contact.funnel_status || 'INATIVO';
