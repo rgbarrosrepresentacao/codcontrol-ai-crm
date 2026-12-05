@@ -85,7 +85,9 @@ export async function POST(req: NextRequest) {
         console.log(`[WEBHOOK_JOB_CREATED] [${correlationId}] Job registrado com sucesso. MsgID: ${providerEventId}`);
 
         // Trigger cron queue worker immediately in background (event-driven queue draining)
-        const origin = req.nextUrl.origin;
+        // Chamada interna (mesmo container, igual ao cron.mjs). O domínio público
+        // não é alcançável de dentro do container e fazia a resposta esperar o cron.
+        const origin = `http://127.0.0.1:${process.env.PORT || 3000}`;
         fetch(`${origin}/api/cron/webhook-jobs`, {
             headers: {
                 'Authorization': `Bearer ${process.env.CRON_SECRET}`
