@@ -19,6 +19,7 @@ export class FunnelService {
         const supabase = getSupabaseAdmin();
         let currentNodeId: string | null = startNodeId;
         let handle = useHandle;
+        let conversationId: string | null | undefined = undefined; // carregado na 1ª mensagem enviada
 
         console.log(`\n[FUNNEL_ENGINE] ==========================================`);
         console.log(`[FUNNEL_ENGINE] 🚀 START | Funil: ${funnelId}`);
@@ -98,7 +99,19 @@ export class FunnelService {
                     };
                     await supabase.from('funnel_execution_logs').insert(logData);
 
-                    await this.executeNode(node, instanceId, remoteJid);
+                    const sent = await this.executeNode(node, instanceId, remoteJid);
+                    if (sent) {
+                        if (conversationId === undefined) {
+                            const { data: conv } = await supabase
+                                .from('conversations')
+                                .select('id')
+                                .eq('user_id', userId)
+                                .eq('contact_id', contactId)
+                                .maybeSingle();
+                            conversationId = conv?.id || null;
+                        }
+                        await this.persistSent(sent, { userId, contactId, instanceId, conversationId: conversationId ?? null });
+                    }
                 } catch (execErr) {
                     console.error(`[FUNNEL_ENGINE] ❌ Erro ao executar nó ${node.id}:`, execErr);
                 }
@@ -173,32 +186,63 @@ export class FunnelService {
     /**
      * Executa a ação do nó via MessageService (Híbrido)
      */
-    private static async executeNode(node: any, instanceId: string, remoteJid: string): Promise<void> {
+    private static async executeNode(node: any, instanceId: string, remoteJid: string): Promise<{ type: 'text' | 'image' | 'video' | 'audio'; content: string; success: boolean; messageId?: string } | null> {
         const content: string = node.content || node.node_data?.content || node.node_data?.url || '';
         const caption: string = node.caption || node.node_data?.caption || '';
+        let sent: { type: 'text' | 'image' | 'video' | 'audio'; content: string; success: boolean; messageId?: string } | null = null;
 
         switch (node.node_type) {
             case 'text':
-                if (content) await MessageService.send(instanceId, remoteJid, content);
+                if (content) { const r = await MessageService.send(instanceId, remoteJid, content); sent = { type: 'text', content, success: !!r?.success, messageId: r?.messageId }; }
                 break;
             case 'video':
-                if (content) await MessageService.sendMedia(instanceId, remoteJid, content, 'video', caption);
+                if (content) { const r = await MessageService.sendMedia(instanceId, remoteJid, content, 'video', caption); sent = { type: 'video', content, success: !!r?.success, messageId: r?.messageId }; }
                 break;
             case 'image':
-                if (content) await MessageService.sendMedia(instanceId, remoteJid, content, 'image', caption);
+                if (content) { const r = await MessageService.sendMedia(instanceId, remoteJid, content, 'image', caption); sent = { type: 'image', content, success: !!r?.success, messageId: r?.messageId }; }
                 break;
             case 'audio':
-                if (content) await MessageService.sendMedia(instanceId, remoteJid, content, 'audio', '');
+                if (content) { const r = await MessageService.sendMedia(instanceId, remoteJid, content, 'audio', ''); sent = { type: 'audio', content, success: !!r?.success, messageId: r?.messageId }; }
                 break;
-            case 'action':
+            case 'action': {
                 const actionMsg = caption || content;
-                if (actionMsg) await MessageService.send(instanceId, remoteJid, actionMsg);
+                if (actionMsg) { const r = await MessageService.send(instanceId, remoteJid, actionMsg); sent = { type: 'text', content: actionMsg, success: !!r?.success, messageId: r?.messageId }; }
                 break;
+            }
             case 'end':
-                if (content) await MessageService.send(instanceId, remoteJid, content);
+                if (content) { const r = await MessageService.send(instanceId, remoteJid, content); sent = { type: 'text', content, success: !!r?.success, messageId: r?.messageId }; }
                 break;
         }
         await new Promise(r => setTimeout(r, 500));
+        return sent;
+    }
+
+    /**
+     * B10: grava no histórico (messages) o que o funil enviou, para o chat do CRM
+     * e para a IA saberem o que o cliente já recebeu. Falhas aqui nunca param o funil.
+     */
+    private static async persistSent(
+        sent: { type: 'text' | 'image' | 'video' | 'audio'; content: string; success: boolean; messageId?: string },
+        ctx: { userId: string; contactId: string; instanceId: string; conversationId: string | null }
+    ): Promise<void> {
+        if (!ctx.conversationId) return;
+        try {
+            const supabase = getSupabaseAdmin();
+            await supabase.from('messages').insert({
+                user_id: ctx.userId,
+                conversation_id: ctx.conversationId,
+                instance_id: ctx.instanceId,
+                contact_id: ctx.contactId,
+                from_me: true,
+                content: sent.content,
+                type: sent.type,
+                status: sent.success ? 'sent' : 'failed',
+                ai_generated: true,
+                message_id: sent.messageId
+            });
+        } catch (err) {
+            console.error('[FUNNEL_ENGINE] Falha ao gravar mensagem do funil no histórico:', err);
+        }
     }
 
     /**

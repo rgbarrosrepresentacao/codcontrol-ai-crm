@@ -1,4 +1,5 @@
 import { getSupabaseAdmin } from '@/lib/supabase-admin';
+import { resolveContactName, resolveContactStatus } from '@/services/whatsapp/rules';
 
 export class ContactService {
     /**
@@ -6,6 +7,43 @@ export class ContactService {
      */
     static async upsert(userId: string, instanceId: string, remoteJid: string, phone: string, pushName: string | null) {
         const supabase = getSupabaseAdmin();
+
+        // B7: contato existente é ATUALIZADO sem perder o nome editado no CRM
+        // nem rebaixar o status "customer" para "active".
+        const { data: existing, error: findError } = await supabase
+            .from('contacts')
+            .select('*')
+            .eq('user_id', userId)
+            .eq('whatsapp_id', remoteJid)
+            .maybeSingle();
+
+        if (findError) {
+            throw new Error(`Database error loading contact: ${findError.message}`);
+        }
+
+        if (existing) {
+            const { data: updated, error: updateError } = await supabase
+                .from('contacts')
+                .update({
+                    instance_id: instanceId,
+                    phone: phone,
+                    push_name: pushName || existing.push_name,
+                    name: resolveContactName(existing, pushName, phone),
+                    status: resolveContactStatus(existing.status),
+                    last_message_at: new Date().toISOString(),
+                    followup_stage: 0
+                })
+                .eq('id', existing.id)
+                .select('*')
+                .single();
+
+            if (updateError) {
+                throw new Error(`Database error updating contact: ${updateError.message}`);
+            }
+            return updated;
+        }
+
+        // Contato novo: mesmo upsert original (protege contra duas mensagens simultâneas).
         const { data: contact, error } = await supabase.from('contacts').upsert({
             user_id: userId,
             instance_id: instanceId,

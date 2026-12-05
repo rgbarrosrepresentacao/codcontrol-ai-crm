@@ -10,7 +10,7 @@ import { KnowledgeService } from '@/services/whatsapp/knowledge';
 import { NotificationService } from '@/services/whatsapp/notifications';
 import { evolutionApi } from '@/lib/evolution';
 import { generateSpeech } from '@/lib/openai-tts';
-import { buildDedupKeys, getRawText, PROTECTED_TAGS } from '@/services/whatsapp/rules';
+import { buildDedupKeys, getRawText, PROTECTED_TAGS, buildDateTimeContext } from '@/services/whatsapp/rules';
 
 // ── Utilitário: limpa texto antes de converter em áudio ────────────────────
 function cleanTextForAudio(text: string): string {
@@ -552,8 +552,8 @@ async function handleWebhookLogic(body: any, correlationId: string, isRetry: boo
         const { data: history } = await supabase.from('messages').select('content, from_me').eq('conversation_id', conversationId).order('created_at', { ascending: false }).limit(50);
         const formattedHistory = (history || []).reverse().map(m => ({ role: m.from_me ? 'assistant' : 'user', content: m.content }));
 
-        const currentDate = new Date();
-        const dateTimeContext = `\n[CONTEXTO TEMPORAL]\nData/Hora Atual: ${currentDate.toLocaleDateString('pt-BR')} ${currentDate.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}\nDia da Semana: ${currentDate.toLocaleDateString('pt-BR', { weekday: 'long' })}\n`;
+        // B8: sempre no horário de Brasília, independentemente do fuso do servidor.
+        const dateTimeContext = buildDateTimeContext();
 
         let customLeadContext = dateTimeContext;
         if (intentResult && intentResult.confidence_score >= 60 && intentResult.confidence_score < 85) {
