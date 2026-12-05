@@ -10,6 +10,7 @@ import { KnowledgeService } from '@/services/whatsapp/knowledge';
 import { NotificationService } from '@/services/whatsapp/notifications';
 import { evolutionApi } from '@/lib/evolution';
 import { generateSpeech } from '@/lib/openai-tts';
+import { buildDedupKeys, getRawText } from '@/services/whatsapp/rules';
 
 // ── Utilitário: limpa texto antes de converter em áudio ────────────────────
 function cleanTextForAudio(text: string): string {
@@ -28,7 +29,7 @@ function cleanTextForAudio(text: string): string {
     return clean || text;
 }
 
-export async function processWebhook(body: any, correlationId?: string) {
+export async function processWebhook(body: any, correlationId?: string, options: { isRetry?: boolean } = {}) {
     const supabase = getSupabaseAdmin();
     const eventType = (body.event || body.eventType || '').toLowerCase();
     const instanceName = body.instance;
@@ -81,34 +82,36 @@ export async function processWebhook(body: any, correlationId?: string) {
     const remoteJid = key.remoteJid;
     if (!remoteJid || remoteJid.endsWith('@g.us')) return;
 
-    const rawText = body.data?.message?.conversation || body.data?.message?.extendedTextMessage?.text || '';
-    
-    // ── TRAVA DE DESDUPLICAÇÃO POR CONTEÚDO (HASH) ──
-    const timeWindow = new Date().toISOString().slice(0, 16); // Ex: 2024-05-16T15:30
-    const contentHash = crypto.createHash('md5').update(`${remoteJid}:${rawText.trim()}:${timeWindow}`).digest('hex');
-    const dedupId = `HASH_${contentHash}`;
+    const rawText = getRawText(body);
+    const isRetry = options.isRetry === true;
 
-    // Tenta travar pelo ID original ou pelo Hash de conteúdo recente
+    // ── TRAVA DE DESDUPLICAÇÃO POR ID E POR CONTEÚDO (HASH) ──
+    // O hash de conteúdo só existe para mensagens com texto (B4): mídias sem texto
+    // não colidem mais entre si dentro do mesmo minuto.
+    const dedupKeys = buildDedupKeys(remoteJid, messageId, rawText);
+
     const { error: dedupError } = await supabase
         .from('webhook_deduplication')
-        .insert([ 
-            { message_id: messageId, instance_name: instanceName },
-            { message_id: dedupId, instance_name: instanceName }
-        ]);
+        .insert(dedupKeys.map(k => ({ message_id: k, instance_name: instanceName })));
 
     if (dedupError && (dedupError.code === '23505' || dedupError.message?.includes('duplicate key'))) {
-        console.log(`[WEBHOOK_DEDUP] [${correlationIdFinal}] Mensagem ou Hash ${messageId} / ${dedupId} já processados. Abortando.`);
-        return;
+        if (!isRetry) {
+            console.log(`[WEBHOOK_DEDUP] [${correlationIdFinal}] Mensagem ou Hash ${dedupKeys.join(' / ')} já processados. Abortando.`);
+            return;
+        }
+        // B3: numa retentativa do MESMO job, a trava já foi gravada pela tentativa
+        // anterior, que falhou. Seguimos para que o cliente seja respondido.
+        console.log(`[WEBHOOK_RETRY] [${correlationIdFinal}] Retentativa do job para ${messageId}: ignorando trava de deduplicação da tentativa anterior.`);
     }
 
     console.log(`[WEBHOOK_RECEIVED] [${correlationIdFinal}] Recebido de ${remoteJid}. Processando...`);
 
-    await handleWebhookLogic(body, correlationIdFinal);
+    await handleWebhookLogic(body, correlationIdFinal, isRetry);
 
     return { success: true };
 }
 
-async function handleWebhookLogic(body: any, correlationId: string) {
+async function handleWebhookLogic(body: any, correlationId: string, isRetry: boolean = false) {
     const supabase = getSupabaseAdmin();
     const correlationIdFinal = correlationId;
     const messageData = body.data?.message;
@@ -188,7 +191,7 @@ async function handleWebhookLogic(body: any, correlationId: string) {
             throw new Error(`Failed to upsert contact for JID: ${remoteJid}`);
         }
 
-        if ((contact as any).last_message_id === key.id) {
+        if ((contact as any).last_message_id === key.id && !isRetry) {
             console.log(`[WEBHOOK] ♻️ Mensagem ${key.id} já processada anteriormente para este contato. Ignorando.`);
             return;
         }
@@ -244,7 +247,20 @@ async function handleWebhookLogic(body: any, correlationId: string) {
             throw new Error(`Failed to obtain conversation ID for contact ${contact.id}`);
         }
 
-        await MessageService.save({
+        // Numa retentativa, a mensagem do cliente pode já ter sido gravada pela tentativa anterior.
+        let alreadySaved = false;
+        if (isRetry) {
+            const { data: existingMsg } = await supabase
+                .from('messages')
+                .select('id')
+                .eq('message_id', key.id)
+                .eq('conversation_id', conversationId)
+                .limit(1)
+                .maybeSingle();
+            alreadySaved = !!existingMsg;
+        }
+
+        if (!alreadySaved) await MessageService.save({
             user_id: profile.id,
             conversation_id: conversationId,
             instance_id: instance.id,

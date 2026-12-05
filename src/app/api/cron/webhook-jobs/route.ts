@@ -76,7 +76,8 @@ export async function GET(req: NextRequest) {
 
                 try {
                     // Executa a lógica da mensagem do webhook (inclui transcrição Whisper de áudio Meta, se aplicável, e IA)
-                    await processWebhook(job.payload, correlationId);
+                    // attempts já foi incrementado pelo lock: 1 = primeira tentativa.
+                    await processWebhook(job.payload, correlationId, { isRetry: (job.attempts || 1) > 1 });
 
                     // Marca como sucesso (done)
                     const { error: doneError } = await supabase
