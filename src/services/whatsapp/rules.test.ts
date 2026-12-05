@@ -129,3 +129,23 @@ describe('utilitários', () => {
         expect(getRawText({})).toBe('');
     });
 });
+
+import { withWebhookToken, checkEvolutionWebhookToken } from './rules';
+
+describe('segurança do webhook (P0.2)', () => {
+    it('acrescenta o token à URL', () => {
+        expect(withWebhookToken('https://codcontrolpro.bond/api/whatsapp/webhook', 's3cr3t')).toBe('https://codcontrolpro.bond/api/whatsapp/webhook?token=s3cr3t');
+        expect(withWebhookToken('https://x.com/w', '')).toBe('https://x.com/w');
+    });
+    it('sem segredo configurado aceita como antes', () => {
+        expect(checkEvolutionWebhookToken(null, undefined, true)).toEqual({ allowed: true, verified: false, reason: 'secret_not_configured' });
+    });
+    it('token correto é verificado', () => {
+        expect(checkEvolutionWebhookToken('abc', 'abc', true).verified).toBe(true);
+    });
+    it('token errado: só avisa na transição, rejeita com enforce', () => {
+        expect(checkEvolutionWebhookToken('x', 'abc', false).allowed).toBe(true);
+        expect(checkEvolutionWebhookToken('x', 'abc', true).allowed).toBe(false);
+        expect(checkEvolutionWebhookToken(null, 'abc', true).reason).toBe('missing_token');
+    });
+});

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { processWebhook } from '@/services/whatsapp/orchestrator';
 import { getSupabaseAdmin } from '@/lib/supabase-admin';
 import crypto from 'crypto';
+import { checkEvolutionWebhookToken } from '@/services/whatsapp/rules';
 
 export const dynamic = 'force-dynamic';
 
@@ -12,6 +13,20 @@ export async function POST(req: NextRequest) {
     let instanceName = '';
 
     try {
+        // ─── P0.2: autenticação do webhook da Evolution ───
+        const auth = checkEvolutionWebhookToken(
+            req.nextUrl.searchParams.get('token'),
+            process.env.EVOLUTION_WEBHOOK_SECRET,
+            process.env.EVOLUTION_WEBHOOK_ENFORCE === 'true'
+        );
+        if (!auth.allowed) {
+            console.warn(`[WEBHOOK_SECURITY] [${correlationId}] Requisição rejeitada (${auth.reason}).`);
+            return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+        }
+        if (!auth.verified && auth.reason !== 'secret_not_configured') {
+            console.warn(`[WEBHOOK_SECURITY] [${correlationId}] Webhook sem token válido (${auth.reason}) aceito no período de transição. Ressincronize o webhook da instância.`);
+        }
+
         const body = await req.json();
         eventType = (body.event || body.eventType || '').toLowerCase();
         instanceName = body.instance || '';

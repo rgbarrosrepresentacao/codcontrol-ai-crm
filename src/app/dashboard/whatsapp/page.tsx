@@ -151,6 +151,23 @@ export default function WhatsAppPage() {
         }
     }
 
+    const resyncWebhooks = async () => {
+        const loadingToast = toast.loading('Ressincronizando webhook...')
+        try {
+            const res = await fetch('/api/whatsapp/resync-webhook', { method: 'POST' })
+            const data = await res.json()
+            if (!res.ok) throw new Error(data.error || 'Erro ao ressincronizar')
+            const failed = (data.results || []).filter((r: any) => !r.ok)
+            if (failed.length > 0) {
+                toast.error(`Falha em ${failed.length} conexão(ões): ${failed.map((f: any) => f.instance).join(', ')}`, { id: loadingToast })
+            } else {
+                toast.success(data.secured ? 'Webhook ressincronizado com segredo de segurança.' : 'Webhook ressincronizado (segredo ainda não configurado no servidor).', { id: loadingToast })
+            }
+        } catch (err: any) {
+            toast.error(`Falha: ${err.message}`, { id: loadingToast })
+        }
+    }
+
     const statusConfig: Record<string, { label: string; color: string; icon: React.ReactNode }> = {
         connected: { label: 'Conectado', color: 'text-emerald-400', icon: <Wifi className="w-4 h-4 text-emerald-400" /> },
         disconnected: { label: 'Desconectado', color: 'text-muted-foreground', icon: <WifiOff className="w-4 h-4 text-muted-foreground" /> },
@@ -171,13 +188,23 @@ export default function WhatsAppPage() {
                     <h1 className="text-3xl font-extrabold text-slate-900 tracking-tight">WhatsApp</h1>
                     <p className="text-slate-500 text-sm font-medium mt-1">Gerencie suas conexões de WhatsApp e número oficial Meta Cloud API.</p>
                 </div>
-                <button
-                    onClick={() => setShowCreate(true)}
-                    className="bg-teal-500 hover:bg-teal-600 text-white font-extrabold px-5 py-2.5 rounded-xl transition-all shadow-sm flex items-center gap-2 text-sm justify-center"
-                >
-                    <Plus className="w-4 h-4" />
-                    Nova conexão
-                </button>
+                <div className="flex gap-2">
+                    <button
+                        onClick={resyncWebhooks}
+                        title="Reaplica a configuração do webhook (com o segredo de segurança) nas suas conexões"
+                        className="border border-slate-200 text-slate-700 hover:bg-slate-100 font-bold px-4 py-2.5 rounded-xl transition-all flex items-center gap-2 text-sm justify-center"
+                    >
+                        <RefreshCw className="w-4 h-4" />
+                        Ressincronizar webhook
+                    </button>
+                    <button
+                        onClick={() => setShowCreate(true)}
+                        className="bg-teal-500 hover:bg-teal-600 text-white font-extrabold px-5 py-2.5 rounded-xl transition-all shadow-sm flex items-center gap-2 text-sm justify-center"
+                    >
+                        <Plus className="w-4 h-4" />
+                        Nova conexão
+                    </button>
+                </div>
             </div>
 
             {/* Modal Criar Instância */}

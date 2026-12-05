@@ -171,3 +171,25 @@ export function safeEqual(a: string | null | undefined, b: string | null | undef
     if (ba.length !== bb.length) return false;
     return crypto.timingSafeEqual(ba, bb);
 }
+
+/** Acrescenta o segredo do webhook à URL configurada na Evolution (P0.2). */
+export function withWebhookToken(url: string, secret: string | null | undefined): string {
+    if (!secret) return url;
+    const u = new URL(url);
+    u.searchParams.set('token', secret);
+    return u.toString();
+}
+
+export type WebhookAuthResult = { allowed: boolean; verified: boolean; reason: string };
+
+/**
+ * Valida o segredo recebido no webhook da Evolution.
+ * - Sem EVOLUTION_WEBHOOK_SECRET configurado: aceita (comportamento antigo) e avisa.
+ * - Com segredo e token correto: aceita e marca como verificado.
+ * - Com segredo e token ausente/errado: rejeita só se enforce=true (período de transição).
+ */
+export function checkEvolutionWebhookToken(received: string | null | undefined, secret: string | null | undefined, enforce: boolean): WebhookAuthResult {
+    if (!secret) return { allowed: true, verified: false, reason: 'secret_not_configured' };
+    if (safeEqual(received, secret)) return { allowed: true, verified: true, reason: 'ok' };
+    return { allowed: !enforce, verified: false, reason: received ? 'invalid_token' : 'missing_token' };
+}

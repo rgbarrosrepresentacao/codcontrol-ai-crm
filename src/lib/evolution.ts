@@ -1,4 +1,5 @@
 // Evolution API client
+import { withWebhookToken } from '@/services/whatsapp/rules'
 
 const EVOLUTION_URL = process.env.EVOLUTION_API_URL || 'https://api.codcontrolpro.bond'
 const EVOLUTION_KEY = process.env.EVOLUTION_API_KEY || ''
@@ -48,13 +49,15 @@ export const evolutionApi = {
     },
 
     async setWebhook(instanceName: string, webhookUrl: string) {
+        // P0.2: com EVOLUTION_WEBHOOK_SECRET definido, a URL leva ?token=... e o CRM confere.
+        const securedUrl = withWebhookToken(webhookUrl, process.env.EVOLUTION_WEBHOOK_SECRET)
         const res = await fetch(`${EVOLUTION_URL}/webhook/set/${instanceName}`, {
             method: 'POST',
             headers,
             body: JSON.stringify({
                 webhook: {
                     enabled: true,
-                    url: webhookUrl,
+                    url: securedUrl,
                     webhookByEvents: false,
                     webhookBase64: true,
                     events: [

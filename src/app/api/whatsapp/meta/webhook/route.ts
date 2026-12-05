@@ -11,6 +11,7 @@ import { getSupabaseAdmin } from '@/lib/supabase-admin'
 import { createSupabaseServerClient } from '@/lib/supabase-server'
 import { decrypt } from '@/lib/crypto'
 import { processWebhook } from '@/services/whatsapp/orchestrator'
+import { safeEqual } from '@/services/whatsapp/rules'
 
 // ─── GET: Validação do Webhook pela Meta ──────────────────────────────────────
 export async function GET(request: NextRequest) {
@@ -89,13 +90,17 @@ export async function POST(request: NextRequest) {
     // 2. Validação de segurança dinâmica: X-Hub-Signature-256
     try {
         const appSecret = decrypt(instance.meta_app_secret_encrypted)
-        
-        if (signature) {
-            const expectedSig = 'sha256=' + createHmac('sha256', appSecret).update(rawBody).digest('hex')
-            if (signature !== expectedSig) {
-                console.error('[Meta Webhook] Assinatura inválida! Possível spoofing.')
-                return NextResponse.json({ error: 'Assinatura inválida' }, { status: 401 })
-            }
+
+        // P0.2: a Meta sempre assina os webhooks quando há App Secret.
+        // Requisição sem assinatura é rejeitada (antes passava sem verificação).
+        if (!signature) {
+            console.error('[Meta Webhook] Requisição sem X-Hub-Signature-256. Rejeitada.')
+            return NextResponse.json({ error: 'Assinatura ausente' }, { status: 401 })
+        }
+        const expectedSig = 'sha256=' + createHmac('sha256', appSecret).update(rawBody).digest('hex')
+        if (!safeEqual(signature, expectedSig)) {
+            console.error('[Meta Webhook] Assinatura inválida! Possível spoofing.')
+            return NextResponse.json({ error: 'Assinatura inválida' }, { status: 401 })
         }
     } catch (decryptError) {
         console.error('[Meta Webhook] Erro ao descriptografar App Secret:', decryptError)
