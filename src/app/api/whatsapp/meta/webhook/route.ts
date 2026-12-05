@@ -260,6 +260,8 @@ export async function POST(request: NextRequest) {
                         }),
                     },
                     pushName: pushName,
+                    // Click-to-WhatsApp: a Meta envia o anúncio de origem em message.referral.
+                    ...(message.referral && { referral: message.referral }),
                 },
             }
 

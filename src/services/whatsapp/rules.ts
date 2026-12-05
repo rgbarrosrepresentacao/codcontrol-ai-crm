@@ -153,6 +153,35 @@ export function extractAdContext(body: any): AdContext | null {
     return null;
 }
 
+/**
+ * Objeto bruto do anúncio (referral da Meta ou externalAdReply da Evolution),
+ * para log. Serve para confirmar os nomes reais dos campos com um anúncio de
+ * teste (preparação P1.1). Remove a miniatura em base64, que é enorme.
+ */
+export function findRawAdPayload(body: any): { path: string; payload: Record<string, unknown> } | null {
+    const data = body?.data || {};
+    const msg = data.message || {};
+    const candidates: [string, any][] = [
+        ['data.referral', data.referral],
+        ['referral', body?.referral],
+        ['message.extendedTextMessage.contextInfo.externalAdReply', msg.extendedTextMessage?.contextInfo?.externalAdReply],
+        ['message.contextInfo.externalAdReply', msg.contextInfo?.externalAdReply],
+        ['message.messageContextInfo.externalAdReply', msg.messageContextInfo?.externalAdReply],
+        ['data.contextInfo.externalAdReply', data.contextInfo?.externalAdReply],
+    ];
+    for (const [path, obj] of candidates) {
+        if (obj && typeof obj === 'object') {
+            const payload: Record<string, unknown> = {};
+            for (const [k, v] of Object.entries(obj)) {
+                if (/thumbnail|jpegThumbnail/i.test(k)) continue;
+                payload[k] = typeof v === 'string' && v.length > 500 ? `${v.slice(0, 500)}…` : v;
+            }
+            return { path, payload };
+        }
+    }
+    return null;
+}
+
 /** Texto curto gravado em contacts.origin_source e usado pela detecção de produto. */
 export function formatOriginSource(ad: AdContext): string {
     const parts = ['anuncio'];

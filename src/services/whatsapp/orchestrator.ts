@@ -10,7 +10,7 @@ import { KnowledgeService } from '@/services/whatsapp/knowledge';
 import { NotificationService } from '@/services/whatsapp/notifications';
 import { evolutionApi } from '@/lib/evolution';
 import { generateSpeech } from '@/lib/openai-tts';
-import { buildDedupKeys, getRawText, PROTECTED_TAGS, buildDateTimeContext, isOptOut, isHumanRequest } from '@/services/whatsapp/rules';
+import { buildDedupKeys, getRawText, PROTECTED_TAGS, buildDateTimeContext, isOptOut, isHumanRequest, extractAdContext, findRawAdPayload, formatOriginSource } from '@/services/whatsapp/rules';
 import { HANDOFF_MESSAGES } from '@/lib/constants';
 import { ProductService } from '@/services/whatsapp/products';
 
@@ -193,6 +193,28 @@ async function handleWebhookLogic(body: any, correlationId: string, isRetry: boo
             throw new Error(`Failed to upsert contact for JID: ${remoteJid}`);
         }
 
+        // ── B9 / P1.1: origem do lead (anúncio Click-to-WhatsApp) ──
+        // Grava só na primeira mensagem vinda de anúncio; nunca sobrescreve.
+        let originSource: string | null = (contact as any).origin_source || null;
+        const rawAd = findRawAdPayload(body);
+        if (rawAd) {
+            console.log(`[AD_ORIGIN_RAW] [${correlationIdFinal}] ${JSON.stringify({ contact_id: contact.id, path: rawAd.path, payload: rawAd.payload })}`);
+        }
+        const adContext = extractAdContext(body);
+        if (adContext && !originSource) {
+            originSource = formatOriginSource(adContext);
+            const { error: originErr } = await supabase.from('contacts').update({
+                origin_source: originSource,
+                origin_ad: adContext,
+                origin_captured_at: new Date().toISOString()
+            }).eq('id', contact.id).is('origin_source', null);
+            if (originErr) {
+                console.warn(`[AD_ORIGIN] [${correlationIdFinal}] Origem não gravada (migração 20261205_contacts_ad_origin pendente?): ${originErr.message}`);
+            } else {
+                console.log(`[AD_ORIGIN] [${correlationIdFinal}] Contato ${contact.id} veio de ${originSource}.`);
+            }
+        }
+
         if ((contact as any).last_message_id === key.id && !isRetry) {
             console.log(`[WEBHOOK] ♻️ Mensagem ${key.id} já processada anteriormente para este contato. Ignorando.`);
             return;
@@ -345,7 +367,7 @@ async function handleWebhookLogic(body: any, correlationId: string, isRetry: boo
         const isMultiProductMode = catalogueContext.length > 0;
 
         if (isMultiProductMode) {
-            intentResult = await CampaignService.detectWithAI(profile.id, instance.id, textMessage, profile.openai_api_key, contact.origin);
+            intentResult = await CampaignService.detectWithAI(profile.id, instance.id, textMessage, profile.openai_api_key, originSource || '');
 
             if (intentResult && intentResult.confidence_score >= 85 && intentResult.campaign_id) {
                 const isDifferentCampaign = intentResult.campaign_id !== contact.active_campaign_id;
@@ -359,14 +381,19 @@ async function handleWebhookLogic(body: any, correlationId: string, isRetry: boo
                     }).eq('id', contact.id);
                 }
 
-                await supabase.from('campaign_intelligence_logs').insert({
+                const intelLog = {
                     user_id: profile.id,
                     contact_id: contact.id,
                     message: textMessage,
                     detected_campaign_id: intentResult.campaign_id,
                     confidence_score: intentResult.confidence_score,
                     reason: intentResult.reason
-                });
+                };
+                // origin_source alimenta a tela Desempenho; se a coluna não existir, grava sem ela.
+                const { error: intelErr } = await supabase.from('campaign_intelligence_logs').insert(originSource ? { ...intelLog, origin_source: originSource } : intelLog);
+                if (intelErr && originSource) {
+                    await supabase.from('campaign_intelligence_logs').insert(intelLog);
+                }
             }
             else if (intentResult && intentResult.confidence_score >= 60 && intentResult.campaign_id) {
                 console.log(`[MAESTRO] ⚠️ Contexto temporário sugerido (${intentResult.confidence_score}%): ${intentResult.campaign_name}`);

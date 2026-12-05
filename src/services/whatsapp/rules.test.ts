@@ -156,3 +156,18 @@ describe('segurança do webhook (P0.2)', () => {
         expect(checkEvolutionWebhookToken(null, 'abc', true).reason).toBe('missing_token');
     });
 });
+
+import { findRawAdPayload } from './rules';
+
+describe('log bruto do anúncio (P1.1 prep)', () => {
+    it('acha o externalAdReply e remove a miniatura', () => {
+        const body = { data: { message: { extendedTextMessage: { text: 'Oi', contextInfo: { externalAdReply: { title: 'Kit', sourceId: '1', thumbnail: 'AAAA', jpegThumbnail: 'BBBB' } } } } } };
+        const raw = findRawAdPayload(body)!;
+        expect(raw.path).toBe('message.extendedTextMessage.contextInfo.externalAdReply');
+        expect(raw.payload).toEqual({ title: 'Kit', sourceId: '1' });
+    });
+    it('acha o referral da Meta e ignora mensagem comum', () => {
+        expect(findRawAdPayload({ data: { referral: { source_id: '9' } } })!.path).toBe('data.referral');
+        expect(findRawAdPayload({ data: { message: { conversation: 'Oi' } } })).toBeNull();
+    });
+});
