@@ -159,6 +159,12 @@ export class FollowUpEngine {
                         continue;
                     }
 
+                    // P0.7: opt-out do cliente bloqueia qualquer follow-up.
+                    if (contact.ai_tag === 'OPT_OUT') {
+                        console.log(`[FOLLOWUP_ENGINE_SKIPPED] Conversa ${conv.id} ignorada. Cliente pediu para não receber mensagens.`);
+                        continue;
+                    }
+
                     // C. Validar Human Takeover (se stop_on_human_takeover for true e a tag for HUMANO)
                     if (settings.stop_on_human_takeover && contact.ai_tag === 'HUMANO') {
                         console.log(`[FOLLOWUP_ENGINE_SKIPPED] Conversa ${conv.id} ignorada. Atendimento assumido por humano.`);

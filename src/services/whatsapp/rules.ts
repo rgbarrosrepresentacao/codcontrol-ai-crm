@@ -63,11 +63,26 @@ export function canClassifierOverwrite(currentTag: string | null | undefined): b
     return !currentTag || !(PROTECTED_TAGS as readonly string[]).includes(currentTag);
 }
 
-/** Pedido para parar de receber mensagens (mensagem inteira). Mesmo padrão já usado nos disparos. */
+/** Padrão antigo dos disparos (mantido para blast_contacts). */
 export const OPT_OUT_REGEX = /^(sair|parar|stop|cancelar|nao quero|não quero|descadastrar|remover|bloquear|chega|para|pare)\s*[!.]*$/i;
 
+/**
+ * Opt-out para a IA e o follow-up. Mais restrito que o dos disparos:
+ * "não quero", "cancelar" e "para" sozinhos costumam responder a uma oferta
+ * ("não quero o kit de 3") e NÃO encerram o atendimento.
+ */
+const AI_OPT_OUT_EXACT = /^(sair|parar|stop|descadastrar|remover|bloquear|chega|pare|parem)\s*[!.]*$/i;
+const AI_OPT_OUT_PHRASES = [
+    /(^|\s)(para|pare|parem|parar) de (me )?(mandar|enviar|chamar)/i,
+    /(^|\s)n[aã]o (quero|desejo) (mais )?(receber|mensagens?)/i,
+    /(^|\s)me (tira|tire|remove|remova) (da|dessa|desta) lista/i,
+    /(^|\s)n[aã]o me (mande|mandem|envie|enviem) mais/i,
+];
+
 export function isOptOut(text: string): boolean {
-    return OPT_OUT_REGEX.test((text || '').trim());
+    const t = (text || '').trim();
+    if (!t) return false;
+    return AI_OPT_OUT_EXACT.test(t) || AI_OPT_OUT_PHRASES.some(r => r.test(t));
 }
 
 /** Pedido explícito para falar com uma pessoa. */

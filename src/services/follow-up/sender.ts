@@ -145,6 +145,11 @@ export class FollowUpSender {
                     if (!skipReason && contact && settings) {
                         const aiTag = contact.ai_tag || '';
                         
+                        // P0.7: cliente pediu para parar (opt-out) — nunca enviar follow-up.
+                        if (aiTag === 'OPT_OUT') {
+                            skipReason = 'Cliente pediu para não receber mensagens (tag OPT_OUT).';
+                        }
+
                         // Human Takeover
                         if (settings.stop_on_human_takeover && aiTag === 'HUMANO') {
                             skipReason = 'Atendimento assumido por humano (tag HUMANO).';

@@ -1,4 +1,4 @@
-import { LANGUAGE_GUARD } from '@/lib/constants';
+import { LANGUAGE_GUARD, CONDUCT_GUARD } from '@/lib/constants';
 import { sanitizeClassifierTag } from '@/services/whatsapp/rules';
 
 export type AiTag = 'NOVO_LEAD' | 'EM_ATENDIMENTO' | 'QUALIFICADO' | 'INTERESSADO' | 'PROPOSTA_ENVIADA' | 'AGUARDANDO_RESPOSTA' | 'FECHADO' | 'PERDIDO' | 'FRIO' | 'MORNO' | 'QUENTE' | 'COMPRADOR' | 'LEAD_QUALIFICADO';
@@ -170,6 +170,8 @@ export class AIService {
 Você é ${aiConfig.bot_name}.
 
 ${LANGUAGE_GUARD}
+
+${CONDUCT_GUARD}
 
 - Mantenha o tom de voz e a personalidade definidos abaixo.
 

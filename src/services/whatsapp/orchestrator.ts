@@ -10,7 +10,8 @@ import { KnowledgeService } from '@/services/whatsapp/knowledge';
 import { NotificationService } from '@/services/whatsapp/notifications';
 import { evolutionApi } from '@/lib/evolution';
 import { generateSpeech } from '@/lib/openai-tts';
-import { buildDedupKeys, getRawText, PROTECTED_TAGS, buildDateTimeContext } from '@/services/whatsapp/rules';
+import { buildDedupKeys, getRawText, PROTECTED_TAGS, buildDateTimeContext, isOptOut, isHumanRequest } from '@/services/whatsapp/rules';
+import { HANDOFF_MESSAGES } from '@/lib/constants';
 
 // ── Utilitário: limpa texto antes de converter em áudio ────────────────────
 function cleanTextForAudio(text: string): string {
@@ -286,6 +287,47 @@ async function handleWebhookLogic(body: any, correlationId: string, isRetry: boo
         if (aiConfigErr) {
             throw new Error(`Database error fetching AI configuration: ${aiConfigErr.message}`);
         }
+        // ── P0.7: OPT-OUT E PEDIDO DE ATENDENTE (antes de qualquer resposta automática) ──
+        // Só age se a IA ainda não estiver pausada para este contato.
+        const optOutRequested = isOptOut(textMessage);
+        const humanRequested = !optOutRequested && isHumanRequest(textMessage);
+        if ((optOutRequested || humanRequested) && !GuardService.shouldPauseAI(contact.ai_tag)) {
+            const newTag = optOutRequested ? 'OPT_OUT' : 'HUMANO';
+            await supabase.from('contacts').update({
+                ai_tag: newTag,
+                is_funnel_active: false,
+                funnel_status: 'TRANSBORDADO'
+            }).eq('id', contact.id);
+            console.log(`[HANDOFF] [${correlationIdFinal}] Contato ${contact.id} marcado como ${newTag} (mensagem: "${textMessage.slice(0, 60)}").`);
+
+            if (aiConfig && aiConfig.is_active) {
+                const replyText = optOutRequested ? HANDOFF_MESSAGES.OPT_OUT : HANDOFF_MESSAGES.HUMAN_REQUEST;
+                const sendResult = await MessageService.send(instance.id, remoteJid, replyText);
+                await supabase.from('messages').insert({
+                    user_id: profile.id,
+                    conversation_id: conversationId,
+                    instance_id: instance.id,
+                    contact_id: contact.id,
+                    from_me: true,
+                    content: replyText,
+                    type: 'text',
+                    status: sendResult?.success ? 'sent' : 'failed',
+                    ai_generated: true,
+                    message_id: sendResult?.messageId
+                });
+            }
+
+            await NotificationService.sendOwnerAlert(
+                instanceName,
+                profile.notification_whatsapp,
+                optOutRequested ? 'Cliente pediu para parar de receber mensagens' : 'Cliente pediu para falar com uma pessoa',
+                phone,
+                contact.name || body.data?.pushName || null,
+                textMessage
+            );
+            return;
+        }
+
         if (!aiConfig || !aiConfig.is_active) {
             console.log(`[CLIENT_WITHOUT_REPLY] [${correlationIdFinal}] IA desativada ou não configurada para este usuário. Mensagem recebida persistida no histórico.`);
             return;

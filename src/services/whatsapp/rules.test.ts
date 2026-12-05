@@ -57,8 +57,15 @@ describe('classificador', () => {
 describe('opt-out e pedido de atendente (P0.7)', () => {
     it('detecta opt-out só como mensagem inteira', () => {
         expect(isOptOut('Parar')).toBe(true);
-        expect(isOptOut('não quero!')).toBe(true);
+        expect(isOptOut('para de me mandar mensagem')).toBe(true);
+        expect(isOptOut('não quero mais receber mensagens')).toBe(true);
+        expect(isOptOut('me tira dessa lista')).toBe(true);
+    });
+    it('não confunde resposta a uma oferta com opt-out', () => {
+        expect(isOptOut('não quero!')).toBe(false);
+        expect(isOptOut('cancelar')).toBe(false);
         expect(isOptOut('não quero o kit de 3, só 1')).toBe(false);
+        expect(isOptOut('para quando chega?')).toBe(false);
     });
     it('detecta pedido de humano', () => {
         expect(isHumanRequest('atendente')).toBe(true);
