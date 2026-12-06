@@ -107,6 +107,10 @@ export function buildCepContext(lookup: CepLookup, covered: boolean | null): str
     }
     if (covered === true) lines.push(`✅ Entregamos em ${place}.`);
     lines.push('Use estes dados oficiais no resumo (cidade e estado; rua e bairro se vierem). Se a cliente tiver dito outra cidade ou bairro, confirme com ela qual está certo.');
-    if (generic) lines.push('Este é um CEP geral da cidade (sem rua): peça rua, número e bairro normalmente.');
+    if (generic) {
+        lines.push('Este é um CEP geral da cidade (sem rua): peça rua, número e bairro normalmente.');
+    } else {
+        lines.push(`Este CEP é de uma rua só: ${a.street}${a.neighborhood ? `, bairro ${a.neighborhood}` : ''}. NÃO pergunte a rua nem o bairro: confirme com ela ("Esse CEP é da ${a.street}, certo?") e peça só o número da casa. Se ela disser outra rua, explique com gentileza que esse CEP é da ${a.street} e peça para conferir o CEP, porque o entregador se guia por ele. Se mesmo assim ela confirmar a outra rua, siga com o endereço dela.`);
+    }
     return lines.join('\n');
 }

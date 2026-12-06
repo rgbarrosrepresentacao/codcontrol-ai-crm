@@ -23,17 +23,17 @@ export class NotificationService {
      * Envia o aviso de venda (texto já montado por formatSaleNotification) ao dono.
      * Nunca lança erro; devolve se o envio deu certo.
      */
-    static async sendSaleNotification(instanceName: string, message: string, ownerPhone: string): Promise<boolean> {
+    static async sendSaleNotification(instanceName: string, message: string, ownerPhone: string, kind = 'Aviso de venda'): Promise<boolean> {
         try {
             const result = await evolutionApi.sendTextMessage(instanceName, toWhatsAppJid(ownerPhone), message);
             if (!result?.key?.id) {
-                console.error('[Notification] ❌ Evolution não confirmou o envio do aviso de venda.');
+                console.error(`[Notification] ❌ Evolution não confirmou o envio (${kind}).`);
                 return false;
             }
-            console.log('[Notification] ✅ Aviso de venda enviado ao dono.');
+            console.log(`[Notification] ✅ ${kind} enviado ao dono.`);
             return true;
         } catch (err) {
-            console.error('[Notification] ❌ Erro ao enviar aviso de venda:', err);
+            console.error(`[Notification] ❌ Erro ao enviar ${kind}:`, err);
             return false;
         }
     }

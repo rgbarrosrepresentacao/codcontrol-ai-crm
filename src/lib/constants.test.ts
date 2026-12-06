@@ -19,6 +19,14 @@ describe('regras da vendedora (teste de 06/12)', () => {
         expect(ORDER_CLOSING_GUARD).toContain('Se o sistema avisar que NÃO entregamos no CEP dela, não faça o resumo');
     });
 
+    it('resumo segue um modelo com quantidade e CEP, sem repetir dados antes', () => {
+        expect(ORDER_CLOSING_GUARD).toContain('📋 *Resumo do pedido*');
+        expect(ORDER_CLOSING_GUARD).toContain('• Quantidade:');
+        expect(ORDER_CLOSING_GUARD).toContain('— CEP [CEP]');
+        expect(ORDER_CLOSING_GUARD).toContain('sem repetir os dados antes dele');
+        expect(ORDER_CLOSING_GUARD).toContain('NÃO pergunte a rua: confirme a rua do CEP');
+    });
+
     it('não nega promoção que existe na ficha', () => {
         expect(HUMAN_SALES_GUARD).toContain('Nunca diga que não existe promoção se a ficha tiver uma');
     });

@@ -7,6 +7,11 @@ import type { OrderData } from './order-data';
 
 export const ORDERS_PAGE_URL = `${process.env.NEXT_PUBLIC_APP_URL || 'https://codcontrolpro.bond'}/dashboard/pedidos`;
 
+/** Link da conversa da cliente no CRM. */
+export function chatPageUrl(contactId: string): string {
+    return `${process.env.NEXT_PUBLIC_APP_URL || 'https://codcontrolpro.bond'}/dashboard/chat?contactId=${encodeURIComponent(contactId)}`;
+}
+
 export type NotificationStatus = 'pendente' | 'enviado' | 'falhou' | 'desligado';
 
 interface CreateOrderInput {

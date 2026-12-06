@@ -46,7 +46,8 @@ export class AIService {
                             preferencia_entrega (dia/horário que o cliente pediu, se pediu), observacoes,
                             cliente_confirmou (true SOMENTE se a IA enviou uma mensagem com "Resumo do pedido" e, DEPOIS dela, o cliente concordou — "sim", "pode", "isso", "confirmo", "tá certo" — sem pedir correção. Caso contrário, false).
                             REGRAS:
-                            - Se o cliente corrigiu algum dado, use o valor corrigido mais recente.
+                            - Os dados do último "Resumo do pedido" que o cliente confirmou são os definitivos. O que faltar nele, pegue da conversa.
+                            - Se o cliente corrigiu algum dado, use o valor corrigido mais recente (ex: se mandou vários CEPs, vale o último que a IA aceitou).
                             - Deduza o estado (ex: SP) pela cidade se necessário.`
                         },
                         { role: 'user', content: `Extraia os dados desta conversa:\n\n${conversationText}` }

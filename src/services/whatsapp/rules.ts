@@ -259,6 +259,20 @@ export function toWhatsAppJid(phone: string): string {
  * **negrito** → *negrito*, __itálico__ → _itálico_, "### Título" → *Título*,
  * [texto](link) → texto: link. Assim não aparecem asteriscos sobrando.
  */
+/**
+ * Divide a resposta da IA em balões (um por parágrafo). A partir do primeiro
+ * parágrafo que contém `keepTogetherFrom` (ex: "Resumo do pedido"), o resto
+ * vai num balão só: o resumo e o "Posso confirmar?" chegam juntos.
+ */
+export function splitIntoBubbles(reply: string, keepTogetherFrom?: string): string[] {
+    const blocks = reply.split('\n\n').map(b => b.trim()).filter(Boolean);
+    if (!keepTogetherFrom) return blocks;
+    const marker = keepTogetherFrom.toLowerCase();
+    const idx = blocks.findIndex(b => b.toLowerCase().includes(marker));
+    if (idx === -1 || idx === blocks.length - 1) return blocks;
+    return [...blocks.slice(0, idx), blocks.slice(idx).join('\n\n')];
+}
+
 export function toWhatsAppFormat(text: string): string {
     return text
         .replace(/\*\*(.+?)\*\*/g, '*$1*')

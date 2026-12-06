@@ -5,6 +5,7 @@
  */
 
 import { formatBRL, parseBRL, matchesOption } from '@/services/whatsapp/product-sheet';
+import { foldText, type CepAddress } from '@/services/logistics/coverage';
 
 /** Marcador que a IA usa no início do resumo (ver ORDER_CLOSING_GUARD). */
 export const ORDER_SUMMARY_MARKER = 'Resumo do pedido';
@@ -107,6 +108,70 @@ export function missingOrderFields(o: OrderData | null, variations: VariationOpt
 /** A mensagem é o resumo do pedido enviado pela IA? */
 export function isOrderSummary(text: string | null | undefined): boolean {
     return !!text && text.toLowerCase().includes(ORDER_SUMMARY_MARKER.toLowerCase());
+}
+
+/** Quantas mensagens para trás procurar o último "Resumo do pedido". */
+export const SUMMARY_LOOKBACK = 20;
+
+/**
+ * A cliente pode estar confirmando um pedido? Sim quando a IA mandou um
+ * "Resumo do pedido" nas últimas mensagens. A resposta da IA sai em vários
+ * balões (o resumo quase nunca é o último) e a cliente pode perguntar algo
+ * antes de dizer "sim". Quem decide se ela confirmou é o extrator
+ * (cliente_confirmou) junto com a trava de dados.
+ */
+export function hasRecentOrderSummary(history: Array<{ role: string; content: string | null }>, lookback = SUMMARY_LOOKBACK): boolean {
+    return history.slice(-lookback).some(m => m.role === 'assistant' && isOrderSummary(m.content));
+}
+
+/** A IA disse à cliente que o pedido está confirmado/registrado? */
+export function claimsOrderConfirmed(text: string | null | undefined): boolean {
+    return !!text && /pedido\s+(?:foi\s+|est[aá]\s+|j[aá]\s+(?:est[aá]\s+|foi\s+)?)?(?:confirmad|registrad|anotad|finalizad)/i.test(text);
+}
+
+const STREET_WORDS = new Set([
+    'rua', 'r', 'avenida', 'av', 'travessa', 'tv', 'trav', 'estrada', 'est', 'rodovia', 'rod', 'alameda', 'al',
+    'praca', 'pca', 'largo', 'beco', 'quadra', 'qd', 'conjunto', 'cj', 'residencial', 'loteamento', 'via',
+    'de', 'da', 'do', 'das', 'dos', 'e', 'numero', 'n', 'no', 'casa',
+]);
+
+/** Palavras que identificam a rua (sem tipo de via, preposição e números). */
+function streetTokens(s: string): string[] {
+    return foldText(s)
+        .replace(/[^a-z0-9 ]/g, ' ')
+        .split(' ')
+        .filter(t => t && !STREET_WORDS.has(t) && !/^n?\d+[a-z]?$/.test(t));
+}
+
+/**
+ * O endereço que a cliente deu bate com o CEP? Os Correios dizem de qual rua
+ * é o CEP; se a cliente falou outra rua, o entregador vai se perder. Não trava
+ * a venda (ela já confirmou), mas avisa o dono para conferir antes de lançar.
+ */
+export function addressMismatchWarning(o: Pick<OrderData, 'rua' | 'bairro'>, cep: CepAddress): string | null {
+    if (!cep.street || !o.rua) return null;
+    const official = streetTokens(cep.street);
+    const told = streetTokens(o.rua);
+    if (!official.length || !told.length) return null;
+    if (told.some(t => official.includes(t))) return null;
+    const oficial = `${cep.street}${cep.neighborhood ? ` (${cep.neighborhood})` : ''}`;
+    const informado = `"${o.rua}"${o.bairro ? ` (${o.bairro})` : ''}`;
+    return `⚠️ CONFERIR ENDEREÇO: o CEP ${cep.cep} é da ${oficial}, mas a cliente informou ${informado}. Confirme com ela antes de lançar.`;
+}
+
+/** Alerta ao dono quando a IA disse "pedido confirmado" e o sistema não salvou. */
+export function formatOrderMismatchAlert(customerPhone: string, customerName: string | null, reason: string, chatUrl: string | null): string {
+    return [
+        '⚠️ *PEDIDO NÃO REGISTRADO — CONFIRA*',
+        '',
+        'A IA disse à cliente que o pedido foi confirmado, mas o sistema não salvou o pedido.',
+        `❓ *Motivo:* ${reason}`,
+        `👤 *Cliente:* ${customerName || 'Não informado'}`,
+        `📱 *WhatsApp:* ${customerPhone}`,
+        '',
+        'Abra a conversa no CRM e confira antes que a cliente fique esperando.',
+        chatUrl ? `🔗 ${chatUrl}` : null,
+    ].filter(l => l !== null).join('\n');
 }
 
 /** O pedido pode virar venda: dados completos e cliente confirmou o resumo. */
