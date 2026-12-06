@@ -151,12 +151,12 @@ export default function ConversationList({ conversations, selectedId, search, on
                 {/* Title row */}
                 <div className="flex items-center justify-between px-5 pt-5 pb-3">
                     <div className="flex items-center gap-2.5">
-                        <div className="w-8 h-8 rounded-xl gradient-primary flex items-center justify-center shadow-sm">
+                        <div className="w-8 h-8 rounded-lg bg-emerald-600 flex items-center justify-center">
                             <Bot className="w-4 h-4 text-white" />
                         </div>
                         <div>
-                            <h1 className="text-sm font-bold text-slate-900 leading-none">Chat ao Vivo</h1>
-                            <p className="text-[10px] text-slate-500 mt-0.5 leading-none">
+                            <h1 className="text-[15px] font-semibold text-slate-900 leading-none">Chat ao Vivo</h1>
+                            <p className="text-xs text-slate-500 mt-1 leading-none">
                                 {conversations.length} conversas
                                 {totalUnread > 0 && (
                                     <span className="text-primary font-bold"> · {totalUnread} não lidas</span>
@@ -184,7 +184,7 @@ export default function ConversationList({ conversations, selectedId, search, on
                             value={search}
                             onChange={e => onSearchChange(e.target.value)}
                             placeholder="Buscar conversas..."
-                            className="w-full bg-slate-50 border border-slate-200 rounded-xl pl-9 pr-4 py-2 text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary transition-all"
+                            className="w-full bg-slate-50 border border-slate-200 rounded-lg pl-9 pr-4 h-9 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary transition-all"
                         />
                         {search && (
                             <button

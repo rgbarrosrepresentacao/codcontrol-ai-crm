@@ -549,7 +549,7 @@ function ChatContent() {
 
             {/* ── Conversations sidebar ── */}
             <div className={`
-                flex flex-col w-full md:w-80 lg:w-96 border-r border-border bg-sidebar flex-shrink-0
+                flex flex-col w-full md:w-80 lg:w-96 border-r border-slate-200 bg-white flex-shrink-0
                 ${mobileShowChat ? 'hidden md:flex' : 'flex'}
             `}>
                 <ConversationList
@@ -565,19 +565,16 @@ function ChatContent() {
             <div className={`flex flex-col flex-1 min-w-0 ${!mobileShowChat ? 'hidden md:flex' : 'flex'}`}>
                 {!selected ? (
                     <div className="flex flex-col items-center justify-center h-full gap-6 text-muted-foreground px-8">
-                        <div className="relative">
-                            <div className="w-24 h-24 rounded-3xl gradient-primary flex items-center justify-center glow-primary shadow-2xl">
-                                <MessageCircle className="w-12 h-12 text-black" />
-                            </div>
-                            <div className="absolute -top-1 -right-1 w-5 h-5 bg-emerald-500 rounded-full border-2 border-background animate-pulse" />
+                        <div className="w-14 h-14 rounded-2xl bg-emerald-50 ring-1 ring-emerald-100 flex items-center justify-center">
+                            <MessageCircle className="w-7 h-7 text-emerald-600" />
                         </div>
-                        <div className="text-center space-y-2">
-                            <h2 className="text-xl font-bold text-foreground tracking-tight">Chat ao Vivo</h2>
-                            <p className="text-sm text-muted-foreground/80 max-w-xs leading-relaxed">
+                        <div className="text-center space-y-1.5">
+                            <h2 className="text-lg font-semibold text-slate-900 tracking-tight">Chat ao Vivo</h2>
+                            <p className="text-sm text-slate-500 max-w-xs leading-relaxed">
                                 Selecione uma conversa na lista para iniciar o atendimento em tempo real
                             </p>
                         </div>
-                        <div className="flex items-center gap-6 text-[11px] text-muted-foreground/60">
+                        <div className="flex items-center gap-6 text-xs text-slate-500">
                             <div className="flex items-center gap-1.5">
                                 <div className="w-2 h-2 rounded-full bg-emerald-500" />
                                 <span>IA respondendo</span>
@@ -604,13 +601,7 @@ function ChatContent() {
                         <div
                             ref={messagesContainerRef}
                             onScroll={handleScroll}
-                            className="flex-1 overflow-y-auto relative"
-                            style={{
-                                backgroundImage: [
-                                    'radial-gradient(circle at 15% 85%, rgba(99,102,241,0.04) 0%, transparent 50%)',
-                                    'radial-gradient(circle at 85% 15%, rgba(139,92,246,0.03) 0%, transparent 50%)',
-                                ].join(', '),
-                            }}
+                            className="flex-1 overflow-y-auto relative bg-[#F2EFEA]"
                         >
                             <div className="flex flex-col py-6 px-4 md:px-8 min-h-full">
                                 {loadingMsg ? (
@@ -625,8 +616,8 @@ function ChatContent() {
                                     </div>
                                 ) : messages.length === 0 ? (
                                     <div className="flex flex-col items-center justify-center flex-1 h-full py-20 gap-4 text-muted-foreground">
-                                        <div className="w-16 h-16 rounded-2xl gradient-primary flex items-center justify-center shadow-lg glow-primary">
-                                            <MessageCircle className="w-8 h-8 text-black" />
+                                        <div className="w-12 h-12 rounded-xl bg-white ring-1 ring-slate-200 flex items-center justify-center">
+                                            <MessageCircle className="w-6 h-6 text-slate-400" />
                                         </div>
                                         <div className="text-center">
                                             <p className="font-semibold text-foreground/70">Nenhuma mensagem ainda</p>

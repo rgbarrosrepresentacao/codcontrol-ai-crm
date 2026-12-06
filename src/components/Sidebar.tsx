@@ -252,7 +252,7 @@ export function Sidebar({ isAdmin, userName, userEmail, planName, planSlug }: Si
             </header>
 
             {mobileOpen && (
-                <div className="md:hidden fixed inset-0 z-50 flex">
+                <div className="md:hidden fixed inset-0 z-[120] flex">
                     <div className="absolute inset-0 bg-slate-900/40 backdrop-blur-sm" onClick={() => setMobileOpen(false)} />
                     <div className="relative w-72 max-w-[85vw] h-full shadow-xl">
                         <button

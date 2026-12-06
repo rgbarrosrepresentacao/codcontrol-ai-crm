@@ -86,7 +86,7 @@ function DateDivider({ date }: { date: string }) {
 
     return (
         <div className="flex justify-center my-8 sticky top-4 z-10 pointer-events-none">
-            <span className="bg-background/85 backdrop-blur-md px-5 py-2 rounded-full text-[11px] font-bold uppercase tracking-widest text-muted-foreground/80 border border-border/40 shadow-sm shadow-black/5 ring-1 ring-black/5">
+            <span className="bg-background/85 backdrop-blur-md px-5 py-2 rounded-full text-xs font-medium text-slate-600 border border-slate-200 shadow-sm shadow-black/5 ring-1 ring-black/5">
                 {label}
             </span>
         </div>

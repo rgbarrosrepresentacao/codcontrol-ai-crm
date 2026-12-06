@@ -5,6 +5,7 @@ import { supabase } from '@/lib/supabase'
 import { ShoppingBag, Loader2, AlertCircle, Copy, MessageCircle, RefreshCw, BellOff } from 'lucide-react'
 import { toast } from 'sonner'
 import { formatBRL } from '@/services/whatsapp/product-sheet'
+import { PageShell, PageHeader, StatCard, EmptyState, cardClass, buttonClass } from '@/components/ui/page'
 
 type OrderStatus = 'lancar' | 'lancado' | 'entregue' | 'frustrado' | 'cancelado'
 
@@ -124,19 +125,19 @@ export default function OrdersPage() {
   const deliveredValue = orders.filter(o => o.status === 'entregue').reduce((sum, o) => sum + (Number(o.total_price) || 0), 0)
 
   return (
-    <div className="p-8">
-      <header className="flex justify-between items-center mb-6">
-        <div>
-          <h1 className="text-3xl font-black text-slate-900 tracking-tight">Pedidos</h1>
-          <p className="text-slate-500 text-sm mt-1">Vendas confirmadas pela cliente no WhatsApp. Lance na Logzz e atualize o status aqui.</p>
-        </div>
-        <button onClick={() => { setLoading(true); load() }} className="border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-bold px-4 py-2.5 rounded-xl flex items-center gap-2 text-sm">
-          <RefreshCw size={16} /> Atualizar
-        </button>
-      </header>
+    <PageShell>
+      <PageHeader
+        title="Pedidos"
+        description="Vendas confirmadas pela cliente no WhatsApp. Lance na Logzz e atualize o status aqui."
+        actions={
+          <button onClick={() => { setLoading(true); load() }} className={buttonClass.secondary}>
+            <RefreshCw size={15} /> Atualizar
+          </button>
+        }
+      />
 
       {tableMissing && !loading && (
-        <div className="bg-amber-50 border border-amber-200 text-amber-800 p-4 rounded-2xl mb-8 text-sm flex gap-3">
+        <div className="bg-amber-50 border border-amber-200 text-amber-800 p-4 rounded-xl text-sm flex gap-3">
           <AlertCircle size={18} className="shrink-0 mt-0.5" />
           <span>A tabela de pedidos ainda não existe neste banco. Aplique a migração <code className="font-mono">20261206_orders.sql</code> no Supabase.</span>
         </div>
@@ -144,96 +145,84 @@ export default function OrdersPage() {
 
       {!tableMissing && (
         <>
-          <div className="grid grid-cols-3 gap-4 mb-6">
-            <div className="bg-white border border-slate-200 rounded-2xl p-4">
-              <p className="text-xs font-bold text-slate-500 uppercase">A lançar na Logzz</p>
-              <p className="text-2xl font-black text-amber-600">{counts.lancar || 0}</p>
-            </div>
-            <div className="bg-white border border-slate-200 rounded-2xl p-4">
-              <p className="text-xs font-bold text-slate-500 uppercase">Vendido (sem cancelados)</p>
-              <p className="text-2xl font-black text-slate-900">{formatBRL(confirmedValue)}</p>
-            </div>
-            <div className="bg-white border border-slate-200 rounded-2xl p-4">
-              <p className="text-xs font-bold text-slate-500 uppercase">Entregue (recebido)</p>
-              <p className="text-2xl font-black text-emerald-600">{formatBRL(deliveredValue)}</p>
-            </div>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <StatCard label="A lançar na Logzz" value={counts.lancar || 0} tone={counts.lancar ? 'amber' : 'slate'} />
+            <StatCard label="Vendido (sem cancelados)" value={formatBRL(confirmedValue) || 'R$ 0,00'} />
+            <StatCard label="Entregue (recebido)" value={formatBRL(deliveredValue) || 'R$ 0,00'} tone="emerald" />
           </div>
 
-          <div className="flex flex-wrap gap-2 mb-6">
+          <div className="flex gap-2 overflow-x-auto pb-1 -mx-1 px-1">
             {STATUS.map(s => (
               <button key={s.value} onClick={() => setFilter(s.value)}
-                className={`px-3 py-1.5 rounded-full text-xs font-bold border ${filter === s.value ? s.cls : 'bg-white text-slate-500 border-slate-200'}`}>
-                {s.label} ({counts[s.value] || 0})
+                className={`shrink-0 h-8 px-3 rounded-full text-[13px] font-medium border transition-colors ${filter === s.value ? s.cls : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'}`}>
+                {s.label} <span className="opacity-60">{counts[s.value] || 0}</span>
               </button>
             ))}
             <button onClick={() => setFilter('todos')}
-              className={`px-3 py-1.5 rounded-full text-xs font-bold border ${filter === 'todos' ? 'bg-slate-900 text-white border-slate-900' : 'bg-white text-slate-500 border-slate-200'}`}>
-              Todos ({orders.length})
+              className={`shrink-0 h-8 px-3 rounded-full text-[13px] font-medium border transition-colors ${filter === 'todos' ? 'bg-slate-900 text-white border-slate-900' : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'}`}>
+              Todos <span className="opacity-60">{orders.length}</span>
             </button>
           </div>
         </>
       )}
 
       {loading ? (
-        <div className="flex justify-center py-20"><Loader2 className="animate-spin text-emerald-600" size={32} /></div>
+        <div className="flex justify-center py-20"><Loader2 className="animate-spin text-emerald-600" size={28} /></div>
       ) : !tableMissing && visible.length === 0 ? (
-        <div className="text-center py-20 text-slate-400">
-          <ShoppingBag size={40} className="mx-auto mb-3" />
-          <p className="font-bold">Nenhum pedido aqui.</p>
-          <p className="text-sm">Quando uma cliente confirmar o resumo do pedido no WhatsApp, ele aparece nesta tela.</p>
-        </div>
+        <EmptyState icon={<ShoppingBag size={22} />} title="Nenhum pedido aqui">
+          Quando uma cliente confirmar o resumo do pedido no WhatsApp, ele aparece nesta tela.
+        </EmptyState>
       ) : (
-        <div className="space-y-4">
+        <div className="space-y-3">
           {visible.map(o => {
             const st = statusInfo(o.status)
             return (
-              <div key={o.id} className="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm text-slate-900">
-                <div className="flex flex-wrap justify-between items-start gap-3 mb-3">
-                  <div>
-                    <p className="font-black text-lg">
+              <div key={o.id} className={`${cardClass} p-4 sm:p-5 text-slate-900`}>
+                <div className="flex flex-col sm:flex-row sm:justify-between sm:items-start gap-3 mb-4">
+                  <div className="min-w-0">
+                    <p className="font-semibold text-base">
                       {o.product_name || 'Produto não identificado'}{o.variation ? ` — ${o.variation}` : ''}
-                      <span className="text-slate-400 font-bold text-sm"> × {o.quantity}</span>
+                      <span className="text-slate-400 font-normal text-sm"> × {o.quantity}</span>
                     </p>
-                    <p className="text-sm">
-                      <span className="font-black text-emerald-700">{formatBRL(o.total_price) || 'Valor: conferir na conversa'}</span>
+                    <div className="flex flex-wrap items-center gap-2 mt-1 text-sm">
+                      <span className="font-semibold text-emerald-700">{formatBRL(o.total_price) || 'Valor: conferir na conversa'}</span>
                       {o.total_price !== null && (
-                        <span className={`ml-2 text-xs font-bold px-2 py-0.5 rounded-full ${o.used_promo ? 'bg-fuchsia-100 text-fuchsia-700' : 'bg-slate-100 text-slate-600'}`}>
+                        <span className={`text-xs font-medium px-2 py-0.5 rounded-md ${o.used_promo ? 'bg-fuchsia-50 text-fuchsia-700' : 'bg-slate-100 text-slate-600'}`}>
                           {o.used_promo ? 'com promoção' : 'preço normal'}
                         </span>
                       )}
-                      <span className="ml-2 text-xs text-slate-400">{new Date(o.created_at).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo' })}</span>
-                    </p>
+                      <span className="text-xs text-slate-400">{new Date(o.created_at).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo' })}</span>
+                    </div>
                   </div>
                   <select value={o.status} onChange={e => changeStatus(o, e.target.value as OrderStatus)}
-                    className={`text-sm font-bold border rounded-xl px-3 py-2 ${st.cls}`}>
+                    className={`h-9 text-sm font-medium border rounded-lg px-3 w-full sm:w-auto ${st.cls}`}>
                     {STATUS.map(s => <option key={s.value} value={s.value}>{s.label}</option>)}
                   </select>
                 </div>
 
-                <div className="grid md:grid-cols-2 gap-x-6 gap-y-1 text-sm text-slate-700">
-                  <p><span className="font-bold">Cliente:</span> {o.customer_name || '—'}</p>
-                  <p><span className="font-bold">WhatsApp:</span> {o.customer_phone || '—'}</p>
-                  <p className="md:col-span-2"><span className="font-bold">Endereço:</span> {address(o) || '—'}</p>
-                  {o.reference && <p className="md:col-span-2"><span className="font-bold">Referência:</span> {o.reference}</p>}
-                  {o.cpf && <p><span className="font-bold">CPF:</span> {o.cpf}</p>}
-                  {o.delivery_preference && <p><span className="font-bold">Preferência de entrega:</span> {o.delivery_preference}</p>}
-                  {o.notes && <p className="md:col-span-2"><span className="font-bold">Obs.:</span> {o.notes}</p>}
-                </div>
+                <dl className="grid md:grid-cols-2 gap-x-6 gap-y-2 text-sm">
+                  <Field label="Cliente">{o.customer_name || '—'}</Field>
+                  <Field label="WhatsApp">{o.customer_phone || '—'}</Field>
+                  <Field label="Endereço" wide>{address(o) || '—'}</Field>
+                  {o.reference && <Field label="Referência" wide>{o.reference}</Field>}
+                  {o.cpf && <Field label="CPF">{o.cpf}</Field>}
+                  {o.delivery_preference && <Field label="Preferência de entrega">{o.delivery_preference}</Field>}
+                  {o.notes && <Field label="Observações" wide>{o.notes}</Field>}
+                </dl>
 
                 {o.notification_status === 'falhou' && (
-                  <p className="mt-3 text-xs font-bold text-rose-600 flex items-center gap-1">
+                  <p className="mt-3 text-xs font-medium text-rose-600 flex items-center gap-1.5">
                     <BellOff size={14} /> O aviso desta venda não chegou no seu WhatsApp. Confira o número de alerta em Configurações.
                   </p>
                 )}
 
-                <div className="flex flex-wrap gap-2 mt-4">
-                  <button onClick={() => copy(o)} className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-3 py-2 rounded-xl flex items-center gap-2 text-xs">
-                    <Copy size={14} /> Copiar dados para a Logzz
+                <div className="flex flex-wrap gap-2 mt-4 pt-4 border-t border-slate-100">
+                  <button onClick={() => copy(o)} className={buttonClass.primary}>
+                    <Copy size={15} /> Copiar dados para a Logzz
                   </button>
                   {o.contact_id && (
-                    <a href={`/dashboard/chat?contactId=${encodeURIComponent(o.contact_id)}`}
-                      className="border border-slate-200 hover:bg-slate-50 text-slate-700 font-bold px-3 py-2 rounded-xl flex items-center gap-2 text-xs">
-                      <MessageCircle size={14} /> Abrir conversa
+                    <a href={`/dashboard/chat?contactId=${encodeURIComponent(o.contact_id)}`} className={buttonClass.secondary}>
+                      <MessageCircle size={15} /> Abrir conversa
                     </a>
                   )}
                 </div>
@@ -242,6 +231,15 @@ export default function OrdersPage() {
           })}
         </div>
       )}
+    </PageShell>
+  )
+}
+
+function Field({ label, children, wide }: { label: string; children: React.ReactNode; wide?: boolean }) {
+  return (
+    <div className={wide ? 'md:col-span-2' : undefined}>
+      <dt className="text-xs text-slate-500">{label}</dt>
+      <dd className="text-slate-800">{children}</dd>
     </div>
   )
 }
