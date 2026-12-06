@@ -179,9 +179,11 @@ export function formatProductSheet(p: Product, now: Date = new Date()): string {
         } else {
             lines.push(`- Preço promocional disponível${until}: ${promo}.`);
             lines.push('  COMO USAR: apresente SEMPRE o preço normal primeiro e não mencione a promoção de início.');
-            lines.push('  Na PRIMEIRA reclamação de preço ("tá caro", "achei caro"), NÃO baixe: mostre o valor do produto uma vez, usando os benefícios desta ficha.');
-            lines.push(`  Libere o ${promo} se o cliente insistir no preço, pedir desconto/promoção ou pedir um valor menor de qualquer jeito`);
-            lines.push('  ("faz um preço melhor", "abaixa aí", "faz por menos", "não tenho esse dinheiro"), ou se estiver desistindo da compra.');
+            lines.push('  Na PRIMEIRA reclamação de preço ou PRIMEIRO pedido de desconto ("tá caro", "achei caro", "faz mais barato?", "tem desconto?"), NÃO baixe ainda:');
+            lines.push('  acolha, mostre o valor com 1 ou 2 benefícios desta ficha ligados ao que ela contou, lembre que ela só paga quando receber');
+            lines.push('  e pergunte se, conseguindo uma condição especial, ela já fecha o pedido.');
+            lines.push(`  Libere o ${promo} se ela insistir no preço ou pedir desconto de novo, se disser que fecha com a condição especial,`);
+            lines.push('  ou se estiver desistindo da compra ("não tenho esse dinheiro", "vou deixar pra depois", "aí não dá").');
             lines.push(`  Ao liberar, trate como condição especial da loja, sem inventar prazo ou escassez, e já conduza para fechar o pedido. Nunca ofereça menos que ${promo}.`);
         }
     }

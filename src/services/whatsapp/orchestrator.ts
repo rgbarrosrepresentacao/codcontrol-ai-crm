@@ -706,7 +706,7 @@ async function handleWebhookLogic(body: any, correlationId: string, isRetry: boo
                 const lookup = await lookupCep(recentCep);
                 const covered = lookup.status === 'ok' ? isCovered(coverageList, lookup.address.city, lookup.address.uf) : null;
                 cepCovered = lookup.status === 'ok' && covered !== false;
-                const cepContext = buildCepContext(lookup, covered);
+                const cepContext = buildCepContext(lookup, covered, coverageList);
                 if (cepContext) customLeadContext += `\n${cepContext}`;
                 console.log(`[CEP_CHECK] [${correlationId}] status=${lookup.status}${lookup.status === 'ok' ? ` cidade=${lookup.address.city}/${lookup.address.uf}` : ''} entrega=${covered === null ? 'sem restrição' : covered ? 'sim' : 'NÃO'}`);
 

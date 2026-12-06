@@ -27,6 +27,13 @@ describe('regras da vendedora (teste de 06/12)', () => {
         expect(ORDER_CLOSING_GUARD).toContain('NÃO pergunte a rua: confirme a rua do CEP');
     });
 
+    it('nunca fala de ficha/manual/sistema para a cliente e atende com calor (teste de 06/12)', () => {
+        expect(CONDUCT_GUARD).toContain('NUNCA escreva essas palavras para ela');
+        expect(HUMAN_SALES_GUARD).toContain('Calor humano');
+        expect(HUMAN_SALES_GUARD).toContain('esse detalhe você não tem aqui agora');
+        expect(HUMAN_SALES_GUARD).not.toContain('confirmar com a equipe');
+    });
+
     it('não nega promoção que existe na ficha', () => {
         expect(HUMAN_SALES_GUARD).toContain('Nunca diga que não existe promoção se a ficha tiver uma');
     });

@@ -90,8 +90,17 @@ export function formatCep(digits: string): string {
     return d.length === 8 ? `${d.slice(0, 5)}-${d.slice(5)}` : digits;
 }
 
+/** Cidades/estados atendidos em texto ("Belo Horizonte/MG, Contagem/MG, estado SP"). */
+export function coverageLabel(list: CoverageList | undefined): string {
+    if (!list) return '';
+    return [
+        ...list.cities.map(c => (c.uf ? `${c.city}/${c.uf}` : c.city)),
+        ...list.states.map(s => `todo o estado ${s}`),
+    ].join(', ');
+}
+
 /** Texto que entra no contexto da IA (prioridade máxima) depois da consulta. */
-export function buildCepContext(lookup: CepLookup, covered: boolean | null): string {
+export function buildCepContext(lookup: CepLookup, covered: boolean | null, coverage?: CoverageList): string {
     if (lookup.status === 'unavailable') return '';
     if (lookup.status === 'invalid') {
         return `[CONSULTA DE CEP] O CEP ${formatCep(lookup.cep)} NÃO existe nos Correios. Peça com gentileza para a cliente conferir o CEP. Não faça o resumo do pedido com esse CEP.`;
@@ -103,6 +112,10 @@ export function buildCepContext(lookup: CepLookup, covered: boolean | null): str
     const lines = [`[CONSULTA DE CEP — DADOS OFICIAIS DOS CORREIOS] CEP ${a.cep} = ${parts}.`];
     if (covered === false) {
         lines.push(`❌ NÃO entregamos em ${place} para este produto. Diga com gentileza que infelizmente ainda não entregamos nesse endereço e que em breve pode ser que a entrega chegue aí. Pergunte se ela tem outro endereço para receber (trabalho, parente) em outra cidade. NÃO faça o resumo e NÃO confirme pedido para este endereço.`);
+        const served = coverageLabel(coverage);
+        lines.push(served
+            ? `As ÚNICAS cidades atendidas são: ${served}. Se for citar cidades, cite só estas. NUNCA diga que entregamos em outra cidade (nem em cidades vizinhas à dela).`
+            : 'NUNCA cite nomes de cidades onde entregamos (você não tem a lista aqui).');
         return lines.join('\n');
     }
     if (covered === true) lines.push(`✅ Entregamos em ${place}.`);

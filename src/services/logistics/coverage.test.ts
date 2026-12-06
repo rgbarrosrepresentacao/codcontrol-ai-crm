@@ -46,6 +46,12 @@ describe('o que a IA recebe depois da consulta', () => {
         expect(ctx).toContain('NÃO entregamos');
         expect(ctx).toContain('NÃO faça o resumo');
     });
+    it('fora da área: só cita as cidades cadastradas (teste de 06/12 inventou "São Luís")', () => {
+        const ctx = buildCepContext(ok, false, parseCoverageList('Belo Horizonte/MG; Contagem/MG; SP'));
+        expect(ctx).toContain('As ÚNICAS cidades atendidas são: Belo Horizonte/MG, Contagem/MG, todo o estado SP');
+        expect(ctx).toContain('NUNCA diga que entregamos em outra cidade');
+        expect(buildCepContext(ok, false)).toContain('NUNCA cite nomes de cidades');
+    });
     it('dentro da área: manda usar os dados oficiais e confirmar cidade diferente', () => {
         const ctx = buildCepContext(ok, true);
         expect(ctx).toContain('Entregamos em São Bernardo/MA');
