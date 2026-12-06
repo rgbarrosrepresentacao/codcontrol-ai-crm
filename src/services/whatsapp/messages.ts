@@ -91,7 +91,11 @@ export class MessageService {
                 console.log(`[EVOLUTION_SEND] Enviando áudio em base64 direto pela Evolution. Instance: ${instance.instance_name} | To: ${remoteJid}`);
                 const result = await evolutionApi.sendWhatsAppAudio(instance.instance_name, remoteJid, base64Data);
                 console.log(`[EVOLUTION_RESPONSE] Recebido resposta da Evolution (Áudio). MessageID: ${result?.key?.id}`);
-                return { success: true, messageId: result?.key?.id };
+                if (!result?.key?.id) {
+                    console.error(`[EVOLUTION_SEND_FAILED] Evolution respondeu sem id de mensagem (áudio) para ${remoteJid}.`);
+                    return { success: false, error: 'Evolution não confirmou o envio do áudio' };
+                }
+                return { success: true, messageId: result.key.id };
             } else {
                 console.log(`[PROVIDER_ROUTER] Fallback sendAudio -> sendMedia (URL)`);
                 return await this.sendMedia(instanceId, remoteJid, mediaUrl, 'audio');
@@ -247,7 +251,15 @@ export class MessageService {
         } else {
             // Evolution API usa o nome da instância
             console.log(`[EVOLUTION_SEND] Enviando via Evolution pela IA/API. Instance: ${instance.instance_name} | To: ${remoteJid}`);
-            const result = await evolutionApi.sendTextMessage(instance.instance_name, remoteJid, text);
+            let result: { key?: { id?: string } } | null;
+            try {
+                result = await evolutionApi.sendTextMessage(instance.instance_name, remoteJid, text);
+            } catch (err: unknown) {
+                // B13: erro da Evolution (número desconectado, fora do ar) vira falha visível, não derruba o atendimento.
+                const msg = err instanceof Error ? err.message : String(err);
+                console.error(`[EVOLUTION_SEND_FAILED] Erro da Evolution ao enviar para ${remoteJid}: ${msg}`);
+                return { success: false, error: msg };
+            }
             console.log(`[EVOLUTION_RESPONSE] Recebido resposta da Evolution. MessageID: ${result?.key?.id}`);
             // B13: sem id de mensagem a Evolution não confirmou o envio — registrar como falha.
             if (!result?.key?.id) {

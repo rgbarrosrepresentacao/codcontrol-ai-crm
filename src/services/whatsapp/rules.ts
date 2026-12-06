@@ -286,3 +286,18 @@ export function toWhatsAppFormat(text: string): string {
         .replace(/^#{1,6}\s+(.+)$/gm, '*$1*')
         .replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g, '$1: $2');
 }
+
+/**
+ * Responder em áudio ou texto. Áudio só quando a cliente mandou áudio nesta mensagem
+ * (antes, um áudio dela deixava a conversa inteira em áudio). O resumo do pedido e a
+ * confirmação vão sempre em texto: ela precisa ler e conferir endereço e valor.
+ */
+export function shouldReplyWithAudio(o: {
+    audioEnabled: boolean | null | undefined;
+    customerSentAudio: boolean;
+    isOrderSummary: boolean;
+    orderJustRegistered: boolean;
+}): boolean {
+    if (!o.audioEnabled || !o.customerSentAudio) return false;
+    return !o.isOrderSummary && !o.orderJustRegistered;
+}

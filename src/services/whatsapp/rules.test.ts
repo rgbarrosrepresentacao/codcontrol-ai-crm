@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import {
     buildDedupKeys, shouldPauseAI, sanitizeClassifierTag, canClassifierOverwrite,
     isOptOut, isHumanRequest, buildDateTimeContext, extractAdContext, formatOriginSource,
-    resolveContactName, resolveContactStatus, safeEqual, getRawText,
+    resolveContactName, resolveContactStatus, safeEqual, getRawText, shouldReplyWithAudio,
 } from './rules';
 
 describe('buildDedupKeys (B4)', () => {
@@ -192,5 +192,18 @@ describe('formatação do WhatsApp', () => {
         expect(toWhatsAppFormat('### Benefícios')).toBe('*Benefícios*');
         expect(toWhatsAppFormat('Veja [aqui](https://site.com/x)')).toBe('Veja aqui: https://site.com/x');
         expect(toWhatsAppFormat('📋 *Resumo do pedido*')).toBe('📋 *Resumo do pedido*');
+    });
+});
+
+describe('áudio ou texto na resposta', () => {
+    const base = { audioEnabled: true, customerSentAudio: true, isOrderSummary: false, orderJustRegistered: false };
+    it('responde em áudio só quando a cliente mandou áudio agora', () => {
+        expect(shouldReplyWithAudio(base)).toBe(true);
+        expect(shouldReplyWithAudio({ ...base, customerSentAudio: false })).toBe(false);
+        expect(shouldReplyWithAudio({ ...base, audioEnabled: false })).toBe(false);
+    });
+    it('resumo e confirmação do pedido sempre em texto (teste de 06/12 mandou o resumo em áudio)', () => {
+        expect(shouldReplyWithAudio({ ...base, isOrderSummary: true })).toBe(false);
+        expect(shouldReplyWithAudio({ ...base, orderJustRegistered: true })).toBe(false);
     });
 });

@@ -58,6 +58,12 @@ describe('o que a IA recebe depois da consulta', () => {
         expect(ctx).toContain('confirme com ela qual está certo');
         expect(ctx).toContain('CEP geral da cidade');
     });
+    it('CEP de rua: confirma a rua uma vez só (teste de 06/12 confirmou duas vezes)', () => {
+        const rua: CepLookup = { status: 'ok', address: { cep: '30130-000', street: 'Avenida Afonso Pena', neighborhood: 'Centro', city: 'Belo Horizonte', uf: 'MG' } };
+        const ctx = buildCepContext(rua, true);
+        expect(ctx).toContain('UMA VEZ SÓ');
+        expect(ctx).toContain('já confirmou essa rua, NÃO confirme de novo');
+    });
     it('CEP que não existe: pede para conferir', () => {
         expect(buildCepContext({ status: 'invalid', cep: '99999999' }, null)).toContain('NÃO existe nos Correios');
     });

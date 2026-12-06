@@ -11,7 +11,7 @@ import { KnowledgeService } from '@/services/whatsapp/knowledge';
 import { NotificationService } from '@/services/whatsapp/notifications';
 import { evolutionApi } from '@/lib/evolution';
 import { generateSpeech } from '@/lib/openai-tts';
-import { buildDedupKeys, getRawText, PROTECTED_TAGS, PAUSE_TAGS, buildDateTimeContext, isOptOut, isHumanRequest, extractAdContext, findRawAdPayload, formatOriginSource, toWhatsAppFormat, splitIntoBubbles, NO_COVERAGE_TAG } from '@/services/whatsapp/rules';
+import { buildDedupKeys, getRawText, PROTECTED_TAGS, PAUSE_TAGS, buildDateTimeContext, isOptOut, isHumanRequest, extractAdContext, findRawAdPayload, formatOriginSource, toWhatsAppFormat, splitIntoBubbles, NO_COVERAGE_TAG, shouldReplyWithAudio } from '@/services/whatsapp/rules';
 import { HANDOFF_MESSAGES } from '@/lib/constants';
 import { ProductService } from '@/services/whatsapp/products';
 import { parseOptionList } from '@/services/whatsapp/product-sheet';
@@ -236,9 +236,8 @@ async function handleWebhookLogic(body: any, correlationId: string, isRetry: boo
             throw new Error(`Database error updating contact last_message_id: ${updateContactErr.message}`);
         }
 
-        let wantsAudio = contact.wants_audio ?? false;
-        if (isAudioMessage && !wantsAudio) {
-            wantsAudio = true;
+        // Só registra que a cliente já mandou áudio; a decisão áudio/texto é por mensagem (shouldReplyWithAudio).
+        if (isAudioMessage && !contact.wants_audio) {
             await supabase.from('contacts').update({ wants_audio: true }).eq('id', contact.id);
         }
 
@@ -949,7 +948,13 @@ async function handleWebhookLogic(body: any, correlationId: string, isRetry: boo
         const { item: mediaItem, cleanReply } = KnowledgeService.detectMediaTrigger(reply, knowledgeItems);
         reply = toWhatsAppFormat(cleanReply);
 
-        const canSendAudio = !!(aiConfig.audio_enabled && wantsAudio);
+        const canSendAudio = shouldReplyWithAudio({
+            audioEnabled: aiConfig.audio_enabled,
+            customerSentAudio: isAudioMessage,
+            isOrderSummary: isOrderSummary(reply),
+            orderJustRegistered: gate?.status === 'created' || gate?.status === 'already',
+        });
+        const sendStatus = (r: { success: boolean } | null | undefined) => (r?.success ? 'sent' : 'failed');
 
         if (canSendAudio) {
             try {
@@ -1010,6 +1015,8 @@ async function handleWebhookLogic(body: any, correlationId: string, isRetry: boo
 
                 // Envia a URL do áudio e o base64 para o provedor (Evolution usará Base64 MP3, Meta usará URL Ogg)
                 const audioResult = await MessageService.sendAudio(instance.id, remoteJid, audioUrl || audioB64, audioB64);
+                // Áudio não saiu: cai no plano B abaixo e manda o mesmo texto escrito.
+                if (!audioResult?.success) throw new Error(`áudio não enviado: ${audioResult?.error || 'sem confirmação'}`);
 
                 console.log(`[MESSAGE_PERSIST] Persistindo mensagem de Áudio da IA no DB. MessageID: ${audioResult?.messageId}`);
                 const { error: insertError } = await supabase.from('messages').insert({
@@ -1030,7 +1037,7 @@ async function handleWebhookLogic(body: any, correlationId: string, isRetry: boo
             } catch (err) {
                 console.error('[WEBHOOK] Erro ao enviar áudio, fazendo fallback para texto:', err);
                 const fallbackResult = await MessageService.send(instance.id, remoteJid, reply);
-                const { error: fallbackError } = await supabase.from('messages').insert({ user_id: profile.id, conversation_id: conversationId, instance_id: instance.id, contact_id: contact.id, from_me: true, content: reply, type: 'text', status: 'sent', ai_generated: true, message_id: fallbackResult?.messageId });
+                const { error: fallbackError } = await supabase.from('messages').insert({ user_id: profile.id, conversation_id: conversationId, instance_id: instance.id, contact_id: contact.id, from_me: true, content: reply, type: 'text', status: sendStatus(fallbackResult), ai_generated: true, message_id: fallbackResult?.messageId });
                 if (fallbackError) console.error('[WEBHOOK] Erro fatal no fallback de texto:', fallbackError);
             }
         } else {
@@ -1052,7 +1059,7 @@ async function handleWebhookLogic(body: any, correlationId: string, isRetry: boo
                     from_me: true,
                     content: block.trim(),
                     type: 'text',
-                    status: 'sent',
+                    status: sendStatus(txtResult),
                     ai_generated: true,
                     message_id: txtResult?.messageId
                 });

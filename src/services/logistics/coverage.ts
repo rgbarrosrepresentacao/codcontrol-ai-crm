@@ -123,7 +123,7 @@ export function buildCepContext(lookup: CepLookup, covered: boolean | null, cove
     if (generic) {
         lines.push('Este é um CEP geral da cidade (sem rua): peça rua, número e bairro normalmente.');
     } else {
-        lines.push(`Este CEP é de uma rua só: ${a.street}${a.neighborhood ? `, bairro ${a.neighborhood}` : ''}. NÃO pergunte a rua nem o bairro: confirme com ela ("Esse CEP é da ${a.street}, certo?") e peça só o número da casa. Se ela disser outra rua, explique com gentileza que esse CEP é da ${a.street} e peça para conferir o CEP, porque o entregador se guia por ele. Se mesmo assim ela confirmar a outra rua, siga com o endereço dela.`);
+        lines.push(`Este CEP é de uma rua só: ${a.street}${a.neighborhood ? `, bairro ${a.neighborhood}` : ''}. NÃO pergunte a rua nem o bairro: confirme com ela UMA VEZ SÓ ("Esse CEP é da ${a.street}, certo?") e peça só o número da casa. Se no histórico ela já confirmou essa rua, NÃO confirme de novo: siga pedindo só o que ainda falta. Se ela disser outra rua, explique com gentileza que esse CEP é da ${a.street} e peça para conferir o CEP, porque o entregador se guia por ele. Se mesmo assim ela confirmar a outra rua, siga com o endereço dela.`);
     }
     return lines.join('\n');
 }
