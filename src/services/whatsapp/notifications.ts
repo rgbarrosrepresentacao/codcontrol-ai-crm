@@ -1,5 +1,6 @@
 import { evolutionApi } from '@/lib/evolution';
 import { getSupabaseAdmin } from '@/lib/supabase-admin';
+import { toWhatsAppJid } from '@/services/whatsapp/rules';
 
 export class NotificationService {
     /**
@@ -8,7 +9,7 @@ export class NotificationService {
     static async sendOwnerAlert(instanceName: string, ownerPhone: string | null | undefined, title: string, customerPhone: string, customerName: string | null, customerText: string) {
         if (!ownerPhone) return false;
         try {
-            const remoteJid = ownerPhone.includes('@') ? ownerPhone : `${ownerPhone.replace(/\D/g, '')}@s.whatsapp.net`;
+            const remoteJid = toWhatsAppJid(ownerPhone);
             const message = `⚠️ *${title}*\n\n👤 *Cliente:* ${customerName || 'Não informado'}\n📱 *WhatsApp:* ${customerPhone}\n💬 *Mensagem:* "${customerText.slice(0, 300)}"\n\nA IA foi pausada nesta conversa. Responda pelo chat do CRM.`;
             await evolutionApi.sendTextMessage(instanceName, remoteJid, message);
             return true;
@@ -28,8 +29,8 @@ export class NotificationService {
         ownerPhone: string
     ) {
         try {
-            const remoteJid = ownerPhone.includes('@') ? ownerPhone : `${ownerPhone.replace(/\D/g, '')}@s.whatsapp.net`;
-            
+            const remoteJid = toWhatsAppJid(ownerPhone);
+
             const message = `
 🎯 *NOVA VENDA DETECTADA!* 🎯
 

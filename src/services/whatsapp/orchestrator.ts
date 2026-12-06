@@ -311,19 +311,27 @@ async function handleWebhookLogic(body: any, correlationId: string, isRetry: boo
             throw new Error(`Database error fetching AI configuration: ${aiConfigErr.message}`);
         }
         // ── P0.7: OPT-OUT E PEDIDO DE ATENDENTE (antes de qualquer resposta automática) ──
-        // Só age se a IA ainda não estiver pausada para este contato.
+        // Pedido de atendente: só se a IA ainda estiver ativa para o contato.
+        // Opt-out: vale SEMPRE (inclusive em atendimento humano), para travar o follow-up.
+        // Comprador (PEDIDO_FECHADO) mantém a tag de venda; o dono só recebe o alerta.
         const optOutRequested = isOptOut(textMessage);
         const humanRequested = !optOutRequested && isHumanRequest(textMessage);
-        if ((optOutRequested || humanRequested) && !GuardService.shouldPauseAI(contact.ai_tag)) {
-            const newTag = optOutRequested ? 'OPT_OUT' : 'HUMANO';
-            await supabase.from('contacts').update({
-                ai_tag: newTag,
-                is_funnel_active: false,
-                funnel_status: 'TRANSBORDADO'
-            }).eq('id', contact.id);
-            console.log(`[HANDOFF] [${correlationIdFinal}] Contato ${contact.id} marcado como ${newTag} (mensagem: "${textMessage.slice(0, 60)}").`);
+        const aiAlreadyPaused = GuardService.shouldPauseAI(contact.ai_tag);
+        const handleOptOut = optOutRequested && contact.ai_tag !== 'OPT_OUT';
+        const handleHuman = humanRequested && !aiAlreadyPaused;
+        if (handleOptOut || handleHuman) {
+            const newTag = handleOptOut ? 'OPT_OUT' : 'HUMANO';
+            if (contact.ai_tag !== 'PEDIDO_FECHADO') {
+                await supabase.from('contacts').update({
+                    ai_tag: newTag,
+                    is_funnel_active: false,
+                    funnel_status: 'TRANSBORDADO'
+                }).eq('id', contact.id);
+            }
+            console.log(`[HANDOFF] [${correlationIdFinal}] Contato ${contact.id} ${contact.ai_tag || 'sem tag'} -> ${contact.ai_tag === 'PEDIDO_FECHADO' ? 'mantido PEDIDO_FECHADO' : newTag} (mensagem: "${textMessage.slice(0, 60)}").`);
 
-            if (aiConfig && aiConfig.is_active) {
+            // Resposta automática só quando a IA ainda estava atendendo (não fala por cima do humano).
+            if (aiConfig && aiConfig.is_active && !aiAlreadyPaused) {
                 const replyText = optOutRequested ? HANDOFF_MESSAGES.OPT_OUT : HANDOFF_MESSAGES.HUMAN_REQUEST;
                 const sendResult = await MessageService.send(instance.id, remoteJid, replyText);
                 await supabase.from('messages').insert({

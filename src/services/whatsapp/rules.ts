@@ -237,3 +237,15 @@ export function checkEvolutionWebhookToken(received: string | null | undefined, 
     if (safeEqual(received, secret)) return { allowed: true, verified: true, reason: 'ok' };
     return { allowed: !enforce, verified: false, reason: received ? 'invalid_token' : 'missing_token' };
 }
+
+/**
+ * Número salvo pelo dono (ex: "98 99999-9999") para JID do WhatsApp.
+ * Número brasileiro sem DDI (10 ou 11 dígitos) ganha o 55 na frente;
+ * sem isso a Evolution responde "Bad Request" e o alerta não chega.
+ */
+export function toWhatsAppJid(phone: string): string {
+    if (phone.includes('@')) return phone;
+    let digits = phone.replace(/\D/g, '');
+    if (digits.length === 10 || digits.length === 11) digits = `55${digits}`;
+    return `${digits}@s.whatsapp.net`;
+}

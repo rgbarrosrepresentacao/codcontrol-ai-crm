@@ -171,3 +171,16 @@ describe('log bruto do anúncio (P1.1 prep)', () => {
         expect(findRawAdPayload({ data: { message: { conversation: 'Oi' } } })).toBeNull();
     });
 });
+
+import { toWhatsAppJid } from './rules';
+
+describe('número de alerta do dono', () => {
+    it('acrescenta o 55 quando o número foi salvo sem DDI', () => {
+        expect(toWhatsAppJid('98 99999-1234')).toBe('5598999991234@s.whatsapp.net');
+        expect(toWhatsAppJid('(11) 3333-4444')).toBe('551133334444@s.whatsapp.net');
+    });
+    it('mantém número que já tem DDI ou já é JID', () => {
+        expect(toWhatsAppJid('+55 98 99999-1234')).toBe('5598999991234@s.whatsapp.net');
+        expect(toWhatsAppJid('559899991234@s.whatsapp.net')).toBe('559899991234@s.whatsapp.net');
+    });
+});
