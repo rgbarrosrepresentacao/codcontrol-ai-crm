@@ -1,5 +1,6 @@
 import { LANGUAGE_GUARD, CONDUCT_GUARD, HUMAN_SALES_GUARD, ORDER_CLOSING_GUARD } from '@/lib/constants';
 import { sanitizeClassifierTag } from '@/services/whatsapp/rules';
+import { chatCompletion } from '@/lib/openai-chat';
 
 export type AiTag = 'NOVO_LEAD' | 'EM_ATENDIMENTO' | 'QUALIFICADO' | 'INTERESSADO' | 'PROPOSTA_ENVIADA' | 'AGUARDANDO_RESPOSTA' | 'FECHADO' | 'PERDIDO' | 'FRIO' | 'MORNO' | 'QUENTE' | 'COMPRADOR' | 'LEAD_QUALIFICADO';
 
@@ -29,12 +30,8 @@ export class AIService {
     static async extractOrderData(messages: any[], openaiKey: string): Promise<any> {
         try {
             const conversationText = messages.map(m => `${m.role === 'assistant' ? 'IA' : 'Cliente'}: ${m.content}`).join('\n');
-            const response = await AIService.fetchWithTimeout('https://api.openai.com/v1/chat/completions', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${openaiKey}` },
-                body: JSON.stringify({
-                    model: 'gpt-4o-mini',
-                    messages: [
+            const response = await chatCompletion(openaiKey, {
+                messages: [
                         {
                             role: 'system',
                             content: `Você é um extrator de dados de pedidos (venda com pagamento na entrega). Leia a conversa e preencha o formulário.
@@ -52,9 +49,7 @@ export class AIService {
                         },
                         { role: 'user', content: `Extraia os dados desta conversa:\n\n${conversationText}` }
                     ],
-                    temperature: 0,
-                    response_format: { type: 'json_object' }
-                })
+                temperature: 0, json: true,
             }, 15000); // 15s timeout
             await AIService.handleResponseStatus(response);
             const data = await response.json();
@@ -77,21 +72,15 @@ export class AIService {
     static async classifyContact(messages: any[], openaiKey: string): Promise<AiTag | null> {
         try {
             const conversationText = messages.slice(-20).map(m => `${m.role === 'user' ? 'Cliente' : 'IA'}: ${m.content}`).join('\n');
-            const response = await AIService.fetchWithTimeout('https://api.openai.com/v1/chat/completions', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${openaiKey}` },
-                body: JSON.stringify({
-                    model: 'gpt-4o-mini',
-                    messages: [
+            const response = await chatCompletion(openaiKey, {
+                messages: [
                         {
                             role: 'system',
                             content: `Você é um classificador de leads estratégico. Responda APENAS com uma dessas palavras: FRIO, MORNO, QUENTE, COMPRADOR, LEAD_QUALIFICADO, NOVO_LEAD, EM_ATENDIMENTO, QUALIFICADO, INTERESSADO, PROPOSTA_ENVIADA, AGUARDANDO_RESPOSTA, FECHADO, PERDIDO.`
                         },
                         { role: 'user', content: `Classifique esta conversa:\n\n${conversationText}` }
                     ],
-                    temperature: 0.1,
-                    max_tokens: 20
-                })
+                temperature: 0.1, maxTokens: 20,
             }, 15000); // 15s timeout
             await AIService.handleResponseStatus(response);
             const data = await response.json();
@@ -112,21 +101,15 @@ export class AIService {
     static async generateClosingMessage(messages: any[], aiConfig: any, openaiKey: string): Promise<string> {
         try {
             console.log('[LANGUAGE_GUARD] Idioma aplicado: pt-BR | Prompt: generateClosingMessage');
-            const response = await AIService.fetchWithTimeout('https://api.openai.com/v1/chat/completions', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${openaiKey}` },
-                body: JSON.stringify({
-                    model: 'gpt-4o-mini',
-                    messages: [
+            const response = await chatCompletion(openaiKey, {
+                messages: [
                         {
                             role: 'system',
                             content: `Você é ${aiConfig.bot_name}. ${aiConfig.system_prompt}. TAREFA: O cliente fechou o pedido. Escreva uma mensagem FINAL calorosa (2-4 linhas).\n${LANGUAGE_GUARD}`
                         },
                         ...messages.slice(-10)
                     ],
-                    temperature: 0.7,
-                    max_tokens: 200
-                })
+                temperature: 0.7, maxTokens: 200,
             }, 15000); // 15s timeout
             await AIService.handleResponseStatus(response);
             const data = await response.json();
@@ -232,18 +215,12 @@ ${leadContext}
 - FOCO EM CONVERSÃO: Use os dados do manual ativo para direcionar o cliente ao fechamento da venda.
 `.trim();
 
-            const response = await AIService.fetchWithTimeout('https://api.openai.com/v1/chat/completions', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${openaiKey}` },
-                body: JSON.stringify({
-                    model: 'gpt-4o-mini',
-                    messages: [
+            const response = await chatCompletion(openaiKey, {
+                messages: [
                         { role: 'system', content: systemContent },
                         ...messages
                     ],
-                    temperature: 0.6,
-                    max_tokens: 500
-                })
+                temperature: 0.6, maxTokens: 500,
             }, 30000); // 30s timeout
 
             await AIService.handleResponseStatus(response);
@@ -262,12 +239,8 @@ ${leadContext}
         try {
             const conversationText = messages.slice(-10).map(m => `${m.role === 'assistant' ? 'IA' : 'Cliente'}: ${m.content}`).join('\n');
 
-            const response = await AIService.fetchWithTimeout('https://api.openai.com/v1/chat/completions', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${openaiKey}` },
-                body: JSON.stringify({
-                    model: 'gpt-4o-mini',
-                    messages: [
+            const response = await chatCompletion(openaiKey, {
+                messages: [
                         {
                             role: 'system',
                             content: `Você é um analista estratégico de vendas. Sua tarefa é extrair a "alma" da conversa para ajudar a IA a vender melhor.
@@ -288,9 +261,7 @@ ${leadContext}
                         },
                         { role: 'user', content: `Analise as últimas interações e atualize a inteligência estratégica:\n\n${conversationText}` }
                     ],
-                    temperature: 0,
-                    response_format: { type: 'json_object' }
-                })
+                temperature: 0, json: true,
             }, 15000); // 15s timeout
 
             await AIService.handleResponseStatus(response);
@@ -330,12 +301,8 @@ ${leadContext}
     ): Promise<{ decision: 'yes' | 'no' | 'unclear' | 'human'; confidence: number; reason: string }> {
         try {
             const conversationText = messages.slice(-10).map(m => `${m.role === 'user' ? 'Cliente' : 'IA'}: ${m.content}`).join('\n');
-            const response = await AIService.fetchWithTimeout('https://api.openai.com/v1/chat/completions', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${openaiKey}` },
-                body: JSON.stringify({
-                    model: 'gpt-4o-mini',
-                    messages: [
+            const response = await chatCompletion(openaiKey, {
+                messages: [
                         {
                             role: 'system',
                             content: `Você é um avaliador de condições lógicas de vendas.
@@ -358,9 +325,7 @@ ${leadContext}
                         },
                         { role: 'user', content: `Avalie esta conversa:\n\n${conversationText}` }
                     ],
-                    temperature: 0,
-                    response_format: { type: 'json_object' }
-                })
+                temperature: 0, json: true,
             }, 15000); // 15s timeout
 
             await AIService.handleResponseStatus(response);

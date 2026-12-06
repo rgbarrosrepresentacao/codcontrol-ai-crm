@@ -1,6 +1,7 @@
 export const dynamic = 'force-dynamic'
 import { NextRequest, NextResponse } from 'next/server'
 import { createSupabaseServerClient } from '@/lib/supabase-server'
+import { chatCompletion } from '@/lib/openai-chat'
 
 export async function POST(req: NextRequest) {
     try {
@@ -59,21 +60,15 @@ ESTRUTURA DO SYSTEM PROMPT A SER GERADO:
 
 Gere apenas o texto do System Prompt final em Português, pronto para uso.`
 
-        const response = await fetch('https://api.openai.com/v1/chat/completions', {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-                'Authorization': `Bearer ${profile.openai_api_key}`
-            },
-            body: JSON.stringify({
-                model: 'gpt-4o',
-                messages: [
-                    { role: 'system', content: 'Você é um engenheiro de prompt de elite expert em vendas.' },
-                    { role: 'user', content: prompt }
-                ],
-                temperature: 0.7
-            })
-        })
+        // Texto mais elaborado: aqui vale o modelo pensar um pouco (não é conversa ao vivo).
+        const response = await chatCompletion(profile.openai_api_key, {
+            messages: [
+                { role: 'system', content: 'Você é um engenheiro de prompt de elite expert em vendas.' },
+                { role: 'user', content: prompt }
+            ],
+            effort: 'low',
+            temperature: 0.7,
+        }, 90000)
 
         const gptData = await response.json()
         

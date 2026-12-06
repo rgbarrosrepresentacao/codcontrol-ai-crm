@@ -1,4 +1,5 @@
 import { getSupabaseAdmin } from '@/lib/supabase-admin';
+import { chatCompletion } from '@/lib/openai-chat';
 
 
 export class CampaignService {
@@ -97,11 +98,7 @@ export class CampaignService {
         }
 
         try {
-            const response = await fetch('https://api.openai.com/v1/chat/completions', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${openaiKey}` },
-                body: JSON.stringify({
-                    model: 'gpt-4o-mini',
+            const response = await chatCompletion(openaiKey, {
                     messages: [
                         {
                             role: 'system',
@@ -121,9 +118,8 @@ export class CampaignService {
                         { role: 'user', content: textMessage }
                     ],
                     temperature: 0,
-                    response_format: { type: 'json_object' }
-                })
-            });
+                    json: true,
+            }, 20000);
 
             if (!response.ok) throw new Error();
             const data = await response.json();

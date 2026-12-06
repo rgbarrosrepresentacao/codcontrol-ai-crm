@@ -1,7 +1,7 @@
 export const dynamic = 'force-dynamic'
 import { createSupabaseServerClient } from '@/lib/supabase-server'
 import { NextResponse } from 'next/server'
-import { OpenAI } from 'openai'
+import { chatCompletion } from '@/lib/openai-chat'
 
 export async function POST(req: Request) {
     try {
@@ -15,7 +15,13 @@ export async function POST(req: Request) {
         const { data: profile } = await supabase.from('profiles').select('openai_api_key').eq('id', user.id).single()
         if (!profile?.openai_api_key) return new NextResponse('Missing OpenAI Key', { status: 400 })
 
-        const openai = new OpenAI({ apiKey: profile.openai_api_key })
+        const openaiKey: string = profile.openai_api_key
+        // Pergunta em JSON ao modelo padrão do CRM (com plano B automático).
+        const askJson = async (req: { messages: Array<{ role: string; content: string }>; temperature?: number }) => {
+            const res = await chatCompletion(openaiKey, { messages: req.messages, temperature: req.temperature, json: true }, 30000)
+            if (!res.ok) throw new Error(`OpenAI API error: ${res.status}`)
+            return res.json() as Promise<{ choices: Array<{ message: { content: string | null } }> }>
+        }
 
         // FLUXO 1: Análise de um contato específico
         if (contactId) {
@@ -47,8 +53,7 @@ export async function POST(req: Request) {
 
             const conversationText = chatMessages.map(m => `${m.role === 'user' ? 'Cliente' : 'IA'}: ${m.content}`).join('\n')
             
-            const completion = await openai.chat.completions.create({
-                model: 'gpt-4o-mini',
+            const completion = await askJson({
                 messages: [
                     {
                         role: 'system',
@@ -71,7 +76,6 @@ export async function POST(req: Request) {
                     },
                     { role: 'user', content: `Conversa:\n${conversationText}` }
                 ],
-                response_format: { type: 'json_object' },
                 temperature: 0.1
             })
 
@@ -112,16 +116,14 @@ export async function POST(req: Request) {
             const conversationText = msgs.reverse().map(m => `${m.from_me ? 'IA' : 'Cliente'}: ${m.content}`).join('\n')
             
             try {
-                const completion = await openai.chat.completions.create({
-                    model: 'gpt-4o-mini',
+                const completion = await askJson({
                     messages: [
                         {
                             role: 'system',
                             content: `Analise a conversa e retorne JSON: {"tag": "TAG", "temperature": 1-100, "last_action": "resumo"}`
                         },
                         { role: 'user', content: conversationText }
-                    ],
-                    response_format: { type: 'json_object' }
+                    ]
                 })
 
                 const result = JSON.parse(completion.choices[0].message.content || '{}')

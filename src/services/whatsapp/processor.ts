@@ -1,5 +1,6 @@
 import { evolutionApi } from '@/lib/evolution';
 import { getSupabaseAdmin } from '@/lib/supabase-admin';
+import { chatCompletion } from '@/lib/openai-chat';
 import crypto from 'crypto';
 import { validateMediaBuffer, sanitizeStoragePath } from '@/lib/media-validator';
 
@@ -150,17 +151,12 @@ export class ProcessorService {
                 return '[Imagem muito grande para análise]';
             }
 
-            const visionResponse = await this.fetchWithTimeout('https://api.openai.com/v1/chat/completions', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${openaiKey}` },
-                body: JSON.stringify({
-                    model: 'gpt-4o-mini',
-                    messages: [
-                        { role: 'system', content: 'Você é um assistente de extração de dados. Extraia: Nome, CPF, Endereço e CEP.' },
-                        { role: 'user', content: [{ type: 'text', text: 'Extraia os dados:' }, { type: 'image_url', image_url: { url: `data:image/jpeg;base64,${base64Image}` } }] }
-                    ],
-                    max_tokens: 300
-                })
+            const visionResponse = await chatCompletion(openaiKey, {
+                messages: [
+                    { role: 'system', content: 'Você é um assistente de extração de dados. Extraia: Nome, CPF, Endereço e CEP.' },
+                    { role: 'user', content: [{ type: 'text', text: 'Extraia os dados:' }, { type: 'image_url', image_url: { url: `data:image/jpeg;base64,${base64Image}` } }] }
+                ],
+                maxTokens: 300,
             }, 30000); // 30s timeout
 
             if (visionResponse.ok) {

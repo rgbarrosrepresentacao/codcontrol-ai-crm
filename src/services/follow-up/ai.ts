@@ -1,4 +1,5 @@
 import { LANGUAGE_GUARD } from '@/lib/constants';
+import { chatCompletion } from '@/lib/openai-chat';
 
 export interface FollowUpAiResult {
     silence_reason: 'preco' | 'esquecimento' | 'ocupado' | 'perdeu_interesse' | 'pensando' | 'falta_confianca' | 'precisa_falar_com_alguem' | 'aguardando_pagamento' | 'duvida_nao_respondida' | 'outro';
@@ -118,28 +119,14 @@ O retorno deve ser estritamente um objeto JSON contendo as chaves "silence_reaso
 
             const userPrompt = `Histórico da conversa:\n\n${conversationText}\n\nAnalise o histórico e gere o objeto JSON conforme as instruções de follow-up.`;
 
-            const controller = new AbortController();
-            const timeoutId = setTimeout(() => controller.abort(), 20000); // 20s timeout
-
-            const response = await fetch('https://api.openai.com/v1/chat/completions', {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    'Authorization': `Bearer ${params.openaiKey}`
-                },
-                body: JSON.stringify({
-                    model: 'gpt-4o-mini',
-                    messages: [
-                        { role: 'system', content: systemInstruction },
-                        { role: 'user', content: userPrompt }
-                    ],
-                    temperature: 0.7,
-                    response_format: { type: 'json_object' }
-                }),
-                signal: controller.signal
-            });
-
-            clearTimeout(timeoutId);
+            const response = await chatCompletion(params.openaiKey, {
+                messages: [
+                    { role: 'system', content: systemInstruction },
+                    { role: 'user', content: userPrompt }
+                ],
+                temperature: 0.7,
+                json: true,
+            }, 20000); // 20s timeout
 
             await FollowUpAIService.handleResponseStatus(response);
             const data = await response.json();
