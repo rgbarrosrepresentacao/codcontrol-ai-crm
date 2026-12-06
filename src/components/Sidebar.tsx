@@ -12,6 +12,7 @@ import {
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { canUseMetaAPI } from '@/lib/plan-features'
+import { AnnouncementBanner } from '@/components/AnnouncementBanner'
 
 interface NavItem { href: string; label: string; icon: LucideIcon; external?: boolean }
 interface NavGroup { title?: string; items: NavItem[] }
@@ -136,13 +137,16 @@ function SidebarBody({ compact, groups, current, onToggle, onNavigate, onLogout,
             <div className={cn('h-16 px-4 flex items-center justify-between border-b border-slate-100', compact && 'justify-center px-2')}>
                 <SidebarLogo compact={compact} />
                 {!compact && (
-                    <button
-                        onClick={onToggle}
-                        className="hidden md:flex w-7 h-7 items-center justify-center rounded-md text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors"
-                        title="Recolher menu"
-                    >
-                        <PanelLeftClose className="w-4 h-4" />
-                    </button>
+                    <div className="hidden md:flex items-center gap-0.5">
+                        <AnnouncementBanner placement="sidebar" />
+                        <button
+                            onClick={onToggle}
+                            className="w-8 h-8 flex items-center justify-center rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors"
+                            title="Recolher menu"
+                        >
+                            <PanelLeftClose className="w-4 h-4" />
+                        </button>
+                    </div>
                 )}
             </div>
 
@@ -242,6 +246,8 @@ export function Sidebar({ isAdmin, userName, userEmail, planName, planSlug }: Si
             {/* Celular: barra de cima com logo e botão do menu */}
             <header className="md:hidden fixed top-0 inset-x-0 z-40 h-14 px-4 flex items-center justify-between bg-white/90 backdrop-blur border-b border-slate-200">
                 <SidebarLogo />
+                <div className="flex items-center gap-1">
+                <AnnouncementBanner placement="mobile" />
                 <button
                     onClick={() => setMobileOpen(true)}
                     className="w-9 h-9 flex items-center justify-center rounded-lg text-slate-700 hover:bg-slate-100"
@@ -249,6 +255,7 @@ export function Sidebar({ isAdmin, userName, userEmail, planName, planSlug }: Si
                 >
                     <Menu className="w-5 h-5" />
                 </button>
+                </div>
             </header>
 
             {mobileOpen && (

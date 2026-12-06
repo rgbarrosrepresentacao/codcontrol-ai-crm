@@ -5,7 +5,12 @@ import { Bell, ExternalLink } from 'lucide-react'
 import { formatDistanceToNow } from 'date-fns'
 import { ptBR } from 'date-fns/locale'
 
-export function AnnouncementBanner() {
+/**
+ * Sininho de novidades. Fica dentro do menu: no computador ao lado do logo (a lista abre para
+ * a direita), no celular na barra de cima (a lista abre para baixo). Antes ele flutuava por cima
+ * das telas e cobria botões.
+ */
+export function AnnouncementBanner({ placement = 'mobile' }: { placement?: 'sidebar' | 'mobile' }) {
     const [announcements, setAnnouncements] = useState<any[]>([])
     const [isOpen, setIsOpen] = useState(false)
     const [unread, setUnread] = useState(false)
@@ -29,7 +34,7 @@ export function AnnouncementBanner() {
 
         // Realtime updates
         const channel = supabase
-            .channel('public:announcements')
+            .channel(`announcements-${placement}`)
             .on('postgres_changes', { event: '*', schema: 'public', table: 'announcements' }, () => {
                 fetchAnnouncements()
                 setUnread(true)
@@ -39,7 +44,7 @@ export function AnnouncementBanner() {
         return () => {
             supabase.removeChannel(channel)
         }
-    }, [])
+    }, [placement])
 
     // Fechar popover ao clicar fora
     useEffect(() => {
@@ -53,24 +58,30 @@ export function AnnouncementBanner() {
     }, [])
 
     return (
-        <div className="fixed top-2.5 right-16 md:top-6 md:right-8 z-[100]" ref={popoverRef}>
+        <div className="relative" ref={popoverRef}>
             {/* Sininho Botão */}
             <button 
                 onClick={() => {
                     setIsOpen(!isOpen)
                     if (!isOpen) setUnread(false) // marca como lido ao abrir
                 }}
-                className="relative p-2.5 bg-card border border-border rounded-full hover:bg-secondary transition-all shadow-sm"
+                title="Novidades"
+                aria-label="Novidades"
+                className="relative w-8 h-8 flex items-center justify-center rounded-lg text-slate-500 hover:text-slate-800 hover:bg-slate-100 transition-colors"
             >
-                <Bell className="w-5 h-5 text-foreground" />
+                <Bell className="w-[18px] h-[18px]" />
                 {unread && announcements.length > 0 && (
-                    <span className="absolute top-1.5 right-2 w-2.5 h-2.5 bg-red-500 rounded-full border-2 border-card animate-pulse" />
+                    <span className="absolute top-1 right-1 w-2 h-2 bg-rose-500 rounded-full ring-2 ring-white" />
                 )}
             </button>
 
             {/* Popover / Dropdown */}
             {isOpen && (
-                <div className="absolute top-full right-0 mt-3 w-[320px] md:w-[380px] bg-card border border-border rounded-2xl shadow-2xl overflow-hidden animate-slide-up origin-top-right">
+                <div className={
+                    placement === 'sidebar'
+                        ? 'absolute top-0 left-full ml-3 z-50 w-[380px] bg-card border border-border rounded-2xl shadow-2xl overflow-hidden animate-slide-up origin-top-left'
+                        : 'absolute top-full right-0 mt-3 z-50 w-[min(320px,calc(100vw-2rem))] bg-card border border-border rounded-2xl shadow-2xl overflow-hidden animate-slide-up origin-top-right'
+                }>
                     
                     {/* Header Verde do Popover */}
                     <div className="bg-[#10b981] p-4 flex items-center justify-between text-white">
