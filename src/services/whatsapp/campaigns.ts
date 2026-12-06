@@ -16,6 +16,19 @@ export class CampaignService {
         return campaigns.map(c => `- ${c.name}: Gatilho: ${c.trigger_phrase}`).join('\n');
     }
 
+    /** Loja com um produto só: devolve o id da única campanha ativa da instância (senão null). */
+    static async getSingleActiveCampaignId(userId: string, instanceId: string): Promise<string | null> {
+        const supabase = getSupabaseAdmin();
+        const { data } = await supabase
+            .from('campaigns')
+            .select('id')
+            .eq('user_id', userId)
+            .eq('instance_id', instanceId)
+            .eq('is_active', true)
+            .limit(2);
+        return data && data.length === 1 ? data[0].id : null;
+    }
+
     static async detect(userId: string, instanceId: string, textMessage: string): Promise<string | null> {
         const supabase = getSupabaseAdmin();
         const { data: campaigns } = await supabase
@@ -116,9 +129,11 @@ export class CampaignService {
             const data = await response.json();
             const result = JSON.parse(data.choices?.[0]?.message?.content);
 
+            // Só aceita um id que exista entre as campanhas ativas (a IA pode inventar um).
+            const match = campaigns.find(c => c.id === result.campaign_id);
             return {
-                campaign_id: result.campaign_id !== 'null' ? result.campaign_id : null,
-                campaign_name: result.campaign_name || null,
+                campaign_id: match ? match.id : null,
+                campaign_name: match ? match.name : (result.campaign_name || null),
                 confidence_score: result.confidence_score || 0,
                 reason: result.reason || ""
             };

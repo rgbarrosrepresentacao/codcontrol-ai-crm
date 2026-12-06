@@ -4,6 +4,7 @@ import { ProcessorService } from '@/services/whatsapp/processor';
 import { GuardService } from '@/services/whatsapp/guard';
 import { ContactService } from '@/services/whatsapp/logistics';
 import { CampaignService } from '@/services/whatsapp/campaigns';
+import { chooseCampaign, type CampaignDecision } from '@/services/whatsapp/campaign-context';
 import { AIService } from '@/services/whatsapp/ai';
 import { MessageService } from '@/services/whatsapp/messages';
 import { KnowledgeService } from '@/services/whatsapp/knowledge';
@@ -379,21 +380,36 @@ async function handleWebhookLogic(body: any, correlationId: string, isRetry: boo
         catalogueContext = await CampaignService.getCatalogueSummary(profile.id, instance.id);
         const isMultiProductMode = catalogueContext.length > 0;
 
+        let campaignDecision: CampaignDecision | null = null;
         if (isMultiProductMode) {
             intentResult = await CampaignService.detectWithAI(profile.id, instance.id, textMessage, profile.openai_api_key, originSource || '');
 
-            if (intentResult && intentResult.confidence_score >= 85 && intentResult.campaign_id) {
-                const isDifferentCampaign = intentResult.campaign_id !== contact.active_campaign_id;
-                campaignId = intentResult.campaign_id;
+            // Produto da mensagem: o detectado, o já guardado no contato ou o único da loja.
+            // Guardar no contato evita perder a ficha quando a cliente não cita o produto.
+            const detection = {
+                current: contact.active_campaign_id || null,
+                detectedId: intentResult?.campaign_id || null,
+                score: intentResult?.confidence_score || 0,
+            };
+            campaignDecision = chooseCampaign({ ...detection, singleActiveId: null });
+            if (campaignDecision.reason === 'nenhuma') {
+                const onlyCampaign = await CampaignService.getSingleActiveCampaignId(profile.id, instance.id);
+                campaignDecision = chooseCampaign({ ...detection, singleActiveId: onlyCampaign });
+            }
+            campaignId = campaignDecision.campaignId;
 
-                if (isDifferentCampaign) {
-                    console.log(`[MAESTRO] 🔄 Troca de Contexto Confirmada: ${contact.active_campaign_id} -> ${intentResult.campaign_id} (${intentResult.confidence_score}%)`);
-                    await supabase.from('contacts').update({
-                        active_campaign_id: campaignId,
-                        campaign_lock: true
-                    }).eq('id', contact.id);
-                }
+            if (campaignDecision.save && campaignId) {
+                console.log(`[MAESTRO] 📌 Produto do contato: ${detection.current || 'nenhum'} -> ${campaignId} (${campaignDecision.reason}, ${detection.score}%)`);
+                await supabase.from('contacts').update(
+                    campaignDecision.reason === 'confirmada'
+                        ? { active_campaign_id: campaignId, campaign_lock: true }
+                        : { active_campaign_id: campaignId }
+                ).eq('id', contact.id);
+            } else if (campaignDecision.reason === 'temporaria') {
+                console.log(`[MAESTRO] ⚠️ Contexto temporário sugerido (${detection.score}%): ${intentResult?.campaign_name}`);
+            }
 
+            if (intentResult && intentResult.campaign_id && (campaignDecision.reason === 'confirmada' || campaignDecision.reason === 'guardada')) {
                 const intelLog = {
                     user_id: profile.id,
                     contact_id: contact.id,
@@ -407,10 +423,6 @@ async function handleWebhookLogic(body: any, correlationId: string, isRetry: boo
                 if (intelErr && originSource) {
                     await supabase.from('campaign_intelligence_logs').insert(intelLog);
                 }
-            }
-            else if (intentResult && intentResult.confidence_score >= 60 && intentResult.campaign_id) {
-                console.log(`[MAESTRO] ⚠️ Contexto temporário sugerido (${intentResult.confidence_score}%): ${intentResult.campaign_name}`);
-                campaignId = intentResult.campaign_id;
             }
         }
 
@@ -648,9 +660,10 @@ async function handleWebhookLogic(body: any, correlationId: string, isRetry: boo
         const dateTimeContext = buildDateTimeContext();
 
         let customLeadContext = dateTimeContext;
-        if (intentResult && intentResult.confidence_score >= 60 && intentResult.confidence_score < 85) {
-            customLeadContext += `\nIMPORTANTE: O cliente parece interessado no produto "${intentResult.campaign_name}", mas não temos certeza total (Score: ${intentResult.confidence_score}%). 
-            Em vez de assumir que ele quer comprar, faça uma pergunta educada confirmando se ele gostaria de saber mais sobre o "${intentResult.campaign_name}".`;
+        if (intentResult && campaignDecision?.reason === 'temporaria') {
+            customLeadContext += `\nIMPORTANTE: a cliente vinha falando de outro produto e agora parece falar do "${intentResult.campaign_name}" (certeza ${intentResult.confidence_score}%). Confirme de forma natural se é desse produto que ela quer saber antes de seguir.`;
+        } else if (intentResult && campaignDecision?.reason === 'guardada') {
+            customLeadContext += `\nIMPORTANTE: a cliente parece interessada no produto "${intentResult.campaign_name}". Atenda sobre ele normalmente. Só se a mensagem dela for vaga, confirme de forma natural se é dele que ela está falando.`;
         }
 
         // ── CONSULTA DE CEP + ÁREA DE ENTREGA DO PRODUTO ──

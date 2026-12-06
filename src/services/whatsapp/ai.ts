@@ -1,4 +1,4 @@
-import { LANGUAGE_GUARD, CONDUCT_GUARD, ORDER_CLOSING_GUARD } from '@/lib/constants';
+import { LANGUAGE_GUARD, CONDUCT_GUARD, HUMAN_SALES_GUARD, ORDER_CLOSING_GUARD } from '@/lib/constants';
 import { sanitizeClassifierTag } from '@/services/whatsapp/rules';
 
 export type AiTag = 'NOVO_LEAD' | 'EM_ATENDIMENTO' | 'QUALIFICADO' | 'INTERESSADO' | 'PROPOSTA_ENVIADA' | 'AGUARDANDO_RESPOSTA' | 'FECHADO' | 'PERDIDO' | 'FRIO' | 'MORNO' | 'QUENTE' | 'COMPRADOR' | 'LEAD_QUALIFICADO';
@@ -184,6 +184,8 @@ ${LANGUAGE_GUARD}
 
 ${CONDUCT_GUARD}
 
+${HUMAN_SALES_GUARD}
+
 ${ORDER_CLOSING_GUARD}
 
 - Mantenha o tom de voz e a personalidade definidos abaixo.
@@ -224,7 +226,7 @@ INSTRUÇÃO DE VENDA DO PRODUTO ATUAL (PRIORIDADE MÁXIMA):
 ${leadContext}
 - Responda de forma natural, humana e empática.
 - Use emojis de forma moderada e estratégica.
-- ANTI-ALUCINAÇÃO: Se o cliente perguntar algo sobre preço ou características que não estejam nos manuais acima, diga educadamente que vai verificar. NUNCA invente informações.
+- ANTI-ALUCINAÇÃO: Se o cliente perguntar algo sobre preço ou características que não estejam na ficha ou nos manuais acima, diga com sinceridade que essa informação você não tem aqui agora (nunca diga que vai verificar e voltar depois). NUNCA invente informações.
 - RIGIDEZ DE IDIOMA: Não mude de idioma em hipótese alguma.
 - FOCO EM CONVERSÃO: Use os dados do manual ativo para direcionar o cliente ao fechamento da venda.
 `.trim();

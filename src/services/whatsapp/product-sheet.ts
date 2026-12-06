@@ -135,7 +135,7 @@ export function formatProductSheet(p: Product, now: Date = new Date()): string {
         if (v) lines.push(`- ${label}: ${v}`);
     };
     const critical = (label: string, value: string | null | undefined) => {
-        lines.push(`- ${label}: ${clean(value) || 'NÃO INFORMADO (diga que vai confirmar com a equipe)'}`);
+        lines.push(`- ${label}: ${clean(value) || 'NÃO INFORMADO (diga que essa informação você não tem aqui agora; não invente)'}`);
     };
 
     lines.push('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
