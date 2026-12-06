@@ -6,6 +6,7 @@ import {
     BookOpen, Plus, Trash2, Loader2, Upload, Image as ImageIcon,
     Video, FileText, Info, X, CheckCircle2, Megaphone, Smartphone
 } from 'lucide-react'
+import { PageShell, PageHeader, EmptyState, cardClass, buttonClass } from '@/components/ui/page'
 import { validateMediaFile, friendlyMediaError, sanitizeStoragePath, type MediaCategory } from '@/lib/media-validator'
 
 interface KnowledgeItem {
@@ -29,9 +30,9 @@ interface Instance {
 }
 
 const MEDIA_TYPE_CONFIG = {
-    image:    { label: 'Imagem',    icon: ImageIcon,  color: 'text-orange-400',  bg: 'bg-orange-500/10',  border: 'border-orange-500/20',  accept: 'image/*' },
-    video:    { label: 'Vídeo',     icon: Video,      color: 'text-purple-400',  bg: 'bg-purple-500/10',  border: 'border-purple-500/20',  accept: 'video/*' },
-    document: { label: 'Documento', icon: FileText,   color: 'text-blue-400',    bg: 'bg-blue-500/10',    border: 'border-blue-500/20',    accept: '.pdf,.doc,.docx' },
+    image:    { label: 'Imagem',    icon: ImageIcon,  color: 'text-orange-600',  bg: 'bg-orange-50',  border: 'border-orange-200',  accept: 'image/*' },
+    video:    { label: 'Vídeo',     icon: Video,      color: 'text-violet-600',  bg: 'bg-violet-50',  border: 'border-violet-200',  accept: 'video/*' },
+    document: { label: 'Documento', icon: FileText,   color: 'text-sky-600',    bg: 'bg-sky-50',    border: 'border-sky-200',    accept: '.pdf,.doc,.docx' },
 }
 
 export default function ConhecimentoPage() {
@@ -211,56 +212,48 @@ export default function ConhecimentoPage() {
 
     if (loading) return (
         <div className="p-8 flex items-center justify-center h-64">
-            <Loader2 className="w-8 h-8 text-primary animate-spin" />
+            <Loader2 className="w-6 h-6 text-emerald-600 animate-spin" />
         </div>
     )
 
     return (
-        <div className="p-6 md:p-8 space-y-6 animate-fade-in">
-            {/* Header */}
-            <div className="flex items-center justify-between">
-                <div>
-                    <h1 className="text-2xl font-bold text-foreground flex items-center gap-2">
-                        <BookOpen className="w-6 h-6 text-primary" />Conhecimento da IA
-                    </h1>
-                    <p className="text-muted-foreground text-sm mt-1">
-                        Mídias que a sua atendente IA pode enviar automaticamente quando o cliente precisar
-                    </p>
-                </div>
-                <button
-                    onClick={() => setShowForm(true)}
-                    className="gradient-primary text-black font-semibold px-4 py-2 rounded-lg hover:opacity-90 transition-all flex items-center gap-2 text-sm"
-                >
-                    <Plus className="w-4 h-4" />Nova Mídia
-                </button>
-            </div>
+        <PageShell>
+            <PageHeader
+                title="Conhecimento"
+                description="Fotos, vídeos e documentos que a sua atendente IA pode mandar sozinha quando o cliente precisar."
+                actions={
+                    <button onClick={() => setShowForm(true)} className={buttonClass.primary}>
+                        <Plus className="w-4 h-4" />Nova mídia
+                    </button>
+                }
+            />
 
             {/* Info Banner */}
-            <div className="bg-primary/5 border border-primary/20 rounded-xl p-4 flex gap-3 text-sm text-primary/80">
-                <Info className="w-5 h-5 shrink-0 mt-0.5 text-primary" />
+            <div className="bg-emerald-50 rounded-xl p-4 flex gap-3 text-sm text-emerald-900">
+                <Info className="w-[18px] h-[18px] shrink-0 mt-0.5 text-emerald-600" />
                 <p>
                     <strong>Como funciona:</strong> Cada mídia tem uma descrição que ensina a IA <em>quando</em> enviá-la.
                     Exemplo: <em>"Envie quando o cliente pedir para ver o produto ou quiser entender como funciona."</em>{' '}
-                    A IA decide sozinha o momento certo, sem interromper o flow natural da conversa.
+                    A IA decide sozinha o momento certo, sem atrapalhar a conversa.
                 </p>
             </div>
 
             {/* Add Form Modal */}
             {showForm && (
-                <div className="fixed inset-0 bg-black/80 backdrop-blur-md z-[100] flex items-center justify-center p-4">
-                    <div className="gradient-card border border-border rounded-2xl w-full max-w-xl animate-slide-up">
+                <div className="fixed inset-0 bg-slate-900/40 backdrop-blur-sm z-[130] flex items-center justify-center p-4">
+                    <div className="bg-white border border-slate-200 rounded-xl shadow-xl w-full max-w-xl max-h-[90vh] overflow-y-auto animate-slide-up">
                         {/* Modal Header */}
-                        <div className="flex items-center justify-between p-6 border-b border-border">
-                            <h2 className="text-lg font-bold text-foreground">Adicionar Mídia ao Conhecimento</h2>
-                            <button onClick={resetForm} className="text-muted-foreground hover:text-foreground p-1 hover:bg-secondary rounded-lg transition-all">
+                        <div className="flex items-center justify-between px-5 py-4 border-b border-slate-100">
+                            <h2 className="text-base font-semibold text-slate-900">Adicionar mídia</h2>
+                            <button onClick={resetForm} className="text-slate-500 hover:text-slate-900 p-1 hover:bg-slate-100 rounded-lg transition-all">
                                 <X className="w-5 h-5" />
                             </button>
                         </div>
 
-                        <div className="p-6 space-y-5">
+                        <div className="p-5 space-y-5">
                             {/* Tipo de mídia */}
                             <div>
-                                <label className="block text-sm font-medium text-foreground mb-2">Tipo de Mídia</label>
+                                <label className="block text-[13px] font-medium text-slate-700 mb-2">Tipo de mídia</label>
                                 <div className="grid grid-cols-3 gap-2">
                                     {(Object.entries(MEDIA_TYPE_CONFIG) as [string, typeof MEDIA_TYPE_CONFIG.image][]).map(([type, cfg]) => {
                                         const Icon = cfg.icon
@@ -269,10 +262,10 @@ export default function ConhecimentoPage() {
                                             <button
                                                 key={type}
                                                 onClick={() => setForm(prev => ({ ...prev, media_type: type as any, media_url: '' }))}
-                                                className={`p-3 rounded-xl border text-left transition-all flex items-center gap-2 ${isSelected ? `${cfg.bg} ${cfg.border} border` : 'border-border hover:border-primary/30 hover:bg-secondary/50'}`}
+                                                className={`p-3 rounded-lg border text-left transition-all flex items-center gap-2 ${isSelected ? `${cfg.bg} ${cfg.border} border` : 'border-slate-200 hover:border-slate-300 hover:bg-slate-50'}`}
                                             >
-                                                <Icon className={`w-4 h-4 ${isSelected ? cfg.color : 'text-muted-foreground'}`} />
-                                                <span className={`text-sm font-medium ${isSelected ? cfg.color : 'text-muted-foreground'}`}>{cfg.label}</span>
+                                                <Icon className={`w-4 h-4 ${isSelected ? cfg.color : 'text-slate-500'}`} />
+                                                <span className={`text-sm font-medium ${isSelected ? cfg.color : 'text-slate-500'}`}>{cfg.label}</span>
                                             </button>
                                         )
                                     })}
@@ -281,23 +274,23 @@ export default function ConhecimentoPage() {
 
                             {/* Nome */}
                             <div>
-                                <label className="block text-sm font-medium text-foreground mb-1.5">
-                                    Nome da Mídia <span className="text-muted-foreground font-normal">(só você vê)</span>
+                                <label className="block text-[13px] font-medium text-slate-700 mb-1.5">
+                                    Nome da mídia <span className="text-slate-500 font-normal">(só você vê)</span>
                                 </label>
                                 <input
                                     value={form.name}
                                     onChange={e => setForm(prev => ({ ...prev, name: e.target.value }))}
                                     placeholder="Ex: Foto Kit Bronze | Vídeo de Depoimento"
-                                    className="w-full bg-input border border-border rounded-lg px-4 py-2.5 text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary transition-all text-sm"
+                                    className="w-full bg-slate-50 border border-slate-200 rounded-lg px-3 h-10 text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 focus:bg-white transition-all text-sm"
                                 />
                             </div>
 
                             {/* Descrição para a IA */}
                             <div>
-                                <label className="block text-sm font-medium text-foreground mb-1.5">
-                                    Quando a IA deve enviar? <span className="text-red-400">*</span>
+                                <label className="block text-[13px] font-medium text-slate-700 mb-1.5">
+                                    Quando a IA deve enviar? <span className="text-rose-600">*</span>
                                 </label>
-                                <p className="text-xs text-muted-foreground mb-2">
+                                <p className="text-xs text-slate-500 mb-2">
                                     Seja específico. Isso é o que a IA vai ler para decidir quando enviar.
                                 </p>
                                 <textarea
@@ -305,16 +298,16 @@ export default function ConhecimentoPage() {
                                     onChange={e => setForm(prev => ({ ...prev, description: e.target.value }))}
                                     rows={3}
                                     placeholder='Ex: "Envie quando o cliente pedir para ver o produto, quiser ver uma foto ou perguntar como é."'
-                                    className="w-full bg-input border border-border rounded-lg px-4 py-3 text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary transition-all text-sm resize-none"
+                                    className="w-full bg-slate-50 border border-slate-200 rounded-lg px-3 py-2.5 text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 focus:bg-white transition-all text-sm resize-none"
                                 />
                             </div>
 
                             {/* Seleção de Instância (PRO) */}
                             {isPro && (
                                 <div className="animate-in fade-in slide-in-from-top-2 duration-300">
-                                    <label className="block text-sm font-medium text-foreground mb-1.5 flex items-center gap-1.5">
-                                        <Smartphone className="w-4 h-4 text-primary" />
-                                        Vincular a qual WhatsApp? <span className="text-red-400">*</span>
+                                    <label className="block text-[13px] font-medium text-slate-700 mb-1.5 flex items-center gap-1.5">
+                                        <Smartphone className="w-4 h-4 text-emerald-600" />
+                                        Vincular a qual WhatsApp? <span className="text-rose-600">*</span>
                                     </label>
                                     <select
                                         value={form.instance_id || ''}
@@ -326,14 +319,14 @@ export default function ConhecimentoPage() {
                                                 campaign_id: null // Reset campaign if instance changes
                                             }))
                                         }}
-                                        className="w-full bg-input border border-border rounded-lg px-4 py-2.5 text-foreground focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary transition-all text-sm"
+                                        className="w-full bg-slate-50 border border-slate-200 rounded-lg px-3 h-10 text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 focus:bg-white transition-all text-sm"
                                     >
                                         <option value="">Selecione um WhatsApp...</option>
                                         {instances.map(i => (
                                             <option key={i.id} value={i.id}>{i.display_name || i.instance_name} ({i.status})</option>
                                         ))}
                                     </select>
-                                    <p className="text-[10px] text-muted-foreground mt-1">
+                                    <p className="text-xs text-slate-500 mt-1">
                                         Como você está no Plano Profissional, precisa dizer qual número deve usar esta mídia.
                                     </p>
                                 </div>
@@ -341,15 +334,15 @@ export default function ConhecimentoPage() {
 
                             {/* Seleção de Campanha/Produto */}
                             <div>
-                                <label className="block text-sm font-medium text-foreground mb-1.5">
-                                    Vincular a um Produto Específico?
+                                <label className="block text-[13px] font-medium text-slate-700 mb-1.5">
+                                    Ligar a um produto?
                                 </label>
                                 <select
                                     value={form.campaign_id || ''}
                                     onChange={e => setForm(prev => ({ ...prev, campaign_id: e.target.value || null }))}
-                                    className="w-full bg-input border border-border rounded-lg px-4 py-2.5 text-foreground focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary transition-all text-sm"
+                                    className="w-full bg-slate-50 border border-slate-200 rounded-lg px-3 h-10 text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 focus:bg-white transition-all text-sm"
                                 >
-                                    <option value="">Não (Conteúdo Geral)</option>
+                                    <option value="">Não (vale para todos)</option>
                                     {campaigns
                                         .filter(c => !form.instance_id || c.instance_id === form.instance_id)
                                         .map(c => (
@@ -357,24 +350,24 @@ export default function ConhecimentoPage() {
                                         ))
                                     }
                                 </select>
-                                <p className="text-[10px] text-muted-foreground mt-1">
+                                <p className="text-xs text-slate-500 mt-1">
                                     Se vinculado, a IA só enviará esta mídia para clientes interessados neste produto.
                                 </p>
                             </div>
 
                             {/* Upload / URL */}
                             <div>
-                                <label className="block text-sm font-medium text-foreground mb-1.5">Arquivo</label>
+                                <label className="block text-[13px] font-medium text-slate-700 mb-1.5">Arquivo</label>
                                 <div className="flex gap-2">
                                     <input
                                         type="text"
                                         value={form.media_url}
                                         onChange={e => setForm(prev => ({ ...prev, media_url: e.target.value }))}
                                         placeholder="Cole o link da mídia ou faça upload →"
-                                        className="flex-1 bg-input border border-border rounded-lg px-4 py-2.5 text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/50 text-sm"
+                                        className="flex-1 bg-slate-50 border border-slate-200 rounded-lg px-3 h-10 text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 text-sm"
                                     />
-                                    <label className={`flex items-center justify-center w-11 h-11 rounded-lg border transition-all cursor-pointer flex-shrink-0 ${uploading ? 'bg-secondary border-border cursor-wait' : 'bg-secondary border-border hover:border-primary/50 hover:bg-secondary/80'}`}>
-                                        {uploading ? <Loader2 className="w-4 h-4 animate-spin text-muted-foreground" /> : <Upload className="w-4 h-4 text-muted-foreground" />}
+                                    <label className={`flex items-center justify-center w-10 h-10 rounded-lg border transition-all cursor-pointer flex-shrink-0 ${uploading ? 'bg-slate-50 border-slate-200 cursor-wait' : 'bg-white border-slate-200 hover:border-emerald-300 hover:bg-slate-50'}`}>
+                                        {uploading ? <Loader2 className="w-4 h-4 animate-spin text-slate-500" /> : <Upload className="w-4 h-4 text-slate-500" />}
                                         <input
                                             type="file"
                                             className="hidden"
@@ -385,7 +378,7 @@ export default function ConhecimentoPage() {
                                     </label>
                                 </div>
                                 {form.media_url && (
-                                    <p className="text-xs text-emerald-400 mt-2 flex items-center gap-1">
+                                    <p className="text-xs text-emerald-700 mt-2 flex items-center gap-1">
                                         <CheckCircle2 className="w-3.5 h-3.5" /> Arquivo pronto para salvar
                                     </p>
                                 )}
@@ -393,17 +386,17 @@ export default function ConhecimentoPage() {
                         </div>
 
                         {/* Modal Footer */}
-                        <div className="flex gap-3 p-6 border-t border-border">
-                            <button onClick={resetForm} className="flex-1 border border-border text-foreground font-semibold py-2.5 rounded-xl hover:bg-secondary transition-all text-sm">
+                        <div className="flex gap-2 px-5 py-4 border-t border-slate-100">
+                            <button onClick={resetForm} className={`${buttonClass.secondary} flex-1 h-10`}>
                                 Cancelar
                             </button>
                             <button
                                 onClick={handleSave}
                                 disabled={saving || uploading}
-                                className="flex-[2] gradient-primary text-black font-bold py-2.5 rounded-xl hover:opacity-90 transition-all flex items-center justify-center gap-2 text-sm disabled:opacity-60"
+                                className={`${buttonClass.primary} flex-[2] h-10`}
                             >
                                 {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <BookOpen className="w-4 h-4" />}
-                                {saving ? 'Salvando...' : 'Adicionar ao Conhecimento'}
+                                {saving ? 'Salvando...' : 'Adicionar mídia'}
                             </button>
                         </div>
                     </div>
@@ -412,47 +405,35 @@ export default function ConhecimentoPage() {
 
             {/* Empty State */}
             {items.length === 0 && (
-                <div className="py-16 flex flex-col items-center justify-center text-center bg-card/50 border border-dashed border-border rounded-2xl">
-                    <div className="w-14 h-14 rounded-full bg-secondary flex items-center justify-center mb-4">
-                        <BookOpen className="w-7 h-7 text-muted-foreground" />
-                    </div>
-                    <h3 className="font-semibold text-foreground text-lg">Nenhuma mídia cadastrada ainda</h3>
-                    <p className="text-sm text-muted-foreground mt-2 max-w-sm">
-                        Adicione fotos do produto, vídeos de depoimentos ou documentos para a IA enviar automaticamente na hora certa.
-                    </p>
-                    <button
-                        onClick={() => setShowForm(true)}
-                        className="mt-6 gradient-primary text-black font-semibold px-5 py-2 rounded-lg hover:opacity-90 transition-all flex items-center gap-2 text-sm"
-                    >
-                        <Plus className="w-4 h-4" />Adicionar primeira mídia
-                    </button>
-                </div>
+                <EmptyState icon={<BookOpen className="w-[22px] h-[22px]" />} title="Nenhuma mídia cadastrada ainda">
+                    Adicione fotos do produto, vídeos de depoimentos ou documentos para a IA mandar na hora certa. Use o botão Nova mídia, lá em cima.
+                </EmptyState>
             )}
 
             {/* Items Grid */}
             {items.length > 0 && (
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+                <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
                     {items.map(item => {
                         const cfg = MEDIA_TYPE_CONFIG[item.media_type]
                         const Icon = cfg.icon
                         return (
-                            <div key={item.id} className="gradient-card border border-border rounded-2xl p-5 hover:border-primary/30 transition-all group shadow-sm flex flex-col gap-4">
+                            <div key={item.id} className={`${cardClass} p-5 hover:border-emerald-300 transition-colors group flex flex-col gap-4`}>
                                 {/* Card Header */}
-                                <div className="flex items-start justify-between">
-                                    <div className="flex items-center gap-3">
-                                        <div className={`w-10 h-10 rounded-xl ${cfg.bg} ${cfg.border} border flex items-center justify-center`}>
+                                <div className="flex items-start justify-between gap-2">
+                                    <div className="flex items-center gap-3 min-w-0">
+                                        <div className={`w-9 h-9 rounded-lg ${cfg.bg} ${cfg.border} border flex items-center justify-center shrink-0`}>
                                             <Icon className={`w-5 h-5 ${cfg.color}`} />
                                         </div>
                                         <div>
-                                            <h3 className="font-bold text-foreground text-sm line-clamp-1">{item.name}</h3>
+                                            <h3 className="font-medium text-slate-900 text-sm line-clamp-1">{item.name}</h3>
                                             <div className="flex items-center gap-1.5 mt-0.5">
-                                                <span className={`text-[10px] uppercase font-bold tracking-wider ${cfg.color}`}>
+                                                <span className={`text-xs font-medium ${cfg.color}`}>
                                                     {cfg.label}
                                                 </span>
                                                 {item.whatsapp_instances && (
                                                     <>
-                                                        <span className="text-[10px] text-muted-foreground">•</span>
-                                                        <span className="text-[10px] text-emerald-400 font-bold bg-emerald-500/10 px-1.5 rounded">
+                                                        <span className="text-xs text-slate-400">•</span>
+                                                        <span className="text-xs text-emerald-700 font-medium bg-emerald-50 px-1.5 rounded">
                                                             {item.whatsapp_instances.display_name || item.whatsapp_instances.instance_name}
                                                         </span>
                                                     </>
@@ -462,16 +443,16 @@ export default function ConhecimentoPage() {
                                     </div>
                                     <button
                                         onClick={() => handleDelete(item.id)}
-                                        className="p-2 text-muted-foreground hover:text-red-400 opacity-0 group-hover:opacity-100 transition-all hover:bg-red-500/10 rounded-lg"
+                                        title="Apagar" className="p-2 text-slate-400 hover:text-rose-600 transition-colors hover:bg-rose-50 rounded-lg shrink-0"
                                     >
                                         <Trash2 className="w-4 h-4" />
                                     </button>
                                 </div>
 
                                 {/* Description */}
-                                <div className="bg-input/50 border border-border/50 rounded-xl p-3 flex-1">
-                                    <p className="text-[11px] text-muted-foreground font-medium uppercase tracking-wider mb-1">Quando a IA vai enviar:</p>
-                                    <p className="text-xs text-foreground/80 leading-relaxed line-clamp-3">{item.description}</p>
+                                <div className="bg-slate-50 rounded-lg p-3 flex-1">
+                                    <p className="text-xs text-slate-500 mb-1">Quando a IA vai enviar</p>
+                                    <p className="text-[13px] text-slate-700 leading-relaxed line-clamp-3">{item.description}</p>
                                 </div>
 
                                 {/* Preview Link */}
@@ -479,17 +460,17 @@ export default function ConhecimentoPage() {
                                     href={item.media_url}
                                     target="_blank"
                                     rel="noopener noreferrer"
-                                    className="text-xs text-primary hover:underline truncate block"
+                                    className="text-xs font-medium text-emerald-700 hover:underline truncate block"
                                 >
-                                    🔗 Ver arquivo
+                                    Ver arquivo
                                 </a>
 
                                 {/* Footer info */}
                                 {item.campaigns && (
-                                    <div className="pt-2 border-t border-border/50 flex items-center gap-2">
-                                        <Megaphone className="w-3 h-3 text-primary" />
-                                        <span className="text-[10px] text-muted-foreground font-medium uppercase tracking-tight">
-                                            Produto: <span className="text-foreground">{item.campaigns.name}</span>
+                                    <div className="pt-3 border-t border-slate-100 flex items-center gap-2">
+                                        <Megaphone className="w-3.5 h-3.5 text-emerald-600" />
+                                        <span className="text-xs text-slate-500">
+                                            Produto: <span className="text-slate-800 font-medium">{item.campaigns.name}</span>
                                         </span>
                                     </div>
                                 )}
@@ -498,6 +479,6 @@ export default function ConhecimentoPage() {
                     })}
                 </div>
             )}
-        </div>
+        </PageShell>
     )
 }

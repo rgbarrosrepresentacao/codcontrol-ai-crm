@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react'
 import { supabase } from '@/lib/supabase'
 import { logzzApi } from '@/lib/logzz'
 import { toast } from 'sonner'
+import { cardClass, buttonClass } from '@/components/ui/page'
 import { Package, Save, Loader2, Plus, Trash2, ExternalLink, ShieldCheck, ShoppingBag, Info, ShieldAlert } from 'lucide-react'
 
 interface LogzzConfigData {
@@ -141,25 +142,23 @@ export default function LogzzConfig() {
       }
   }
 
-  if (loading) return <div className="p-4 flex justify-center"><Loader2 className="animate-spin" /></div>
+  if (loading) return <div className="p-4 flex justify-center"><Loader2 className="animate-spin text-emerald-600" /></div>
 
   return (
-    <div className="space-y-6 animate-fade-in">
-      <div className="gradient-card border border-border rounded-xl p-6">
-        <div className="flex items-center justify-between mb-4">
-            <h2 className="text-lg font-bold text-foreground flex items-center gap-2">
-                <ShieldCheck className="w-5 h-5 text-primary" /> Integração Logzz (Exclusivo Admin)
+    <div className="space-y-6">
+      <div className={`${cardClass} p-5 sm:p-6`}>
+        <div className="flex items-center justify-between gap-3 mb-4">
+            <h2 className="text-base font-semibold text-slate-900 flex items-center gap-2">
+                <ShieldCheck className="w-[18px] h-[18px] text-emerald-600" /> Integração Logzz
             </h2>
-            <div className="flex items-center gap-2 px-3 py-1 rounded-full bg-primary/10 border border-primary/20">
-                <span className="text-[10px] font-bold text-primary uppercase tracking-tighter">BETA TESTER</span>
-            </div>
+            <span className="text-xs font-medium text-slate-600 bg-slate-100 px-2 py-0.5 rounded-md">Só administrador</span>
         </div>
 
         <div className="space-y-4">
             <div>
-                <label className="block text-sm font-medium text-foreground mb-1.5 flex items-center justify-between">
-                    Logzz API Key
-                    <a href="https://app.logzz.com.br/integracoes/api-tokens" target="_blank" className="text-[10px] text-primary hover:underline flex items-center gap-1">
+                <label className="text-[13px] font-medium text-slate-700 mb-1.5 flex items-center justify-between">
+                    Chave da API da Logzz
+                    <a href="https://app.logzz.com.br/integracoes/api-tokens" target="_blank" rel="noopener noreferrer" className="text-xs text-emerald-700 hover:underline flex items-center gap-1">
                         Onde achar? <ExternalLink className="w-2.5 h-2.5" />
                     </a>
                 </label>
@@ -169,22 +168,22 @@ export default function LogzzConfig() {
                         value={config.api_key}
                         onChange={e => setConfig({...config, api_key: e.target.value})}
                         placeholder="Ex: 123456|abcdef..."
-                        className="flex-1 bg-input border border-border rounded-lg px-4 py-2 text-sm focus:ring-2 focus:ring-primary/50 outline-none font-mono"
+                        className="flex-1 min-w-0 bg-slate-50 border border-slate-200 rounded-lg px-3 h-9 text-sm text-slate-900 focus:bg-white focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 outline-none font-mono"
                     />
-                    <button onClick={() => setShowKey(!showKey)} className="px-3 bg-secondary rounded-lg hover:bg-secondary/80">
+                    <button onClick={() => setShowKey(!showKey)} className="px-3 border border-slate-200 text-slate-500 rounded-lg hover:bg-slate-50">
                         {showKey ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                     </button>
                 </div>
             </div>
 
-            <div className="flex items-center justify-between p-4 bg-primary/5 border border-primary/10 rounded-xl">
+            <div className="flex items-center justify-between gap-3 p-4 bg-slate-50 rounded-lg">
                 <div>
-                    <h4 className="text-sm font-semibold text-foreground">Gerar Pedidos Automaticamente</h4>
-                    <p className="text-[11px] text-muted-foreground">Quando a IA fechar uma venda, o sistema criará o pedido na Logzz.</p>
+                    <h4 className="text-sm font-medium text-slate-900">Criar pedidos sozinho</h4>
+                    <p className="text-xs text-slate-500 mt-0.5">Quando a IA fechar uma venda, o sistema criará o pedido na Logzz.</p>
                 </div>
                 <button 
                    onClick={() => setConfig({...config, is_active: !config.is_active})}
-                   className={`w-12 h-6 rounded-full transition-all relative ${config.is_active ? 'bg-primary' : 'bg-border'}`}
+                   className={`w-11 h-6 rounded-full transition-colors relative shrink-0 ${config.is_active ? 'bg-emerald-600' : 'bg-slate-300'}`}
                 >
                     <div className={`absolute top-1 w-4 h-4 bg-white rounded-full transition-all ${config.is_active ? 'right-1' : 'left-1'}`} />
                 </button>
@@ -193,48 +192,48 @@ export default function LogzzConfig() {
             <button 
                 onClick={handleSaveConfig}
                 disabled={saving}
-                className="w-full gradient-primary text-black font-bold py-2.5 rounded-lg flex items-center justify-center gap-2 hover:opacity-90 disabled:opacity-50"
+                className={`${buttonClass.primary} w-full h-10`}
             >
                 {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
-                Salvar Configuração Logzz
+                Salvar integração Logzz
             </button>
         </div>
       </div>
 
       {(config.id || config.api_key) && (
-        <div className="gradient-card border border-border rounded-xl p-6">
-            <div className="flex items-center justify-between mb-6">
+        <div className={`${cardClass} p-5 sm:p-6`}>
+            <div className="flex items-center justify-between gap-3 mb-5">
                 <div>
-                    <h2 className="text-lg font-bold text-foreground flex items-center gap-2">
-                        <Package className="w-5 h-5 text-primary" /> Mapeamento de Produtos
+                    <h2 className="text-base font-semibold text-slate-900 flex items-center gap-2">
+                        <Package className="w-[18px] h-[18px] text-emerald-600" /> Produtos ligados à Logzz
                     </h2>
-                    <p className="text-xs text-muted-foreground">Vincule os produtos da sua IA com os códigos da Logzz.</p>
+                    <p className="text-xs text-slate-500 mt-0.5">Vincule os produtos da sua IA com os códigos da Logzz.</p>
                 </div>
                 <button 
                     onClick={() => {
                         setShowAddProduct(!showAddProduct);
                         if (!showAddProduct && logzzProductsList.length === 0) fetchLogzzProducts();
                     }}
-                    className="p-2 bg-secondary hover:bg-primary hover:text-black rounded-lg transition-all"
+                    title="Ligar produto" className={buttonClass.secondary}
                 >
                     <Plus className="w-4 h-4" />
                 </button>
             </div>
 
             {showAddProduct && (
-                <div className="mb-6 p-4 bg-secondary/20 border border-border rounded-xl space-y-4 animate-in slide-in-from-top-2">
+                <div className="mb-5 p-4 bg-slate-50 border border-slate-200 rounded-lg space-y-4">
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                         <div>
-                            <label className="block text-[11px] font-bold text-muted-foreground uppercase mb-1">Nome no CRM (IA Identificar)</label>
+                            <label className="block text-[13px] font-medium text-slate-700 mb-1.5">Nome do produto no CRM</label>
                             <input 
                                 value={newProduct.product_name_crm}
                                 onChange={e => setNewProduct({...newProduct, product_name_crm: e.target.value})}
                                 placeholder="Ex: Liso Magico"
-                                className="w-full bg-input border border-border rounded-lg px-3 py-2 text-sm focus:ring-1 focus:ring-primary outline-none"
+                                className="w-full bg-white border border-slate-200 rounded-lg px-3 h-9 text-sm text-slate-900 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 outline-none"
                             />
                         </div>
                         <div>
-                            <label className="block text-[11px] font-bold text-muted-foreground uppercase mb-1">Código Logzz (Hash)</label>
+                            <label className="block text-[13px] font-medium text-slate-700 mb-1.5">Produto na Logzz</label>
                             <select 
                                 value={newProduct.logzz_product_code}
                                 onChange={e => {
@@ -245,7 +244,7 @@ export default function LogzzConfig() {
                                         price: selected?.offers?.[0]?.price || 0
                                     });
                                 }}
-                                className="w-full bg-input border border-border rounded-lg px-3 py-2 text-sm focus:ring-1 focus:ring-primary outline-none"
+                                className="w-full bg-white border border-slate-200 rounded-lg px-3 h-9 text-sm text-slate-900 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 outline-none"
                             >
                                 <option value="">Selecione o produto na Logzz</option>
                                 {logzzProductsList.map(p => (
@@ -254,14 +253,14 @@ export default function LogzzConfig() {
                             </select>
                         </div>
                     </div>
-                    <div className="flex justify-between items-center bg-primary/5 p-3 rounded-lg border border-primary/10">
+                    <div className="flex flex-wrap justify-between items-center gap-2 bg-white p-3 rounded-lg border border-slate-200">
                         <div className="flex items-center gap-2">
-                            <ShieldAlert className="w-4 h-4 text-primary" />
-                            <span className="text-[10px] text-muted-foreground">Preço base capturado: <b>R$ {newProduct.price || '0.00'}</b></span>
+                            <ShieldAlert className="w-4 h-4 text-emerald-600" />
+                            <span className="text-xs text-slate-500">Preço base: <b>R$ {newProduct.price || '0.00'}</b></span>
                         </div>
                         <div className="flex gap-2">
-                            <button onClick={() => setShowAddProduct(false)} className="text-xs text-muted-foreground">Cancelar</button>
-                            <button onClick={handleAddProduct} className="text-xs font-bold text-primary">Confirmar Mapeamento</button>
+                            <button onClick={() => setShowAddProduct(false)} className="h-8 px-3 text-xs text-slate-500 hover:text-slate-800">Cancelar</button>
+                            <button onClick={handleAddProduct} className={`${buttonClass.primary} h-8 text-xs`}>Ligar produto</button>
                         </div>
                     </div>
                 </div>
@@ -269,32 +268,32 @@ export default function LogzzConfig() {
 
             <div className="space-y-3">
                 {products.length === 0 && !showAddProduct && (
-                    <div className="text-center py-8 opacity-50 flex flex-col items-center">
-                        <ShoppingBag className="w-8 h-8 mb-2" />
-                        <span className="text-xs">Nenhum mapeamento de produto ainda.</span>
+                    <div className="text-center py-8 text-slate-400 flex flex-col items-center">
+                        <ShoppingBag className="w-7 h-7 mb-2" />
+                        <span className="text-sm">Nenhum produto ligado ainda.</span>
                     </div>
                 )}
                 {products.map(p => (
-                    <div key={p.id} className="flex items-center justify-between p-4 bg-secondary/10 border border-border rounded-xl group hover:border-primary/50 transition-all">
-                        <div className="flex items-center gap-4">
-                            <div className="w-10 h-10 rounded-lg bg-primary/10 flex items-center justify-center font-bold text-primary">
+                    <div key={p.id} className="flex items-center justify-between gap-3 p-3.5 bg-white border border-slate-200 rounded-lg group hover:border-emerald-300 transition-colors">
+                        <div className="flex items-center gap-3 min-w-0">
+                            <div className="w-9 h-9 rounded-lg bg-emerald-50 flex items-center justify-center text-xs font-semibold text-emerald-700 shrink-0">
                                 {p.product_name_crm.substring(0,2).toUpperCase()}
                             </div>
-                            <div>
-                                <h4 className="text-sm font-bold text-foreground">{p.product_name_crm}</h4>
-                                <p className="text-[10px] text-muted-foreground flex items-center gap-2">
-                                    LOGZZ CODE: <code className="bg-secondary px-1.5 py-0.5 rounded text-primary">{p.logzz_product_code}</code>
+                            <div className="min-w-0">
+                                <h4 className="text-sm font-medium text-slate-900 truncate">{p.product_name_crm}</h4>
+                                <p className="text-xs text-slate-500 flex items-center gap-2">
+                                    Código Logzz: <code className="bg-slate-100 px-1.5 py-0.5 rounded text-slate-700">{p.logzz_product_code}</code>
                                 </p>
                             </div>
                         </div>
-                        <div className="flex items-center gap-4">
+                        <div className="flex items-center gap-3 shrink-0">
                             <div className="text-right hidden md:block">
-                                <div className="text-xs font-bold text-foreground">R$ {p.price || '--'}</div>
-                                <div className="text-[9px] text-muted-foreground">VENDA AUTOMATIZADA</div>
+                                <div className="text-sm font-medium text-slate-900">R$ {p.price || '--'}</div>
+                                <div className="text-xs text-slate-500">pedido automático</div>
                             </div>
                             <button 
                                 onClick={() => p.id && handleDeleteProduct(p.id)}
-                                className="p-2 text-muted-foreground hover:text-red-400 opacity-0 group-hover:opacity-100 transition-all"
+                                title="Remover" className="p-2 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors"
                             >
                                 <Trash2 className="w-4 h-4" />
                             </button>
@@ -303,9 +302,9 @@ export default function LogzzConfig() {
                 ))}
             </div>
 
-            <div className="mt-6 p-4 bg-secondary/30 rounded-xl border border-border flex gap-3">
-                <Info className="w-5 h-5 text-primary shrink-0" />
-                <p className="text-[10px] text-muted-foreground leading-relaxed">
+            <div className="mt-5 p-4 bg-slate-50 rounded-lg flex gap-3">
+                <Info className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
+                <p className="text-xs text-slate-600 leading-relaxed">
                     <b>Como funciona:</b> Quando a IA identificar que o cliente quer comprar o <b>[Nome no CRM]</b>, ela vai usar o <b>[Código Logzz]</b> correspondente para criar o pedido na sua conta Logzz. Se o preço for identificado na conversa, ele será usado; caso contrário, usaremos o preço do mapeamento.
                 </p>
             </div>

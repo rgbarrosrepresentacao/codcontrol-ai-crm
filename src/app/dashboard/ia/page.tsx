@@ -4,6 +4,7 @@ import { supabase } from '@/lib/supabase'
 import { toast } from 'sonner'
 import { Brain, Save, Loader2, Plus, Trash2, ToggleLeft, ToggleRight, Eye, EyeOff, Sparkles, X, Target, Heart, Tag, Info, UserPen, Settings } from 'lucide-react'
 import LogzzConfig from './LogzzConfig'
+import { PageShell, PageHeader, cardClass, buttonClass } from '@/components/ui/page'
 
 interface AiConfig {
     id?: string
@@ -271,48 +272,43 @@ export default function IAPage() {
 
     if (loading) return (
         <div className="p-8 flex items-center justify-center h-64">
-            <Loader2 className="w-8 h-8 text-primary animate-spin" />
+            <Loader2 className="w-6 h-6 text-emerald-600 animate-spin" />
         </div>
     )
 
     return (
-        <div className="p-6 space-y-6">
-            <div>
-                <div className="flex items-center gap-2 mb-1">
-                    <span className="px-2.5 py-0.5 bg-teal-50 border border-teal-200/80 rounded-md text-[10px] font-extrabold text-teal-700 uppercase tracking-wider">
-                        Automação de Atendimento
-                    </span>
-                </div>
-                <h1 className="text-3xl font-extrabold text-slate-900 tracking-tight">Inteligência Artificial</h1>
-                <p className="text-slate-500 text-sm font-medium mt-1">Configure o comportamento da IA, tom de voz e chaves de API para cada WhatsApp.</p>
-            </div>
+        <PageShell className="max-w-[1100px]">
+            <PageHeader
+                title="Atendente IA"
+                description="Como a IA conversa com seus clientes: nome, jeito de falar, voz e instruções. Dá para ter uma configuração para cada WhatsApp."
+            />
 
             {/* OpenAI API Key Card */}
-            <div className="bg-white border border-slate-200/80 rounded-2xl p-6 shadow-sm">
-                <h2 className="font-extrabold text-slate-900 mb-1 flex items-center gap-2 text-base">
-                    🔑 Chave API OpenAI
+            <div className={`${cardClass} p-5 sm:p-6`}>
+                <h2 className="font-semibold text-slate-900 mb-1 flex items-center gap-2 text-base">
+                    Chave da OpenAI
                 </h2>
-                <p className="text-slate-500 text-xs font-medium mb-4">Sua chave da OpenAI é usada para gerar as respostas automáticas do robô. É armazenada de forma segura.</p>
-                <div className="flex gap-3">
+                <p className="text-slate-500 text-sm mb-4">Sua chave da OpenAI é usada para gerar as respostas automáticas do robô. É armazenada de forma segura.</p>
+                <div className="flex flex-col sm:flex-row gap-2">
                     <div className="relative flex-1">
                         <input
                             type={showKey ? 'text' : 'password'}
                             value={openaiKey}
                             onChange={(e) => setOpenaiKey(e.target.value)}
                             placeholder="sk-proj-..."
-                            className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 pr-10 text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-teal-500/50 focus:border-teal-500 text-sm font-mono"
+                            className="w-full bg-slate-50 border border-slate-200 rounded-lg px-3 h-9 pr-10 text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 focus:bg-white text-sm font-mono"
                         />
                         <button onClick={() => setShowKey(!showKey)} className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600">
                             {showKey ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                         </button>
                     </div>
-                    <button onClick={handleSaveKey} disabled={savingKey} className="bg-teal-500 hover:bg-teal-600 text-white font-extrabold px-5 py-2.5 rounded-xl transition-all shadow-sm flex items-center gap-2 text-sm disabled:opacity-60">
+                    <button onClick={handleSaveKey} disabled={savingKey} className={buttonClass.primary}>
                         {savingKey ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
-                        Salvar Chave
+                        Salvar chave
                     </button>
                 </div>
                 {!openaiKey && (
-                    <p className="text-amber-600 text-xs font-bold mt-2.5 flex items-center gap-1.5 bg-amber-50 p-2 rounded-lg border border-amber-200">⚠️ Sem API Key, a IA não conseguirá responder mensagens.</p>
+                    <p className="text-amber-700 text-xs font-medium mt-3 bg-amber-50 px-3 py-2 rounded-lg">Sem a chave, a IA não consegue responder as mensagens.</p>
                 )}
             </div>
 
@@ -320,15 +316,15 @@ export default function IAPage() {
             <div className="flex gap-2 overflow-x-auto pb-1">
                 <button
                     onClick={() => setActiveTab('global')}
-                    className={`px-4 py-2.5 rounded-xl text-xs font-extrabold whitespace-nowrap transition-all ${activeTab === 'global' ? 'bg-teal-500 text-white shadow-sm' : 'bg-white border border-slate-200 text-slate-600 hover:bg-slate-50'}`}
+                    className={`h-9 px-3.5 rounded-lg text-[13px] font-medium whitespace-nowrap transition-all ${activeTab === 'global' ? 'bg-emerald-600 text-white' : 'bg-white border border-slate-200 text-slate-600 hover:bg-slate-50'}`}
                 >
-                    🌐 Configuração Global
+                    Configuração geral
                 </button>
                 {instances.map(inst => (
                     <button
                         key={inst.id}
                         onClick={() => setActiveTab(inst.id)}
-                        className={`px-4 py-2.5 rounded-xl text-xs font-extrabold whitespace-nowrap transition-all flex items-center gap-2 ${activeTab === inst.id ? 'bg-teal-500 text-white shadow-sm' : 'bg-white border border-slate-200 text-slate-600 hover:bg-slate-50'}`}
+                        className={`h-9 px-3.5 rounded-lg text-[13px] font-medium whitespace-nowrap transition-all flex items-center gap-2 ${activeTab === inst.id ? 'bg-emerald-600 text-white' : 'bg-white border border-slate-200 text-slate-600 hover:bg-slate-50'}`}
                     >
                         <div className={`w-2 h-2 rounded-full ${inst.status === 'connected' ? 'bg-emerald-400' : 'bg-slate-300'}`} />
                         {inst.display_name || inst.instance_name}
@@ -337,43 +333,43 @@ export default function IAPage() {
             </div>
 
             {/* Config Form */}
-            <div className="bg-white border border-slate-200/80 rounded-2xl p-6 space-y-6 shadow-sm">
-                <div className="flex items-center justify-between border-b border-slate-100 pb-4">
-                    <h2 className="font-extrabold text-slate-900 text-base">
-                        {activeTab === 'global' ? '🌐 Configuração Global' : instances.find(i => i.id === activeTab)?.display_name || 'Instância'}
+            <div className={`${cardClass} p-5 sm:p-6 space-y-6`}>
+                <div className="flex items-center justify-between gap-3 border-b border-slate-100 pb-4">
+                    <h2 className="font-semibold text-slate-900 text-base">
+                        {activeTab === 'global' ? 'Configuração geral' : instances.find(i => i.id === activeTab)?.display_name || 'Instância'}
                     </h2>
                     <button
                         onClick={handleToggleActive}
-                        className={`flex items-center gap-2 px-3 py-1.5 rounded-xl text-xs font-extrabold transition-all border ${currentConfig.is_active ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-rose-50 text-rose-700 border-rose-200'}`}
+                        className={`flex items-center gap-2 px-3 h-8 rounded-lg text-xs font-medium transition-colors border shrink-0 ${currentConfig.is_active ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-rose-50 text-rose-700 border-rose-200'}`}
                     >
                         {currentConfig.is_active ? <ToggleRight className="w-4 h-4 text-emerald-600" /> : <ToggleLeft className="w-4 h-4 text-rose-600" />}
-                        {currentConfig.is_active ? 'IA Ativa' : 'IA Inativa'}
+                        {currentConfig.is_active ? 'IA ligada' : 'IA desligada'}
                     </button>
                 </div>
 
                 {/* Bot Name */}
                 <div>
-                    <label className="block text-xs font-extrabold text-slate-700 mb-1.5 uppercase tracking-wider">Nome do Bot / Atendente</label>
+                    <label className="block text-[13px] font-medium text-slate-700 mb-1.5">Nome da atendente</label>
                     <input
                         value={currentConfig.bot_name}
                         onChange={(e) => updateConfig('bot_name', e.target.value)}
                         placeholder="Assistente IA"
-                        className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-teal-500/50 focus:border-teal-500 text-sm font-medium"
+                        className="w-full bg-slate-50 border border-slate-200 rounded-lg px-3 h-9 text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 focus:bg-white text-sm"
                     />
                 </div>
 
                 {/* Tone */}
                 <div>
-                    <label className="block text-xs font-extrabold text-slate-700 mb-2 uppercase tracking-wider">Tom de Conversa</label>
+                    <label className="block text-[13px] font-medium text-slate-700 mb-2">Jeito de falar</label>
                     <div className="grid grid-cols-2 md:grid-cols-4 gap-2.5">
                         {tones.map(t => (
                             <button
                                 key={t.value}
                                 onClick={() => updateConfig('tone', t.value)}
-                                className={`p-3.5 rounded-xl border text-left transition-all ${currentConfig.tone === t.value ? 'border-teal-500 bg-teal-50/70 shadow-sm' : 'border-slate-200 bg-slate-50/50 hover:border-slate-300'}`}
+                                className={`p-3 rounded-lg border text-left transition-colors ${currentConfig.tone === t.value ? 'border-emerald-500 bg-emerald-50/70 ring-1 ring-emerald-500' : 'border-slate-200 bg-white hover:border-slate-300'}`}
                             >
-                                <div className="text-xs font-extrabold text-slate-900">{t.label}</div>
-                                <div className="text-[11px] text-slate-500 font-medium mt-1">{t.desc}</div>
+                                <div className="text-[13px] font-medium text-slate-900">{t.label}</div>
+                                <div className="text-xs text-slate-500 mt-0.5">{t.desc}</div>
                             </button>
                         ))}
                     </div>
@@ -381,11 +377,11 @@ export default function IAPage() {
 
                 {/* Language */}
                 <div>
-                    <label className="block text-xs font-extrabold text-slate-700 mb-1.5 uppercase tracking-wider">Idioma de Atendimento</label>
+                    <label className="block text-[13px] font-medium text-slate-700 mb-1.5">Idioma</label>
                     <select
                         value={currentConfig.language}
                         onChange={(e) => updateConfig('language', e.target.value)}
-                        className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 text-slate-900 focus:outline-none focus:ring-2 focus:ring-teal-500/50 focus:border-teal-500 text-sm font-bold"
+                        className="w-full bg-slate-50 border border-slate-200 rounded-lg px-3 h-9 text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 focus:bg-white text-sm"
                     >
                         <option value="pt-BR">🇧🇷 Português (Brasil)</option>
                     </select>
@@ -393,26 +389,26 @@ export default function IAPage() {
 
                 {/* Voice Selection */}
                 <div className="pt-4 border-t border-slate-100">
-                    <div className="flex items-center justify-between mb-4">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
                         <div>
-                            <h3 className="text-sm font-extrabold text-slate-900 flex items-center gap-2">
-                                🎙️ Voz da Atendente (IA)
+                            <h3 className="text-sm font-semibold text-slate-900 flex items-center gap-2">
+                                Voz da atendente
                             </h3>
-                            <p className="text-xs text-slate-500 font-medium">Escolha a voz que será usada quando o cliente solicitar áudio.</p>
+                            <p className="text-xs text-slate-500 mt-0.5">Escolha a voz que será usada quando o cliente solicitar áudio.</p>
                         </div>
                         <button
                             onClick={() => updateConfig('audio_enabled', !currentConfig.audio_enabled)}
-                            className={`flex items-center gap-2 px-3 py-1.5 rounded-xl text-xs font-bold transition-all border ${currentConfig.audio_enabled ? 'bg-teal-50 text-teal-700 border-teal-200' : 'bg-slate-100 text-slate-500 border-slate-200'}`}
+                            className={`flex items-center gap-2 px-3 h-8 rounded-lg text-xs font-medium transition-colors border self-start sm:self-auto ${currentConfig.audio_enabled ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-slate-100 text-slate-500 border-slate-200'}`}
                         >
-                            {currentConfig.audio_enabled ? <ToggleRight className="w-4 h-4 text-teal-600" /> : <ToggleLeft className="w-4 h-4 text-slate-400" />}
-                            {currentConfig.audio_enabled ? 'Respostas por Áudio Ativas' : 'Áudio Desativado'}
+                            {currentConfig.audio_enabled ? <ToggleRight className="w-4 h-4 text-emerald-600" /> : <ToggleLeft className="w-4 h-4 text-slate-400" />}
+                            {currentConfig.audio_enabled ? 'Respostas em áudio ligadas' : 'Áudio desligado'}
                         </button>
                     </div>
 
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                         {/* Femininas */}
                         <div className="space-y-2">
-                            <span className="text-[10px] font-extrabold text-slate-400 uppercase tracking-wider">Vozes Femininas</span>
+                            <span className="text-xs font-medium text-slate-500">Vozes femininas</span>
                             {[
                                 { id: 'marin', name: 'Marin ⭐ (Recomendada)', desc: 'Excelente sotaque e dicção natural' },
                                 { id: 'nova', name: 'Nova', desc: 'Energética e vibrante' },
@@ -420,16 +416,16 @@ export default function IAPage() {
                                 { id: 'coral', name: 'Coral', desc: 'Amigável e clara' },
                                 { id: 'sage', name: 'Sage', desc: 'Quente e atenciosa' }
                             ].map(v => (
-                                <div key={v.id} className={`flex items-center justify-between p-3 rounded-xl border transition-all ${currentConfig.voice_id === v.id ? 'border-teal-500 bg-teal-50/60 shadow-sm' : 'border-slate-200 bg-slate-50/30 hover:border-slate-300'}`}>
+                                <div key={v.id} className={`flex items-center justify-between p-3 rounded-lg border transition-colors ${currentConfig.voice_id === v.id ? 'border-emerald-500 bg-emerald-50/60 ring-1 ring-emerald-500' : 'border-slate-200 bg-white hover:border-slate-300'}`}>
                                     <div onClick={() => updateConfig('voice_id', v.id)} className="flex-1 cursor-pointer">
-                                        <div className="text-xs font-bold text-slate-900">{v.name}</div>
-                                        <div className="text-[11px] text-slate-500 font-medium">{v.desc}</div>
+                                        <div className="text-[13px] font-medium text-slate-900">{v.name}</div>
+                                        <div className="text-xs text-slate-500">{v.desc}</div>
                                     </div>
                                     <button 
                                         onClick={() => playSample(v.id)}
                                         disabled={playingVoiceId !== null}
-                                        className="p-2 hover:bg-teal-100 rounded-full text-teal-600 transition-all disabled:opacity-55"
-                                        title="Ouvir Amostra"
+                                        className="p-2 hover:bg-emerald-100 rounded-lg text-emerald-600 transition-colors disabled:opacity-50"
+                                        title="Ouvir amostra"
                                     >
                                         {playingVoiceId === v.id ? (
                                             <Loader2 className="w-4 h-4 animate-spin" />
@@ -443,7 +439,7 @@ export default function IAPage() {
 
                         {/* Masculinas */}
                         <div className="space-y-2">
-                            <span className="text-[10px] font-extrabold text-slate-400 uppercase tracking-wider">Vozes Masculinas</span>
+                            <span className="text-xs font-medium text-slate-500">Vozes masculinas</span>
                             {[
                                 { id: 'cedar', name: 'Cedar ⭐ (Recomendada)', desc: 'Excelente sotaque e clareza natural' },
                                 { id: 'echo', name: 'Echo', desc: 'Confiante e maduro' },
@@ -452,16 +448,16 @@ export default function IAPage() {
                                 { id: 'onyx', name: 'Onyx', desc: 'Robusta e confiante' },
                                 { id: 'fable', name: 'Fable', desc: 'Narrador expressivo' }
                             ].map(v => (
-                                <div key={v.id} className={`flex items-center justify-between p-3 rounded-xl border transition-all ${currentConfig.voice_id === v.id ? 'border-teal-500 bg-teal-50/60 shadow-sm' : 'border-slate-200 bg-slate-50/30 hover:border-slate-300'}`}>
+                                <div key={v.id} className={`flex items-center justify-between p-3 rounded-lg border transition-colors ${currentConfig.voice_id === v.id ? 'border-emerald-500 bg-emerald-50/60 ring-1 ring-emerald-500' : 'border-slate-200 bg-white hover:border-slate-300'}`}>
                                     <div onClick={() => updateConfig('voice_id', v.id)} className="flex-1 cursor-pointer">
-                                        <div className="text-xs font-bold text-slate-900">{v.name}</div>
-                                        <div className="text-[11px] text-slate-500 font-medium">{v.desc}</div>
+                                        <div className="text-[13px] font-medium text-slate-900">{v.name}</div>
+                                        <div className="text-xs text-slate-500">{v.desc}</div>
                                     </div>
                                     <button 
                                         onClick={() => playSample(v.id)}
                                         disabled={playingVoiceId !== null}
-                                        className="p-2 hover:bg-teal-100 rounded-full text-teal-600 transition-all disabled:opacity-55"
-                                        title="Ouvir Amostra"
+                                        className="p-2 hover:bg-emerald-100 rounded-lg text-emerald-600 transition-colors disabled:opacity-50"
+                                        title="Ouvir amostra"
                                     >
                                         {playingVoiceId === v.id ? (
                                             <Loader2 className="w-4 h-4 animate-spin" />
@@ -477,34 +473,34 @@ export default function IAPage() {
 
                 {/* System Prompt */}
                 <div className="pt-4 border-t border-slate-100">
-                    <div className="flex items-center justify-between mb-2">
-                        <label className="block text-xs font-extrabold text-slate-700 uppercase tracking-wider">Prompt de Instruções da IA</label>
+                    <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
+                        <label className="block text-[13px] font-medium text-slate-700">Instruções da IA</label>
                         <button
                             onClick={() => setShowWizard(true)}
-                            className="text-xs font-bold bg-teal-50 border border-teal-200 text-teal-700 px-3 py-1.5 rounded-xl flex items-center gap-1.5 hover:bg-teal-100 transition-all shadow-sm"
+                            className="text-xs font-medium bg-emerald-50 border border-emerald-200 text-emerald-700 px-3 h-8 rounded-lg flex items-center gap-1.5 hover:bg-emerald-100 transition-colors"
                         >
-                            <Sparkles className="w-3.5 h-3.5 text-teal-600" /> Gerar Prompt com Assistente
+                            <Sparkles className="w-3.5 h-3.5 text-emerald-600" /> Montar instruções com ajuda
                         </button>
                     </div>
-                    <p className="text-xs text-slate-500 font-medium mb-3">Instruções de como a IA deve se comportar, saudações, tabela de preços e regras de atendimento.</p>
+                    <p className="text-xs text-slate-500 mb-3">Instruções de como a IA deve se comportar, saudações, tabela de preços e regras de atendimento.</p>
                     <textarea
                         value={currentConfig.system_prompt}
                         onChange={(e) => updateConfig('system_prompt', e.target.value)}
                         rows={10}
                         placeholder={defaultPrompt}
-                        className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-teal-500/50 focus:border-teal-500 text-sm font-mono leading-relaxed resize-y"
+                        className="w-full bg-slate-50 border border-slate-200 rounded-lg px-3 py-3 text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 focus:bg-white text-sm font-mono leading-relaxed resize-y"
                     />
-                    <p className="text-xs text-slate-400 font-medium mt-1.5 text-right">{currentConfig.system_prompt.length} caracteres</p>
+                    <p className="text-xs text-slate-400 mt-1.5 text-right tabular-nums">{currentConfig.system_prompt.length} caracteres</p>
                 </div>
 
                 {/* Save Button */}
                 <button
                     onClick={handleSave}
                     disabled={saving}
-                    className="w-full bg-teal-500 hover:bg-teal-600 text-white font-extrabold py-3.5 rounded-xl transition-all shadow-sm flex items-center justify-center gap-2 text-sm disabled:opacity-60"
+                    className={`${buttonClass.primary} w-full h-10`}
                 >
                     {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
-                    {saving ? 'Salvando...' : 'Salvar Configuração'}
+                    {saving ? 'Salvando...' : 'Salvar configuração'}
                 </button>
             </div>
 
@@ -513,127 +509,127 @@ export default function IAPage() {
 
             {/* Elite Sales Wizard Modal */}
             {showWizard && (
-                <div className="fixed inset-0 bg-black/80 backdrop-blur-md z-[100] flex items-center justify-center p-4">
-                    <div className="gradient-card border border-border rounded-2xl w-full max-w-2xl max-h-[90vh] overflow-y-auto animate-slide-up">
-                        <div className="sticky top-0 bg-background/95 backdrop-blur-sm p-6 border-b border-border flex items-center justify-between z-10">
+                <div className="fixed inset-0 bg-slate-900/40 backdrop-blur-sm z-[130] flex items-center justify-center p-4">
+                    <div className="bg-white border border-slate-200 rounded-xl shadow-xl w-full max-w-2xl max-h-[90vh] overflow-y-auto animate-slide-up">
+                        <div className="sticky top-0 bg-white/95 backdrop-blur-sm px-5 py-4 border-b border-slate-100 flex items-center justify-between z-10">
                             <div className="flex items-center gap-3">
-                                <div className="p-2 bg-primary/10 rounded-lg">
-                                    <Sparkles className="w-6 h-6 text-primary" />
+                                <div className="w-9 h-9 bg-emerald-50 ring-1 ring-emerald-100 rounded-lg flex items-center justify-center">
+                                    <Sparkles className="w-[18px] h-[18px] text-emerald-600" />
                                 </div>
                                 <div>
-                                    <h2 className="text-xl font-bold text-foreground">Gerador de Prompt de Elite</h2>
-                                    <p className="text-muted-foreground text-xs">A mentalidade do maior vendedor do mundo guiando sua IA.</p>
+                                    <h2 className="text-base font-semibold text-slate-900">Montar instruções da IA</h2>
+                                    <p className="text-slate-500 text-xs">Responda o básico do produto e a IA escreve as instruções de venda.</p>
                                 </div>
                             </div>
-                            <button onClick={() => setShowWizard(false)} className="text-muted-foreground hover:text-foreground p-2 hover:bg-secondary rounded-lg transition-all">
-                                <X className="w-6 h-6" />
+                            <button onClick={() => setShowWizard(false)} className="text-slate-400 hover:text-slate-700 p-2 hover:bg-slate-100 rounded-lg transition-colors">
+                                <X className="w-5 h-5" />
                             </button>
                         </div>
 
-                        <div className="p-6 space-y-6">
+                        <div className="p-5 space-y-5">
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                                 <div>
-                                    <label className="flex items-center gap-2 text-sm font-medium text-foreground mb-1.5">
-                                        <Tag className="w-4 h-4 text-primary" /> Nome do Produto
+                                    <label className="flex items-center gap-2 text-[13px] font-medium text-slate-700 mb-1.5">
+                                        <Tag className="w-4 h-4 text-emerald-600" /> Nome do Produto
                                     </label>
                                     <input
                                         value={wizardData.productName}
                                         onChange={(e) => setWizardData({ ...wizardData, productName: e.target.value })}
                                         placeholder="Ex: Liso Mágico Premium"
-                                        className="w-full bg-input border border-border rounded-xl px-4 py-2.5 text-foreground focus:ring-2 focus:ring-primary/50 transition-all text-sm"
+                                        className="w-full bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-slate-900 placeholder:text-slate-400 focus:outline-none focus:bg-white focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 transition-colors text-sm"
                                     />
                                 </div>
                                 <div>
-                                    <label className="flex items-center gap-2 text-sm font-medium text-foreground mb-1.5">
-                                        <UserPen className="w-4 h-4 text-primary" /> Nome da Atendente (IA)
+                                    <label className="flex items-center gap-2 text-[13px] font-medium text-slate-700 mb-1.5">
+                                        <UserPen className="w-4 h-4 text-emerald-600" /> Nome da Atendente (IA)
                                     </label>
                                     <input
                                         value={wizardData.sellerName}
                                         onChange={(e) => setWizardData({ ...wizardData, sellerName: e.target.value })}
                                         placeholder="Ex: Camila"
-                                        className="w-full bg-input border border-border rounded-xl px-4 py-2.5 text-foreground focus:ring-2 focus:ring-primary/50 transition-all text-sm"
+                                        className="w-full bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-slate-900 placeholder:text-slate-400 focus:outline-none focus:bg-white focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 transition-colors text-sm"
                                     />
                                 </div>
                             </div>
 
                             <div>
-                                <label className="flex items-center gap-2 text-sm font-medium text-foreground mb-1.5">
-                                    <Target className="w-4 h-4 text-primary" /> O que o produto resolve? (A Dor)
+                                <label className="flex items-center gap-2 text-[13px] font-medium text-slate-700 mb-1.5">
+                                    <Target className="w-4 h-4 text-emerald-600" /> O que o produto resolve? (A Dor)
                                 </label>
                                 <textarea
                                     value={wizardData.productResolves}
                                     onChange={(e) => setWizardData({ ...wizardData, productResolves: e.target.value })}
                                     placeholder="Ex: Resolve o problema de cabelos rebeldes, frizz e falta de brilho em casa."
                                     rows={2}
-                                    className="w-full bg-input border border-border rounded-xl px-4 py-2.5 text-foreground focus:ring-2 focus:ring-primary/50 transition-all text-sm"
+                                    className="w-full bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-slate-900 placeholder:text-slate-400 focus:outline-none focus:bg-white focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 transition-colors text-sm"
                                 />
                             </div>
 
                             <div>
-                                <label className="flex items-center gap-2 text-sm font-medium text-foreground mb-1.5">
-                                    <Heart className="w-4 h-4 text-primary" /> Principais Benefícios (um por linha)
+                                <label className="flex items-center gap-2 text-[13px] font-medium text-slate-700 mb-1.5">
+                                    <Heart className="w-4 h-4 text-emerald-600" /> Principais Benefícios (um por linha)
                                 </label>
                                 <textarea
                                     value={wizardData.benefits}
                                     onChange={(e) => setWizardData({ ...wizardData, benefits: e.target.value })}
                                     placeholder="Ex: Liso perfeito em 30 min, Não arde o olho, Sem formol..."
                                     rows={3}
-                                    className="w-full bg-input border border-border rounded-xl px-4 py-2.5 text-foreground focus:ring-2 focus:ring-primary/50 transition-all text-sm"
+                                    className="w-full bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-slate-900 placeholder:text-slate-400 focus:outline-none focus:bg-white focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 transition-colors text-sm"
                                 />
                             </div>
 
                             <div>
-                                <label className="flex items-center gap-2 text-sm font-medium text-foreground mb-1.5">
-                                    <Info className="w-4 h-4 text-primary" /> Preços e Promoções (Kits)
+                                <label className="flex items-center gap-2 text-[13px] font-medium text-slate-700 mb-1.5">
+                                    <Info className="w-4 h-4 text-emerald-600" /> Preços e Promoções (Kits)
                                 </label>
                                 <textarea
                                     value={wizardData.prices}
                                     onChange={(e) => setWizardData({ ...wizardData, prices: e.target.value })}
                                     placeholder="Ex: Kit 1 un por R$149, Kit 2 un (Campeão) por R$197..."
                                     rows={3}
-                                    className="w-full bg-input border border-border rounded-xl px-4 py-2.5 text-foreground focus:ring-2 focus:ring-primary/50 transition-all text-sm"
+                                    className="w-full bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-slate-900 placeholder:text-slate-400 focus:outline-none focus:bg-white focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 transition-colors text-sm"
                                 />
                             </div>
 
                             <div>
-                                <label className="flex items-center gap-2 text-sm font-medium text-foreground mb-1.5">
-                                    <Target className="w-4 h-4 text-primary" /> Objeções Comuns (um por linha)
+                                <label className="flex items-center gap-2 text-[13px] font-medium text-slate-700 mb-1.5">
+                                    <Target className="w-4 h-4 text-emerald-600" /> Objeções Comuns (um por linha)
                                 </label>
                                 <textarea
                                     value={wizardData.commonObjections}
                                     onChange={(e) => setWizardData({ ...wizardData, commonObjections: e.target.value })}
                                     placeholder="Ex: Tá caro, Vou falar com meu marido, É seguro?..."
                                     rows={3}
-                                    className="w-full bg-input border border-border rounded-xl px-4 py-2.5 text-foreground focus:ring-2 focus:ring-primary/50 transition-all text-sm"
+                                    className="w-full bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-slate-900 placeholder:text-slate-400 focus:outline-none focus:bg-white focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 transition-colors text-sm"
                                 />
                             </div>
 
-                            <div className="bg-primary/5 border border-primary/20 rounded-xl p-4 flex gap-3 text-sm text-primary/80">
+                            <div className="bg-emerald-50 rounded-lg p-4 flex gap-3 text-sm text-emerald-800">
                                 <Info className="w-5 h-5 shrink-0 mt-0.5" />
-                                <p>A IA vai casar essas informações com a nossa estrutura de **Logística Própria** e as técnicas do **Joe Girard** automaticamente.</p>
+                                <p>A IA junta essas informações com técnicas de venda para pagamento na entrega, automaticamente.</p>
                             </div>
                         </div>
 
-                        <div className="p-6 border-t border-border flex gap-3 sticky bottom-0 bg-background/95 backdrop-blur-sm">
+                        <div className="px-5 py-4 border-t border-slate-100 flex gap-2 sticky bottom-0 bg-white/95 backdrop-blur-sm">
                             <button
                                 onClick={() => setShowWizard(false)}
-                                className="flex-1 border border-border text-foreground font-semibold py-3 rounded-xl hover:bg-secondary transition-all text-sm"
+                                className={`${buttonClass.secondary} flex-1 h-10`}
                             >
                                 Cancelar
                             </button>
                             <button
                                 onClick={handleGeneratePrompt}
                                 disabled={generating}
-                                className="flex-[2] gradient-primary text-black font-bold py-3 rounded-xl hover:opacity-90 transition-all flex items-center justify-center gap-2 text-sm shadow-lg shadow-primary/20"
+                                className={`${buttonClass.primary} flex-[2] h-10`}
                             >
-                                {generating ? <Loader2 className="w-5 h-5 animate-spin" /> : <Sparkles className="w-5 h-5" />}
-                                {generating ? 'Gerando Inteligência...' : 'Gerar Prompt de Elite'}
+                                {generating ? <Loader2 className="w-4 h-4 animate-spin" /> : <Sparkles className="w-4 h-4" />}
+                                {generating ? 'Escrevendo...' : 'Montar instruções'}
                             </button>
                         </div>
                     </div>
                 </div>
             )}
-        </div>
+        </PageShell>
     )
 }
 

@@ -10,6 +10,7 @@ import {
   type Product, type ProductStatus, type PromoRule, type QA,
 } from '@/services/whatsapp/product-sheet'
 import { parseCoverageList, hasCoverageRestriction } from '@/services/logistics/coverage'
+import { PageShell, PageHeader, EmptyState, cardClass, buttonClass } from '@/components/ui/page'
 
 interface Campaign { id: string; name: string }
 
@@ -101,21 +102,21 @@ function toRow(f: FormState) {
   }
 }
 
-const inputCls = 'w-full bg-slate-50 border border-slate-200 text-slate-900 placeholder:text-slate-400 rounded-xl p-2.5 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 outline-none text-sm'
-const labelCls = 'block text-xs font-bold text-slate-600 mb-1'
+const inputCls = 'w-full bg-slate-50 border border-slate-200 text-slate-900 placeholder:text-slate-400 rounded-lg px-3 py-2 focus:border-emerald-500 focus:bg-white focus:ring-2 focus:ring-emerald-500/20 outline-none text-sm'
+const labelCls = 'block text-[13px] font-medium text-slate-700 mb-1.5'
 
 function Field({ label, children, wide }: { label: string; children: React.ReactNode; wide?: boolean }) {
-  return <div className={wide ? 'col-span-2' : ''}><label className={labelCls}>{label}</label>{children}</div>
+  return <div className={wide ? 'sm:col-span-2' : ''}><label className={labelCls}>{label}</label>{children}</div>
 }
 
 function PairList({ title, items, onChange, qLabel, aLabel }: {
   title: string; items: QA[]; onChange: (v: QA[]) => void; qLabel: string; aLabel: string
 }) {
   return (
-    <div className="col-span-2">
+    <div className="sm:col-span-2">
       <div className="flex items-center justify-between mb-1">
         <label className={labelCls}>{title}</label>
-        <button type="button" onClick={() => onChange([...items, { q: '', a: '' }])} className="text-xs font-bold text-emerald-600 hover:text-emerald-700 flex items-center gap-1">
+        <button type="button" onClick={() => onChange([...items, { q: '', a: '' }])} className="text-xs font-medium text-emerald-700 hover:text-emerald-800 flex items-center gap-1">
           <Plus size={14} /> Adicionar
         </button>
       </div>
@@ -232,31 +233,29 @@ export default function ProductsPage() {
   }
 
   return (
-    <div className="p-8">
-      <header className="flex justify-between items-center mb-8">
-        <div>
-          <h1 className="text-3xl font-black text-slate-900 tracking-tight">Produtos</h1>
-          <p className="text-slate-500 text-sm mt-1">Ficha oficial de cada produto. A IA só afirma preço, prazo, garantia e ofertas que estiverem aqui.</p>
-        </div>
-        {!tableMissing && (
-          <button onClick={openNew} className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-4 py-2.5 rounded-xl flex items-center gap-2 transition-all shadow-md text-sm">
-            <Plus size={18} /> Novo Produto
+    <PageShell>
+      <PageHeader
+        title="Produtos"
+        description="Ficha oficial de cada produto. A IA só afirma preço, prazo, garantia e ofertas que estiverem aqui."
+        actions={!tableMissing && (
+          <button onClick={openNew} className={buttonClass.primary}>
+            <Plus size={16} /> Novo produto
           </button>
         )}
-      </header>
+      />
 
       {tableMissing && !loading && (
-        <div className="bg-amber-50 border border-amber-200 text-amber-800 p-4 rounded-2xl mb-8 text-sm flex gap-3">
+        <div className="bg-amber-50 border border-amber-200 text-amber-800 p-4 rounded-xl text-sm flex gap-3">
           <AlertCircle size={18} className="shrink-0 mt-0.5" />
           <span>A tabela de produtos ainda não existe neste banco. Aplique a migração <code className="font-mono">20261205_products_sheet.sql</code> no Supabase. Enquanto isso, a IA continua funcionando como antes.</span>
         </div>
       )}
 
       {isOpen && (
-        <div className="bg-white border border-slate-200 p-6 rounded-2xl mb-8 shadow-sm text-slate-900">
-          <h3 className="text-lg font-bold mb-4 text-emerald-600">{editingId ? 'Editar ficha do produto' : 'Nova ficha de produto'}</h3>
+        <div className={`${cardClass} p-4 sm:p-6 text-slate-900`}>
+          <h3 className="text-base font-semibold mb-4 text-slate-900">{editingId ? 'Editar ficha do produto' : 'Nova ficha de produto'}</h3>
 
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <Field label="Nome do produto *"><input className={inputCls} value={form.name} onChange={e => set('name', e.target.value)} placeholder="Ex: Escova Secadora X" /></Field>
             <Field label="SKU / código interno"><input className={inputCls} value={form.sku} onChange={e => set('sku', e.target.value)} /></Field>
             <Field label="Status">
@@ -286,16 +285,16 @@ export default function ProductsPage() {
                 </Field>
                 <Field label="Promoção começa em (opcional)"><input type="date" className={inputCls} value={form.promo_starts_at} onChange={e => set('promo_starts_at', e.target.value)} /></Field>
                 <Field label="Promoção termina em (opcional)"><input type="date" className={inputCls} value={form.promo_ends_at} onChange={e => set('promo_ends_at', e.target.value)} /></Field>
-                <p className="col-span-2 text-xs text-slate-500 -mt-2">
+                <p className="sm:col-span-2 text-xs text-slate-500 -mt-2">
                   Fora dessas datas a IA não fala da promoção. No modo padrão ela começa no preço normal e só libera o promocional se o cliente pedir desconto, achar caro ou estiver desistindo.
                 </p>
               </>
             )}
 
-            <div className="col-span-2">
+            <div className="sm:col-span-2">
               <div className="flex items-center justify-between mb-1">
                 <label className={labelCls}>Ofertas / kits</label>
-                <button type="button" onClick={() => set('offers', [...form.offers, { label: '', price: '' }])} className="text-xs font-bold text-emerald-600 hover:text-emerald-700 flex items-center gap-1"><Plus size={14} /> Adicionar</button>
+                <button type="button" onClick={() => set('offers', [...form.offers, { label: '', price: '' }])} className="text-xs font-medium text-emerald-700 hover:text-emerald-800 flex items-center gap-1"><Plus size={14} /> Adicionar</button>
               </div>
               {form.offers.length === 0 && <p className="text-xs text-slate-400">Nenhuma oferta.</p>}
               <div className="space-y-2">
@@ -309,14 +308,14 @@ export default function ProductsPage() {
               </div>
             </div>
 
-            <div className="col-span-2 border-t border-slate-100 pt-4">
-              <p className="text-sm font-bold text-slate-800">Tamanhos e cores <span className="font-normal text-slate-500">(roupas, calçados, etc. Deixe em branco se o produto não tiver)</span></p>
+            <div className="sm:col-span-2 border-t border-slate-100 pt-4">
+              <p className="text-sm font-semibold text-slate-800">Tamanhos e cores <span className="font-normal text-slate-500">(roupas, calçados, etc. Deixe em branco se o produto não tiver)</span></p>
             </div>
             <Field label="Tamanhos disponíveis"><input className={inputCls} value={form.sizes} onChange={e => set('sizes', e.target.value)} placeholder="Ex: P, M, G, GG" /></Field>
             <Field label="Cores disponíveis"><input className={inputCls} value={form.colors} onChange={e => set('colors', e.target.value)} placeholder="Ex: Preto, Nude" /></Field>
             <Field label="Tabela de medidas / como escolher o tamanho" wide><textarea className={`${inputCls} h-20`} value={form.size_guide} onChange={e => set('size_guide', e.target.value)} placeholder="Ex: P veste 36-38 (até 60 kg); M veste 40-42 (61 a 70 kg); G veste 44-46 (71 a 80 kg)" /></Field>
             {(form.sizes.trim() || form.colors.trim()) && (
-              <p className="col-span-2 text-xs text-slate-500 -mt-2">
+              <p className="sm:col-span-2 text-xs text-slate-500 -mt-2">
                 Separe as opções por vírgula. A IA só oferece o que estiver aqui e o pedido só é salvo com o tamanho/cor escolhidos. Se um tamanho esgotar, é só tirar da lista.
               </p>
             )}
@@ -345,22 +344,22 @@ export default function ProductsPage() {
             <Field label="Argumentos de venda aprovados" wide><textarea className={`${inputCls} h-16`} value={form.approved_arguments} onChange={e => set('approved_arguments', e.target.value)} /></Field>
             <Field label="Provas e depoimentos aprovados (reais)" wide><textarea className={`${inputCls} h-16`} value={form.approved_proofs} onChange={e => set('approved_proofs', e.target.value)} /></Field>
 
-            <div className="col-span-2 border-t border-slate-200 pt-4 grid grid-cols-2 gap-4">
-              <p className="col-span-2 text-xs font-bold uppercase text-slate-500">Interno (a IA nunca vê)</p>
+            <div className="sm:col-span-2 border-t border-slate-200 pt-4 grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <p className="sm:col-span-2 text-[13px] font-semibold text-slate-700">Interno (a IA nunca vê)</p>
               <Field label="Custo unitário (R$)"><input className={inputCls} value={form.cost} onChange={e => set('cost', e.target.value)} /></Field>
               <Field label="Código do produto na Logzz"><input className={inputCls} value={form.logzz_product_code} onChange={e => set('logzz_product_code', e.target.value)} /></Field>
             </div>
 
-            <label className="col-span-2 flex items-center gap-2 text-sm font-semibold text-slate-700 cursor-pointer">
+            <label className="sm:col-span-2 flex items-center gap-2 text-sm font-medium text-slate-700 cursor-pointer">
               <input type="checkbox" checked={form.use_in_ai} onChange={e => set('use_in_ai', e.target.checked)} className="accent-emerald-600 w-4 h-4" />
               Usar esta ficha no atendimento da IA
             </label>
           </div>
 
-          <div className="flex justify-end gap-3 mt-6">
-            <button onClick={() => { setIsOpen(false); setEditingId(null) }} className="text-slate-500 hover:text-slate-800 font-semibold text-sm">Cancelar</button>
-            <button onClick={previewForm} className="bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 px-4 py-2.5 rounded-xl font-semibold text-sm flex items-center gap-2"><Eye size={16} /> Ver o que a IA recebe</button>
-            <button onClick={handleSave} disabled={saving} className="bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white px-6 py-2.5 rounded-xl font-bold text-sm flex items-center gap-2">
+          <div className="flex flex-wrap justify-end items-center gap-2 mt-6 pt-4 border-t border-slate-100">
+            <button onClick={() => { setIsOpen(false); setEditingId(null) }} className="h-9 px-3 text-slate-500 hover:text-slate-800 font-medium text-sm">Cancelar</button>
+            <button onClick={previewForm} className={buttonClass.secondary}><Eye size={16} /> Ver o que a IA recebe</button>
+            <button onClick={handleSave} disabled={saving} className={buttonClass.primary}>
               {saving && <Loader2 size={16} className="animate-spin" />} {editingId ? 'Salvar alterações' : 'Salvar ficha'}
             </button>
           </div>
@@ -368,13 +367,13 @@ export default function ProductsPage() {
       )}
 
       {preview && (
-        <div className="fixed inset-0 bg-black/40 z-50 flex items-center justify-center p-4" onClick={() => setPreview(null)}>
-          <div className="bg-white rounded-2xl max-w-2xl w-full max-h-[80vh] overflow-auto p-6" onClick={e => e.stopPropagation()}>
+        <div className="fixed inset-0 bg-slate-900/40 backdrop-blur-sm z-50 flex items-center justify-center p-4" onClick={() => setPreview(null)}>
+          <div className="bg-white rounded-xl shadow-xl max-w-2xl w-full max-h-[80vh] overflow-auto p-6" onClick={e => e.stopPropagation()}>
             <div className="flex justify-between items-center mb-3">
-              <h3 className="font-bold text-slate-900">Texto que a IA recebe</h3>
+              <h3 className="font-semibold text-slate-900">Texto que a IA recebe</h3>
               <button onClick={() => setPreview(null)} className="text-slate-400 hover:text-slate-700"><X size={18} /></button>
             </div>
-            <pre className="whitespace-pre-wrap text-xs text-slate-700 bg-slate-50 border border-slate-200 rounded-xl p-4 font-mono">{preview}</pre>
+            <pre className="whitespace-pre-wrap text-xs text-slate-700 bg-slate-50 border border-slate-200 rounded-lg p-4 font-mono">{preview}</pre>
           </div>
         </div>
       )}
@@ -384,43 +383,42 @@ export default function ProductsPage() {
           <Loader2 className="animate-spin mb-2 text-emerald-600" /> Carregando produtos...
         </div>
       ) : !tableMissing && products.length === 0 ? (
-        <div className="text-center py-20 bg-white rounded-2xl border border-dashed border-slate-300 shadow-sm">
-          <Package size={48} className="mx-auto mb-4 text-slate-300" />
-          <p className="text-slate-500 font-medium">Nenhuma ficha cadastrada. Sem ficha, a IA usa só o manual da campanha, como hoje.</p>
-        </div>
+        <EmptyState icon={<Package size={22} />} title="Nenhuma ficha cadastrada">
+          Sem ficha, a IA usa só o manual da campanha, como hoje.
+        </EmptyState>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
           {products.map(p => {
             const camp = campaigns.find(c => c.id === p.campaign_id)
             const active = isSheetActive(p) && !!p.campaign_id
             return (
-              <div key={p.id} className="bg-white border border-slate-200 p-6 rounded-2xl shadow-sm hover:border-emerald-300 transition-all">
+              <div key={p.id} className={`${cardClass} p-5 hover:border-emerald-300 transition-colors`}>
                 <div className="flex justify-between items-start mb-4">
-                  <div>
-                    <h3 className="text-xl font-black text-slate-900">{p.name}</h3>
+                  <div className="min-w-0">
+                    <h3 className="text-base font-semibold text-slate-900">{p.name}</h3>
                     <div className="flex flex-wrap gap-2 mt-1.5">
-                      <span className="text-xs bg-slate-100 text-slate-700 border border-slate-200 font-semibold px-2.5 py-1 rounded-full">{PRODUCT_STATUS_LABELS[p.status]}</span>
-                      <span className="text-xs bg-emerald-50 text-emerald-700 border border-emerald-200 font-semibold px-2.5 py-1 rounded-full">Campanha: {camp?.name || 'nenhuma'}</span>
+                      <span className="text-xs bg-slate-100 text-slate-700 font-medium px-2 py-0.5 rounded-md">{PRODUCT_STATUS_LABELS[p.status]}</span>
+                      <span className="text-xs bg-emerald-50 text-emerald-700 font-medium px-2 py-0.5 rounded-md">Campanha: {camp?.name || 'nenhuma'}</span>
                     </div>
                   </div>
-                  <div className="flex gap-2">
-                    <button onClick={() => openEdit(p)} className="p-2 text-slate-400 hover:text-emerald-600 hover:bg-emerald-50 rounded-lg"><Edit3 size={18} /></button>
-                    <button onClick={() => handleDelete(p)} className="p-2 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg"><Trash2 size={18} /></button>
+                  <div className="flex gap-1 shrink-0">
+                    <button onClick={() => openEdit(p)} title="Editar" className="p-2 text-slate-400 hover:text-emerald-600 hover:bg-emerald-50 rounded-lg"><Edit3 size={18} /></button>
+                    <button onClick={() => handleDelete(p)} title="Apagar" className="p-2 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg"><Trash2 size={18} /></button>
                   </div>
                 </div>
                 <div className="grid grid-cols-3 gap-2 text-sm">
-                  <div className="bg-slate-50 p-3 rounded-xl border border-slate-200"><p className="text-[10px] uppercase text-slate-500 font-bold">Preço</p><p className="font-semibold text-slate-800">{formatBRL(p.regular_price ?? p.promo_price) || '—'}</p>{isPromoActive(p) && p.regular_price !== null && <p className="text-[10px] text-emerald-700 font-semibold">promo {formatBRL(p.promo_price)}{p.promo_rule === 'anunciada' ? ' (anunciada)' : ' (se pedir)'}</p>}</div>
-                  <div className="bg-slate-50 p-3 rounded-xl border border-slate-200"><p className="text-[10px] uppercase text-slate-500 font-bold">Custo</p><p className="font-semibold text-slate-800">{formatBRL(p.cost) || '—'}</p></div>
-                  <div className="bg-slate-50 p-3 rounded-xl border border-slate-200"><p className="text-[10px] uppercase text-slate-500 font-bold">Ofertas</p><p className="font-semibold text-slate-800">{(p.offers || []).length}</p></div>
+                  <div className="bg-slate-50 p-3 rounded-lg"><p className="text-xs text-slate-500">Preço</p><p className="font-semibold text-slate-800">{formatBRL(p.regular_price ?? p.promo_price) || '—'}</p>{isPromoActive(p) && p.regular_price !== null && <p className="text-[10px] text-emerald-700 font-semibold">promo {formatBRL(p.promo_price)}{p.promo_rule === 'anunciada' ? ' (anunciada)' : ' (se pedir)'}</p>}</div>
+                  <div className="bg-slate-50 p-3 rounded-lg"><p className="text-xs text-slate-500">Custo</p><p className="font-semibold text-slate-800">{formatBRL(p.cost) || '—'}</p></div>
+                  <div className="bg-slate-50 p-3 rounded-lg"><p className="text-xs text-slate-500">Ofertas</p><p className="font-semibold text-slate-800">{(p.offers || []).length}</p></div>
                 </div>
                 {(p.sizes || p.colors) && (
                   <p className="mt-3 text-xs text-slate-600">
-                    {p.sizes && <><span className="font-bold">Tamanhos:</span> {p.sizes}</>}
+                    {p.sizes && <><span className="font-medium text-slate-800">Tamanhos:</span> {p.sizes}</>}
                     {p.sizes && p.colors && ' · '}
-                    {p.colors && <><span className="font-bold">Cores:</span> {p.colors}</>}
+                    {p.colors && <><span className="font-medium text-slate-800">Cores:</span> {p.colors}</>}
                   </p>
                 )}
-                <div className={`mt-4 flex items-center gap-2 text-xs p-2.5 rounded-xl border font-semibold ${active ? 'text-emerald-700 bg-emerald-50 border-emerald-200' : 'text-slate-500 bg-slate-50 border-slate-200'}`}>
+                <div className={`mt-4 flex items-center gap-2 text-xs p-2.5 rounded-lg font-medium ${active ? 'text-emerald-700 bg-emerald-50' : 'text-slate-500 bg-slate-50'}`}>
                   <AlertCircle size={14} />
                   <span>{active ? 'A IA usa esta ficha na campanha ligada.' : 'Fora do atendimento (sem campanha, desmarcada ou encerrada).'}</span>
                 </div>
@@ -429,6 +427,6 @@ export default function ProductsPage() {
           })}
         </div>
       )}
-    </div>
+    </PageShell>
   )
 }
