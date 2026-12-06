@@ -4,6 +4,7 @@ import { supabase } from '@/lib/supabase'
 import { toast } from 'sonner'
 import { Brain, Save, Loader2, Plus, Trash2, ToggleLeft, ToggleRight, Eye, EyeOff, Sparkles, X, Target, Heart, Tag, Info, UserPen, Settings } from 'lucide-react'
 import LogzzConfig from './LogzzConfig'
+import { isInstanceOnline } from '@/lib/dashboard-metrics'
 import { PageShell, PageHeader, cardClass, buttonClass } from '@/components/ui/page'
 
 interface AiConfig {
@@ -23,6 +24,8 @@ interface Instance {
     instance_name: string
     display_name: string | null
     status: string
+    provider_type?: string | null
+    meta_status?: string | null
 }
 
 const tones = [
@@ -326,7 +329,7 @@ export default function IAPage() {
                         onClick={() => setActiveTab(inst.id)}
                         className={`h-9 px-3.5 rounded-lg text-[13px] font-medium whitespace-nowrap transition-all flex items-center gap-2 ${activeTab === inst.id ? 'bg-emerald-600 text-white' : 'bg-white border border-slate-200 text-slate-600 hover:bg-slate-50'}`}
                     >
-                        <div className={`w-2 h-2 rounded-full ${inst.status === 'connected' ? 'bg-emerald-400' : 'bg-slate-300'}`} />
+                        <div className={`w-2 h-2 rounded-full ${isInstanceOnline(inst) ? 'bg-emerald-400' : 'bg-slate-300'}`} />
                         {inst.display_name || inst.instance_name}
                     </button>
                 ))}

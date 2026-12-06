@@ -1,4 +1,5 @@
 import { getSupabaseAdmin } from '@/lib/supabase-admin';
+import { isInstanceOnline } from '@/lib/dashboard-metrics';
 
 export interface OperationsData {
     success: boolean;
@@ -81,7 +82,7 @@ export class FollowUpOperationsService {
             // 3. Buscar instâncias do WhatsApp do usuário para alertar sobre desconexões
             const { data: instances } = await supabase
                 .from('whatsapp_instances')
-                .select('instance_name, status, provider_type')
+                .select('instance_name, display_name, status, provider_type, meta_status')
                 .eq('user_id', userId);
 
             // --- CÁLCULO DA FILA (QUEUE) ---
@@ -239,12 +240,13 @@ export class FollowUpOperationsService {
             }
 
             // Alerta de instâncias desconectadas
-            const disconnectedInstances = instances?.filter(i => i.status !== 'connected') || [];
+            // Número da API Oficial conta como ligado quando a Meta confirmou (mesma regra do Dashboard).
+            const disconnectedInstances = instances?.filter(i => !isInstanceOnline(i)) || [];
             if (disconnectedInstances.length > 0) {
                 alerts.push({
                     type: 'api',
                     severity: 'alto',
-                    description: `Sua instância do WhatsApp "${disconnectedInstances[0].instance_name}" está desconectada.`,
+                    description: `Seu WhatsApp "${disconnectedInstances[0].display_name || disconnectedInstances[0].instance_name}" está desconectado.`,
                     action_recommended: 'Acesse a aba WhatsApp, reconecte o QR Code ou reinicie a instância.'
                 });
             }
