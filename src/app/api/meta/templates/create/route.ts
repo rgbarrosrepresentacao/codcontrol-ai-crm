@@ -145,15 +145,19 @@ export async function POST(req: NextRequest) {
             return c
         })
 
-        await supabase.from('whatsapp_templates').insert({
+        // Mesmo formato da sincronização (upsert por usuário+nome+idioma), para o modelo
+        // aparecer na lista na hora, sem precisar clicar em "Sincronizar".
+        const { error: saveError } = await supabase.from('whatsapp_templates').upsert({
             user_id: user.id,
-            name,
-            category: category.toLowerCase(),
+            name: finalName,
+            category: finalCategory.toLowerCase(),
             language: 'pt_BR',
             status: 'PENDING',
             components: localComponents,
-            reason: null
-        })
+            rejection_reason: null,
+            updated_at: new Date().toISOString(),
+        }, { onConflict: 'user_id,name,language' })
+        if (saveError) console.error('[CREATE_TEMPLATE] Enviado à Meta, mas não salvou na lista:', saveError.message)
 
         return NextResponse.json({ success: true })
 

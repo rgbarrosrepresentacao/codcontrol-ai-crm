@@ -57,8 +57,8 @@ async function ownerWindowOpen(channel: AlertChannel, ownerPhone: string): Promi
 /**
  * Entrega um aviso ao dono pelo caminho que funciona:
  * 1. Número da Evolution: manda direto (como sempre foi).
- * 2. Número da Meta: texto livre só se o dono falou com esse número nas últimas 24 h;
- *    senão, outro número da Evolution conectado do mesmo dono;
+ * 2. Número da Meta: primeiro um número da Evolution conectado do mesmo dono;
+ *    senão, texto livre pela Meta se o dono falou com esse número nas últimas 24 h;
  *    senão, o modelo aprovado "aviso_crm".
  * Nunca lança erro; devolve se algum caminho deu certo.
  */
@@ -71,14 +71,7 @@ async function deliverToOwner(channel: AlertChannel, ownerPhone: string, message
 
     const supabase = getSupabaseAdmin();
     try {
-        if (await ownerWindowOpen(channel, ownerPhone)) {
-            const res = await MessageService.send(channel.id, toWhatsAppJid(ownerPhone), message);
-            if (res.success) {
-                console.log(`[Notification] ✅ ${kind} enviado ao dono pelo número da Meta (conversa aberta).`);
-                return true;
-            }
-        }
-
+        // Preferência do dono: avisos saem pelo número da Evolution enquanto ele estiver conectado.
         const { data: evo } = await supabase
             .from('whatsapp_instances')
             .select('instance_name')
@@ -90,6 +83,14 @@ async function deliverToOwner(channel: AlertChannel, ownerPhone: string, message
         if (evo?.instance_name && await sendViaEvolution(evo.instance_name, ownerPhone, message)) {
             console.log(`[Notification] ✅ ${kind} enviado ao dono pelo número da Evolution (${evo.instance_name}).`);
             return true;
+        }
+
+        if (await ownerWindowOpen(channel, ownerPhone)) {
+            const res = await MessageService.send(channel.id, toWhatsAppJid(ownerPhone), message);
+            if (res.success) {
+                console.log(`[Notification] ✅ ${kind} enviado ao dono pelo número da Meta (conversa aberta).`);
+                return true;
+            }
         }
 
         const { data: meta } = await supabase
