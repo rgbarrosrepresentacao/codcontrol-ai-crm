@@ -7,8 +7,12 @@ interface WhatsAppInstance {
     instance_name: string;
     phone_number?: string;
     status: string;
-    messages_received: number;
-    messages_sent: number;
+    /** Já calculado com isInstanceOnline (na Meta vale o teste de conexão). */
+    online: boolean;
+    is_meta: boolean;
+    /** Mensagens de hoje neste número. */
+    received_today: number;
+    sent_today: number;
 }
 
 interface WhatsAppStatusProps {
@@ -23,7 +27,7 @@ export function WhatsAppStatus({ instances }: WhatsAppStatusProps) {
                     <div className="w-8 h-8 rounded-lg bg-teal-50 flex items-center justify-center border border-teal-200/60">
                         <Smartphone className="w-4 h-4 text-teal-600" />
                     </div>
-                    <h3 className="font-extrabold text-base text-slate-900">WhatsApp Conectados</h3>
+                    <h3 className="font-extrabold text-base text-slate-900">Seus números de WhatsApp</h3>
                 </div>
                 <a href="/dashboard/whatsapp" className="text-[11px] font-bold text-teal-600 hover:text-teal-700 tracking-wider flex items-center gap-1">
                     Gerenciar <Zap className="w-3 h-3" />
@@ -50,7 +54,7 @@ export function WhatsAppStatus({ instances }: WhatsAppStatusProps) {
                             key={inst.id}
                             className={cn(
                                 "rounded-xl p-4 border transition-all hover:shadow-md",
-                                inst.status === 'connected'
+                                inst.online
                                     ? "bg-emerald-50/50 border-emerald-200"
                                     : "bg-slate-50/80 border-slate-200"
                             )}
@@ -59,9 +63,9 @@ export function WhatsAppStatus({ instances }: WhatsAppStatusProps) {
                             <div className="flex items-center gap-2.5 mb-3">
                                 <div className={cn(
                                     "w-9 h-9 rounded-xl flex items-center justify-center shrink-0 border",
-                                    inst.status === 'connected' ? "bg-emerald-100 border-emerald-200" : "bg-slate-200/60 border-slate-300"
+                                    inst.online ? "bg-emerald-100 border-emerald-200" : "bg-slate-200/60 border-slate-300"
                                 )}>
-                                    <Smartphone className={cn("w-4 h-4", inst.status === 'connected' ? 'text-emerald-700' : 'text-slate-500')} />
+                                    <Smartphone className={cn("w-4 h-4", inst.online ? 'text-emerald-700' : 'text-slate-500')} />
                                 </div>
                                 <div className="min-w-0">
                                     <div className="text-sm font-bold text-slate-900 truncate leading-tight">
@@ -70,15 +74,15 @@ export function WhatsAppStatus({ instances }: WhatsAppStatusProps) {
                                     <div className="flex items-center gap-1.5 mt-0.5">
                                         <div className={cn(
                                             "w-2 h-2 rounded-full shrink-0",
-                                            inst.status === 'connected' ? 'bg-emerald-500' :
+                                            inst.online ? 'bg-emerald-500' :
                                             inst.status === 'qr_code' ? 'bg-amber-500' : 'bg-slate-400'
                                         )} />
                                         <span className={cn(
                                             "text-[10px] font-extrabold leading-none",
-                                            inst.status === 'connected' ? 'text-emerald-700' :
+                                            inst.online ? 'text-emerald-700' :
                                             inst.status === 'qr_code' ? 'text-amber-700' : 'text-slate-500'
                                         )}>
-                                            {inst.status === 'connected' ? 'Online' : inst.status === 'qr_code' ? 'Aguardando QR' : 'Offline'}
+                                            {inst.online ? 'Funcionando' : inst.status === 'qr_code' ? 'Aguardando QR Code' : 'Fora do ar'}{inst.is_meta ? ' · API Oficial' : ''}
                                         </span>
                                     </div>
                                 </div>
@@ -87,12 +91,12 @@ export function WhatsAppStatus({ instances }: WhatsAppStatusProps) {
                             {/* Stats */}
                             <div className="grid grid-cols-2 gap-2">
                                 <div className="bg-white rounded-lg p-2.5 border border-slate-200/80">
-                                    <div className="text-[9px] uppercase font-bold text-slate-400 tracking-wider leading-none mb-1">Recebidas</div>
-                                    <div className="text-base font-black text-teal-600 leading-none">{inst.messages_received}</div>
+                                    <div className="text-[9px] uppercase font-bold text-slate-400 tracking-wider leading-none mb-1">Recebidas hoje</div>
+                                    <div className="text-base font-black text-teal-600 leading-none">{inst.received_today}</div>
                                 </div>
                                 <div className="bg-white rounded-lg p-2.5 border border-slate-200/80">
-                                    <div className="text-[9px] uppercase font-bold text-slate-400 tracking-wider leading-none mb-1">Enviadas</div>
-                                    <div className="text-base font-black text-emerald-600 leading-none">{inst.messages_sent}</div>
+                                    <div className="text-[9px] uppercase font-bold text-slate-400 tracking-wider leading-none mb-1">Enviadas hoje</div>
+                                    <div className="text-base font-black text-emerald-600 leading-none">{inst.sent_today}</div>
                                 </div>
                             </div>
                         </div>

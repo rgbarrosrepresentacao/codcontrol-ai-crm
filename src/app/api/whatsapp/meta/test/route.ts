@@ -52,6 +52,8 @@ export async function POST(request: NextRequest) {
             .from('whatsapp_instances')
             .update({
                 meta_status:    result.valid ? 'verified' : 'error',
+                // O resto do sistema (dashboard, disparos) olha o "status" do número.
+                status:         result.valid ? 'connected' : 'disconnected',
                 meta_last_error: result.error || null,
                 updated_at:     new Date().toISOString(),
             })

@@ -442,8 +442,6 @@ export default function CRMPage() {
             <div className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
             Processamento Ativo
           </div>
-          <div className="text-slate-300">|</div>
-          <div>Precisão: 94%</div>
         </div>
       </div>
     </div>

@@ -30,17 +30,55 @@ const axisStyle = {
   tick: { fill: '#64748B', fontSize: 11, fontWeight: 500 },
 };
 
-// ─── Chart 1: Volume de Mensagens (area) ────────────────────────────────────
+// Tamanho inicial evita o aviso "width(-1)" quando a página é montada no servidor.
+const INITIAL = { width: 320, height: 180 };
+
+const brl = (v: number) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+
+// ─── Vendas dos últimos 7 dias ──────────────────────────────────────────────
+export function SalesChart({ data }: { data: { label: string; pedidos: number; valor: number }[] }) {
+  const total = data.reduce((n, d) => n + d.valor, 0);
+  const count = data.reduce((n, d) => n + d.pedidos, 0);
+  return (
+    <div className="bg-white border border-slate-200/80 rounded-2xl p-5 shadow-sm flex flex-col justify-between">
+      <div className="mb-4 flex items-start justify-between gap-4">
+        <div>
+          <h3 className="font-bold text-base text-slate-900">Vendas dos últimos 7 dias</h3>
+          <p className="text-xs text-slate-500">Pedidos confirmados no WhatsApp (sem cancelados)</p>
+        </div>
+        <div className="text-right">
+          <div className="text-lg font-bold text-slate-900 leading-none">{brl(total)}</div>
+          <div className="text-xs text-slate-500 mt-1">{count} {count === 1 ? 'pedido' : 'pedidos'}</div>
+        </div>
+      </div>
+      <div className="h-[200px] w-full">
+        <ResponsiveContainer width="100%" height="100%" initialDimension={INITIAL}>
+          <BarChart data={data} margin={{ top: 4, right: 4, left: -20, bottom: 0 }}>
+            <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#F1F5F9" />
+            <XAxis dataKey="label" {...axisStyle} />
+            <YAxis {...axisStyle} allowDecimals={false} />
+            <Tooltip
+              {...tooltipStyle}
+              formatter={(v, _n, item) => [`${v} ${Number(v) === 1 ? 'pedido' : 'pedidos'} · ${brl(Number(item?.payload?.valor) || 0)}`, 'Vendas']}
+            />
+            <Bar dataKey="pedidos" fill="#10B981" radius={[6, 6, 0, 0]} barSize={28} />
+          </BarChart>
+        </ResponsiveContainer>
+      </div>
+    </div>
+  );
+}
+
+// ─── Mensagens por hora (hoje) ──────────────────────────────────────────────
 export function MessageVolumeChart({ data }: { data: { hour: string; count: number }[] }) {
   return (
     <div className="bg-white border border-slate-200/80 rounded-2xl p-5 shadow-sm flex flex-col justify-between">
       <div className="mb-4">
-        <p className="text-[10px] font-bold text-teal-600 uppercase tracking-widest mb-0.5">Hoje</p>
-        <h3 className="font-extrabold text-base text-slate-900">Volume de Mensagens</h3>
-        <p className="text-xs text-slate-500 font-medium">por hora do dia</p>
+        <h3 className="font-bold text-base text-slate-900">Mensagens por hora</h3>
+        <p className="text-xs text-slate-500">Recebidas e enviadas hoje</p>
       </div>
       <div className="h-[180px] w-full">
-        <ResponsiveContainer width="100%" height="100%">
+        <ResponsiveContainer width="100%" height="100%" initialDimension={INITIAL}>
           <AreaChart data={data} margin={{ top: 4, right: 4, left: -20, bottom: 0 }}>
             <defs>
               <linearGradient id="gradMsg" x1="0" y1="0" x2="0" y2="1">
@@ -50,8 +88,8 @@ export function MessageVolumeChart({ data }: { data: { hour: string; count: numb
             </defs>
             <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#F1F5F9" />
             <XAxis dataKey="hour" {...axisStyle} interval={3} />
-            <YAxis {...axisStyle} />
-            <Tooltip {...tooltipStyle} />
+            <YAxis {...axisStyle} allowDecimals={false} />
+            <Tooltip {...tooltipStyle} formatter={(v) => [v, 'Mensagens']} />
             <Area
               type="monotone"
               dataKey="count"
@@ -61,69 +99,6 @@ export function MessageVolumeChart({ data }: { data: { hour: string; count: numb
               activeDot={{ r: 5, stroke: '#14B8A6', strokeWidth: 2, fill: '#fff' }}
             />
           </AreaChart>
-        </ResponsiveContainer>
-      </div>
-    </div>
-  );
-}
-
-// ─── Chart 2: Conversas ao Longo do Dia (bar) ───────────────────────────────
-export function ConversationsChart({ data }: { data: { hour: string; count: number }[] }) {
-  return (
-    <div className="bg-white border border-slate-200/80 rounded-2xl p-5 shadow-sm flex flex-col justify-between">
-      <div className="mb-4">
-        <p className="text-[10px] font-bold text-purple-600 uppercase tracking-widest mb-0.5">Hoje</p>
-        <h3 className="font-extrabold text-base text-slate-900">Conversas Abertas</h3>
-        <p className="text-xs text-slate-500 font-medium">ao longo do dia</p>
-      </div>
-      <div className="h-[180px] w-full">
-        <ResponsiveContainer width="100%" height="100%">
-          <BarChart data={data} margin={{ top: 4, right: 4, left: -20, bottom: 0 }}>
-            <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#F1F5F9" />
-            <XAxis dataKey="hour" {...axisStyle} interval={3} />
-            <YAxis {...axisStyle} />
-            <Tooltip {...tooltipStyle} />
-            <Bar dataKey="count" fill="#7F56D9" radius={[4, 4, 0, 0]} barSize={12} />
-          </BarChart>
-        </ResponsiveContainer>
-      </div>
-    </div>
-  );
-}
-
-// ─── Chart 3: Recebidas vs Enviadas (bar comparison) ────────────────────────
-export function ComparisonChart({
-  data,
-}: {
-  data: { name: string; received: number; sent: number }[];
-}) {
-  return (
-    <div className="bg-white border border-slate-200/80 rounded-2xl p-5 shadow-sm flex flex-col justify-between">
-      <div className="flex items-start justify-between mb-4">
-        <div>
-          <p className="text-[10px] font-bold text-blue-600 uppercase tracking-widest mb-0.5">Comparativo</p>
-          <h3 className="font-extrabold text-base text-slate-900">Recebidas vs Enviadas</h3>
-          <p className="text-xs text-slate-500 font-medium">hoje e ontem</p>
-        </div>
-        <div className="flex items-center gap-4 text-[10px] font-bold text-slate-500 uppercase tracking-wider">
-          <span className="flex items-center gap-1.5">
-            <span className="w-2.5 h-2.5 rounded-full bg-teal-500" /> Recebidas
-          </span>
-          <span className="flex items-center gap-1.5">
-            <span className="w-2.5 h-2.5 rounded-full bg-blue-500" /> Enviadas
-          </span>
-        </div>
-      </div>
-      <div className="h-[180px] w-full">
-        <ResponsiveContainer width="100%" height="100%">
-          <BarChart data={data} margin={{ top: 4, right: 4, left: -20, bottom: 0 }} barGap={4}>
-            <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#F1F5F9" />
-            <XAxis dataKey="name" {...axisStyle} />
-            <YAxis {...axisStyle} />
-            <Tooltip {...tooltipStyle} />
-            <Bar dataKey="received" fill="#14B8A6" radius={[4, 4, 0, 0]} barSize={28} />
-            <Bar dataKey="sent" fill="#2E90FA" radius={[4, 4, 0, 0]} barSize={28} />
-          </BarChart>
         </ResponsiveContainer>
       </div>
     </div>

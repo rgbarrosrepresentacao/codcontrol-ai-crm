@@ -224,7 +224,7 @@ export default function ConhecimentoPage() {
                         <BookOpen className="w-6 h-6 text-primary" />Conhecimento da IA
                     </h1>
                     <p className="text-muted-foreground text-sm mt-1">
-                        Mídias que a Camila pode enviar automaticamente quando o cliente precisar
+                        Mídias que a sua atendente IA pode enviar automaticamente quando o cliente precisar
                     </p>
                 </div>
                 <button
@@ -418,7 +418,7 @@ export default function ConhecimentoPage() {
                     </div>
                     <h3 className="font-semibold text-foreground text-lg">Nenhuma mídia cadastrada ainda</h3>
                     <p className="text-sm text-muted-foreground mt-2 max-w-sm">
-                        Adicione fotos do produto, vídeos de depoimentos ou documentos para a Camila enviar automaticamente na hora certa.
+                        Adicione fotos do produto, vídeos de depoimentos ou documentos para a IA enviar automaticamente na hora certa.
                     </p>
                     <button
                         onClick={() => setShowForm(true)}

@@ -59,7 +59,7 @@ export default function IAPage() {
         benefits: '',
         prices: '',
         commonObjections: '',
-        sellerName: 'Camila',
+        sellerName: '',
         tone: 'Amigável e Vendedora'
     })
 

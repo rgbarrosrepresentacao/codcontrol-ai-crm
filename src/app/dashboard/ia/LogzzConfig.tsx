@@ -180,7 +180,7 @@ export default function LogzzConfig() {
             <div className="flex items-center justify-between p-4 bg-primary/5 border border-primary/10 rounded-xl">
                 <div>
                     <h4 className="text-sm font-semibold text-foreground">Gerar Pedidos Automaticamente</h4>
-                    <p className="text-[11px] text-muted-foreground">Quando a Camila fechar uma venda, o sistema criará o pedido na Logzz.</p>
+                    <p className="text-[11px] text-muted-foreground">Quando a IA fechar uma venda, o sistema criará o pedido na Logzz.</p>
                 </div>
                 <button 
                    onClick={() => setConfig({...config, is_active: !config.is_active})}
@@ -306,7 +306,7 @@ export default function LogzzConfig() {
             <div className="mt-6 p-4 bg-secondary/30 rounded-xl border border-border flex gap-3">
                 <Info className="w-5 h-5 text-primary shrink-0" />
                 <p className="text-[10px] text-muted-foreground leading-relaxed">
-                    <b>Como funciona:</b> Quando a Camila identificar que o cliente quer comprar o <b>[Nome no CRM]</b>, ela vai usar o <b>[Código Logzz]</b> correspondente para criar o pedido na sua conta Logzz. Se o preço for identificado na conversa, ele será usado; caso contrário, usaremos o preço do mapeamento.
+                    <b>Como funciona:</b> Quando a IA identificar que o cliente quer comprar o <b>[Nome no CRM]</b>, ela vai usar o <b>[Código Logzz]</b> correspondente para criar o pedido na sua conta Logzz. Se o preço for identificado na conversa, ele será usado; caso contrário, usaremos o preço do mapeamento.
                 </p>
             </div>
         </div>
