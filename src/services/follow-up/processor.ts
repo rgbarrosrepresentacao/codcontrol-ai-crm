@@ -1,5 +1,6 @@
 import { getSupabaseAdmin } from '@/lib/supabase-admin';
 import { FollowUpAIService } from './ai';
+import { followUpChannelSkip } from './channel';
 
 const MAX_ATTEMPTS_TO_PROCESS = 10;
 
@@ -119,8 +120,10 @@ export class FollowUpProcessor {
 
                     if (instErr || !instance) {
                         skipReason = 'Instância do WhatsApp não encontrada.';
-                    } else if (instance.provider_type !== 'EVOLUTION') {
-                        skipReason = `Instância não é do tipo Evolution (provedor: ${instance.provider_type}).`;
+                    } else {
+                        // Evolution ou Meta (Meta só dentro da janela de 24 h).
+                        const channelSkip = await followUpChannelSkip(supabase, instance, attempt.conversation_id, false);
+                        if (channelSkip) skipReason = channelSkip;
                     }
 
                     // 7. Obter a última mensagem para validações finais

@@ -3,6 +3,7 @@ import { getSupabaseAdmin } from '@/lib/supabase-admin';
 import { chatCompletion } from '@/lib/openai-chat';
 import crypto from 'crypto';
 import { validateMediaBuffer, sanitizeStoragePath } from '@/lib/media-validator';
+import { describeLocation } from '@/services/whatsapp/meta-normalize';
 
 export class ProcessorService {
     /**
@@ -12,8 +13,9 @@ export class ProcessorService {
         const messageData = body.data?.message;
         if (!messageData) return null;
 
-        // 1. Texto Direto
-        let text = messageData.conversation || messageData.extendedTextMessage?.text || messageData.imageMessage?.caption;
+        // 1. Texto Direto (a legenda da foto entra junto com a leitura da foto, no passo 3)
+        const caption: string | undefined = messageData.imageMessage?.caption || undefined;
+        let text = messageData.conversation || messageData.extendedTextMessage?.text;
         let audioUrl: string | undefined;
 
         // 2. Transcrição de Áudio
@@ -23,9 +25,10 @@ export class ProcessorService {
             audioUrl = result?.audioUrl;
         }
 
-        // 3. Vision (Análise de Imagem)
-        if (!text && messageData.imageMessage && openaiKey) {
-            text = await this.analyzeImage(body, instanceName, openaiKey);
+        // 3. Vision (Análise de Imagem). B14: foto com legenda também é lida (antes só a legenda).
+        if (!text && messageData.imageMessage) {
+            const seen = openaiKey ? await this.analyzeImage(body, instanceName, openaiKey) : null;
+            text = [caption, seen].filter(Boolean).join(' ') || null;
         }
 
         // 4. Fallbacks de Status
@@ -36,7 +39,7 @@ export class ProcessorService {
             else if (messageData.stickerMessage) text = '[Figurinha]';
             else if (messageData.documentMessage) text = '[Documento]';
             else if (messageData.contactMessage || messageData.contactsArrayMessage) text = '[Contato]';
-            else if (messageData.locationMessage) text = '[Localização]';
+            else if (messageData.locationMessage) text = describeLocation(messageData.locationMessage);
         }
 
         return { text: text || null, audioUrl };
@@ -123,16 +126,26 @@ export class ProcessorService {
 
     private static async analyzeImage(body: any, instanceName: string, openaiKey: string): Promise<string | null> {
         try {
-            const EVOLUTION_URL = process.env.EVOLUTION_API_URL || 'https://api.codcontrolpro.bond';
-            const mediaRes = await fetch(`${EVOLUTION_URL}/chat/getBase64FromMediaMessage/${instanceName}`, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json', 'apikey': process.env.EVOLUTION_API_KEY || '' },
-                body: JSON.stringify({ message: body.data, convertToMp4: false })
-            });
+            let base64Image: string | undefined;
+            if (body.provider === 'meta') {
+                // Meta: a foto já foi baixada pelo webhook e guardada no Storage.
+                const url = body.metaMediaUrl || body.data?.message?.imageMessage?.url;
+                if (!url) return null;
+                const imgRes = await fetch(url);
+                if (!imgRes.ok) return null;
+                base64Image = Buffer.from(await imgRes.arrayBuffer()).toString('base64');
+            } else {
+                const EVOLUTION_URL = process.env.EVOLUTION_API_URL || 'https://api.codcontrolpro.bond';
+                const mediaRes = await fetch(`${EVOLUTION_URL}/chat/getBase64FromMediaMessage/${instanceName}`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', 'apikey': process.env.EVOLUTION_API_KEY || '' },
+                    body: JSON.stringify({ message: body.data, convertToMp4: false })
+                });
 
-            if (!mediaRes.ok) return null;
-            const mediaData = await mediaRes.json();
-            const base64Image = mediaData.base64 || mediaData.base64Data || mediaData.data;
+                if (!mediaRes.ok) return null;
+                const mediaData = await mediaRes.json();
+                base64Image = mediaData.base64 || mediaData.base64Data || mediaData.data;
+            }
             if (!base64Image) return null;
 
             // ── Validação de tamanho de imagem recebida ──
@@ -153,8 +166,8 @@ export class ProcessorService {
 
             const visionResponse = await chatCompletion(openaiKey, {
                 messages: [
-                    { role: 'system', content: 'Você é um assistente de extração de dados. Extraia: Nome, CPF, Endereço e CEP.' },
-                    { role: 'user', content: [{ type: 'text', text: 'Extraia os dados:' }, { type: 'image_url', image_url: { url: `data:image/jpeg;base64,${base64Image}` } }] }
+                    { role: 'system', content: 'Uma cliente mandou esta foto no WhatsApp de uma loja. Descreva em 1 ou 2 frases curtas o que aparece. Se houver nome, CPF, endereço, CEP ou valores escritos, transcreva exatamente. Não invente nada que não esteja na foto.' },
+                    { role: 'user', content: [{ type: 'text', text: 'O que tem nesta foto?' }, { type: 'image_url', image_url: { url: `data:image/jpeg;base64,${base64Image}` } }] }
                 ],
                 maxTokens: 300,
             }, 30000); // 30s timeout

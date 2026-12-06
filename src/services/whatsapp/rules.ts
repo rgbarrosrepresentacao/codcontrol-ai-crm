@@ -301,3 +301,36 @@ export function shouldReplyWithAudio(o: {
     if (!o.audioEnabled || !o.customerSentAudio) return false;
     return !o.isOrderSummary && !o.orderJustRegistered;
 }
+
+/**
+ * Chave para comparar telefones do Brasil vindos de lugares diferentes: a Meta às vezes
+ * manda o celular sem o 9 da frente (55 31 8xxx-xxxx) e o cadastro tem com o 9.
+ * Fica DDI + DDD + 8 últimos dígitos. Fora do Brasil, só os dígitos.
+ */
+export function phoneKey(phone: string | null | undefined): string | null {
+    let d = (phone || '').split('@')[0].replace(/\D/g, '');
+    if (d.length === 10 || d.length === 11) d = `55${d}`;
+    if (d.length < 8) return null;
+    if (d.startsWith('55') && (d.length === 12 || d.length === 13)) return `55${d.slice(2, 4)}${d.slice(-8)}`;
+    return d;
+}
+
+/**
+ * Janela de atendimento da Meta: mensagem livre (sem modelo aprovado) só até 24 h depois
+ * da última mensagem da pessoa. Usa 23 h 30 de margem para não bater no limite.
+ */
+export function isWithinServiceWindow(lastInboundAt: string | Date | null | undefined, now: Date = new Date(), hours = 23.5): boolean {
+    if (!lastInboundAt) return false;
+    const t = new Date(lastInboundAt).getTime();
+    if (Number.isNaN(t)) return false;
+    return now.getTime() - t < hours * 3600 * 1000 && t <= now.getTime() + 60_000;
+}
+
+/**
+ * Texto para variável de modelo da Meta: uma linha só (a Meta recusa quebra de linha,
+ * tab e mais de 4 espaços seguidos) e no máximo `max` caracteres.
+ */
+export function toTemplateParam(text: string, max = 900): string {
+    const one = (text || '').replace(/\*/g, '').replace(/[\r\n\t]+/g, ' | ').replace(/\s{2,}/g, ' ').replace(/(\s\|\s)+/g, ' | ').trim();
+    return one.length > max ? `${one.slice(0, max - 1)}…` : one;
+}

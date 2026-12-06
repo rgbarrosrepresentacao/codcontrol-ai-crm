@@ -1,6 +1,7 @@
 import { createHash, randomUUID } from 'crypto'
 import { getSupabaseAdmin } from './supabase-admin'
 import { decrypt } from './crypto'
+import { GRAPH_API_BASE } from '@/lib/meta-graph'
 
 /**
  * Hash utility for Meta Conversions API (SHA-256)
@@ -133,7 +134,7 @@ export async function sendMetaCapiEvent(params: MetaCapiParams) {
         ...(params.testEventCode ? { test_event_code: params.testEventCode } : {})
     }
 
-    const url = `https://graph.facebook.com/v19.0/${params.pixelId}/events?access_token=${capiToken}`
+    const url = `${GRAPH_API_BASE}/${params.pixelId}/events?access_token=${capiToken}`
 
     let status: 'sent' | 'failed' = 'failed'
     let errorMessage: string | null = null

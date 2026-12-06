@@ -1,40 +1,134 @@
 import { evolutionApi } from '@/lib/evolution';
 import { getSupabaseAdmin } from '@/lib/supabase-admin';
-import { toWhatsAppJid } from '@/services/whatsapp/rules';
+import { toWhatsAppJid, phoneKey, isWithinServiceWindow, toTemplateParam } from '@/services/whatsapp/rules';
+import { MessageService } from '@/services/whatsapp/messages';
+import { MetaProvider, type MetaConfig } from '@/services/whatsapp/MetaProvider';
+
+/** Número que recebeu a mensagem da cliente (de onde o aviso sai primeiro). */
+export interface AlertChannel {
+    id: string;
+    user_id: string;
+    instance_name: string;
+    provider_type?: string | null;
+}
+
+/**
+ * Modelo aprovado da Meta usado quando não há outro jeito de avisar o dono.
+ * Criar na Central Meta: nome "aviso_crm", categoria Utilidade, idioma Português (BR),
+ * corpo: "Aviso do CRM: {{1}}".
+ */
+export const OWNER_ALERT_TEMPLATE = 'aviso_crm';
+
+async function sendViaEvolution(instanceName: string, ownerPhone: string, message: string): Promise<boolean> {
+    try {
+        const result = await evolutionApi.sendTextMessage(instanceName, toWhatsAppJid(ownerPhone), message);
+        return !!result?.key?.id;
+    } catch (err) {
+        console.error('[Notification] Erro da Evolution:', err instanceof Error ? err.message : err);
+        return false;
+    }
+}
+
+/** O dono mandou mensagem para este número da Meta nas últimas 23h30? (aí pode receber texto livre) */
+async function ownerWindowOpen(channel: AlertChannel, ownerPhone: string): Promise<boolean> {
+    const key = phoneKey(ownerPhone);
+    if (!key) return false;
+    const supabase = getSupabaseAdmin();
+    const { data: contacts } = await supabase
+        .from('contacts')
+        .select('id, phone')
+        .eq('user_id', channel.user_id)
+        .ilike('phone', `%${key.slice(-8)}`)
+        .limit(5);
+    const ids = (contacts || []).filter(c => phoneKey(c.phone) === key).map(c => c.id);
+    if (!ids.length) return false;
+    const { data: last } = await supabase
+        .from('messages')
+        .select('created_at')
+        .in('contact_id', ids)
+        .eq('instance_id', channel.id)
+        .eq('from_me', false)
+        .order('created_at', { ascending: false })
+        .limit(1)
+        .maybeSingle();
+    return isWithinServiceWindow(last?.created_at);
+}
+
+/**
+ * Entrega um aviso ao dono pelo caminho que funciona:
+ * 1. Número da Evolution: manda direto (como sempre foi).
+ * 2. Número da Meta: texto livre só se o dono falou com esse número nas últimas 24 h;
+ *    senão, outro número da Evolution conectado do mesmo dono;
+ *    senão, o modelo aprovado "aviso_crm".
+ * Nunca lança erro; devolve se algum caminho deu certo.
+ */
+async function deliverToOwner(channel: AlertChannel, ownerPhone: string, message: string, kind: string): Promise<boolean> {
+    if (channel.provider_type !== 'META') {
+        const ok = await sendViaEvolution(channel.instance_name, ownerPhone, message);
+        console.log(ok ? `[Notification] ✅ ${kind} enviado ao dono.` : `[Notification] ❌ Evolution não confirmou o envio (${kind}).`);
+        return ok;
+    }
+
+    const supabase = getSupabaseAdmin();
+    try {
+        if (await ownerWindowOpen(channel, ownerPhone)) {
+            const res = await MessageService.send(channel.id, toWhatsAppJid(ownerPhone), message);
+            if (res.success) {
+                console.log(`[Notification] ✅ ${kind} enviado ao dono pelo número da Meta (conversa aberta).`);
+                return true;
+            }
+        }
+
+        const { data: evo } = await supabase
+            .from('whatsapp_instances')
+            .select('instance_name')
+            .eq('user_id', channel.user_id)
+            .eq('provider_type', 'EVOLUTION')
+            .eq('status', 'connected')
+            .limit(1)
+            .maybeSingle();
+        if (evo?.instance_name && await sendViaEvolution(evo.instance_name, ownerPhone, message)) {
+            console.log(`[Notification] ✅ ${kind} enviado ao dono pelo número da Evolution (${evo.instance_name}).`);
+            return true;
+        }
+
+        const { data: meta } = await supabase
+            .from('whatsapp_instances')
+            .select('meta_config, meta_access_token_encrypted')
+            .eq('id', channel.id)
+            .maybeSingle();
+        if (meta?.meta_config && meta.meta_access_token_encrypted) {
+            const provider = new MetaProvider(meta.meta_config as MetaConfig, meta.meta_access_token_encrypted);
+            const res = await provider.sendTemplate(toWhatsAppJid(ownerPhone), OWNER_ALERT_TEMPLATE, 'pt_BR', [
+                { type: 'body', parameters: [{ type: 'text', text: toTemplateParam(message) }] },
+            ]);
+            if (res.success) {
+                console.log(`[Notification] ✅ ${kind} enviado ao dono pelo modelo "${OWNER_ALERT_TEMPLATE}".`);
+                return true;
+            }
+            console.error(`[Notification] ❌ ${kind} não saiu: sem conversa aberta, sem número da Evolution conectado e o modelo "${OWNER_ALERT_TEMPLATE}" falhou (${res.error}). Crie e aprove o modelo na Central Meta.`);
+        }
+    } catch (err) {
+        console.error(`[Notification] ❌ Erro ao enviar ${kind}:`, err instanceof Error ? err.message : err);
+    }
+    return false;
+}
 
 export class NotificationService {
     /**
      * Alerta curto ao dono da loja (pedido de atendente, opt-out). Nunca lança erro.
      */
-    static async sendOwnerAlert(instanceName: string, ownerPhone: string | null | undefined, title: string, customerPhone: string, customerName: string | null, customerText: string) {
+    static async sendOwnerAlert(channel: AlertChannel, ownerPhone: string | null | undefined, title: string, customerPhone: string, customerName: string | null, customerText: string) {
         if (!ownerPhone) return false;
-        try {
-            const remoteJid = toWhatsAppJid(ownerPhone);
-            const message = `⚠️ *${title}*\n\n👤 *Cliente:* ${customerName || 'Não informado'}\n📱 *WhatsApp:* ${customerPhone}\n💬 *Mensagem:* "${customerText.slice(0, 300)}"\n\nA IA foi pausada nesta conversa. Responda pelo chat do CRM.`;
-            await evolutionApi.sendTextMessage(instanceName, remoteJid, message);
-            return true;
-        } catch (err) {
-            console.error('[Notification] ❌ Erro ao enviar alerta ao dono:', err);
-            return false;
-        }
+        const message = `⚠️ *${title}*\n\n👤 *Cliente:* ${customerName || 'Não informado'}\n📱 *WhatsApp:* ${customerPhone}\n💬 *Mensagem:* "${customerText.slice(0, 300)}"\n\nA IA foi pausada nesta conversa. Responda pelo chat do CRM.`;
+        return deliverToOwner(channel, ownerPhone, message, 'Alerta ao dono');
     }
 
     /**
      * Envia o aviso de venda (texto já montado por formatSaleNotification) ao dono.
      * Nunca lança erro; devolve se o envio deu certo.
      */
-    static async sendSaleNotification(instanceName: string, message: string, ownerPhone: string, kind = 'Aviso de venda'): Promise<boolean> {
-        try {
-            const result = await evolutionApi.sendTextMessage(instanceName, toWhatsAppJid(ownerPhone), message);
-            if (!result?.key?.id) {
-                console.error(`[Notification] ❌ Evolution não confirmou o envio (${kind}).`);
-                return false;
-            }
-            console.log(`[Notification] ✅ ${kind} enviado ao dono.`);
-            return true;
-        } catch (err) {
-            console.error(`[Notification] ❌ Erro ao enviar ${kind}:`, err);
-            return false;
-        }
+    static async sendSaleNotification(channel: AlertChannel, message: string, ownerPhone: string, kind = 'Aviso de venda'): Promise<boolean> {
+        return deliverToOwner(channel, ownerPhone, message, kind);
     }
 }

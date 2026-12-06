@@ -5,8 +5,7 @@
  */
 import { decrypt } from '@/lib/crypto'
 
-const GRAPH_API_VERSION = 'v20.0'
-const GRAPH_API_BASE = `https://graph.facebook.com/${GRAPH_API_VERSION}`
+import { GRAPH_API_BASE } from '@/lib/meta-graph'
 
 export interface MetaConfig {
     waba_id: string
@@ -285,6 +284,38 @@ export class MetaProvider {
             const msg = error instanceof Error ? error.message : 'Erro interno'
             console.error(`[MetaProvider] Exceção no envio de template:`, msg)
             return { success: false, error: msg }
+        }
+    }
+
+    /**
+     * Marca a mensagem da cliente como lida (tique azul) e, se pedido, mostra "digitando…"
+     * até a resposta sair (a Meta apaga sozinha depois de ~25 s). Nunca lança erro.
+     */
+    async markAsRead(messageId: string, typing = true): Promise<boolean> {
+        try {
+            const body: Record<string, unknown> = {
+                messaging_product: 'whatsapp',
+                status: 'read',
+                message_id: messageId,
+            }
+            if (typing) body.typing_indicator = { type: 'text' }
+            const response = await fetch(`${GRAPH_API_BASE}/${this.phoneNumberId}/messages`, {
+                method: 'POST',
+                headers: {
+                    'Authorization': `Bearer ${this.accessToken}`,
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify(body),
+            })
+            if (!response.ok) {
+                const data = await response.json().catch(() => null)
+                console.warn(`[MetaProvider] Não marcou como lida: ${data?.error?.message || response.status}`)
+                return false
+            }
+            return true
+        } catch (error) {
+            console.warn('[MetaProvider] Exceção ao marcar como lida:', error instanceof Error ? error.message : error)
+            return false
         }
     }
 }

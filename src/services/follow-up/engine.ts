@@ -81,13 +81,13 @@ export class FollowUpEngine {
                     continue;
                 }
 
-                // 4. Buscar instâncias ativas do tipo EVOLUTION do usuário (Regra do Áudio: Somente Evolution)
+                // 4. Números do usuário que podem mandar lembrete: Evolution conectada ou API oficial da Meta
+                //    (na Meta, o envio confere a janela de 24 h antes de sair).
                 const { data: instances, error: instErr } = await supabase
                     .from('whatsapp_instances')
                     .select('id, instance_name')
                     .eq('user_id', userId)
-                    .eq('provider_type', 'EVOLUTION')
-                    .eq('status', 'connected');
+                    .or('and(provider_type.eq.EVOLUTION,status.eq.connected),provider_type.eq.META');
 
                 if (instErr) {
                     console.error(`[FOLLOWUP_ENGINE_ERROR] Erro ao buscar instâncias do usuário ${userId}:`, instErr.message);
@@ -95,7 +95,7 @@ export class FollowUpEngine {
                 }
 
                 if (!instances || instances.length === 0) {
-                    console.log(`[FOLLOWUP_ENGINE_SKIPPED] Usuário ${userId} não possui instâncias Evolution conectadas.`);
+                    console.log(`[FOLLOWUP_ENGINE_SKIPPED] Usuário ${userId} não possui número conectado (Evolution) nem API oficial da Meta.`);
                     continue;
                 }
 

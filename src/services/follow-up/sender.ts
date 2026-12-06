@@ -1,6 +1,7 @@
 import { getSupabaseAdmin } from '@/lib/supabase-admin';
 import { evolutionApi } from '@/lib/evolution';
 import { MessageService } from '@/services/whatsapp/messages';
+import { followUpChannelSkip } from './channel';
 
 const MAX_ATTEMPTS_TO_SEND = 10;
 
@@ -107,10 +108,10 @@ export class FollowUpSender {
 
                     if (instErr || !instance) {
                         skipReason = 'Instância do WhatsApp não encontrada.';
-                    } else if (instance.provider_type !== 'EVOLUTION') {
-                        skipReason = `Instância não é do tipo Evolution (provedor: ${instance.provider_type}).`;
-                    } else if (instance.status !== 'connected') {
-                        skipReason = `Instância do WhatsApp está desconectada (status: ${instance.status}).`;
+                    } else {
+                        // Evolution conectada, ou Meta dentro da janela de 24 h.
+                        const channelSkip = await followUpChannelSkip(supabase, instance, attempt.conversation_id, true);
+                        if (channelSkip) skipReason = channelSkip;
                     }
 
                     // 6. Revalidar última mensagem e respostas desde a geração da mensagem da IA
@@ -207,17 +208,23 @@ export class FollowUpSender {
                         continue;
                     }
 
-                    // 8. Enviar mensagem de verdade via Evolution API
+                    // 8. Enviar mensagem de verdade (Evolution direto; Meta pelo MessageService)
                     const targetJid = contact!.phone || contact!.whatsapp_id;
                     console.log(`[FOLLOWUP_SEND_ATTEMPT] [${correlationId}] Enviando tentativa #${attempt.attempt_number} para o contato ${targetJid}...`);
-                    
-                    const evoResult = await evolutionApi.sendTextMessage(
-                        instance!.instance_name,
-                        targetJid,
-                        attempt.generated_message!
-                    );
 
-                    const messageId = evoResult?.key?.id || evoResult?.messageId || `msg-${Math.random().toString(36).substring(2, 15)}`;
+                    let messageId: string;
+                    if (instance!.provider_type === 'META') {
+                        const metaResult = await MessageService.send(instance!.id, targetJid, attempt.generated_message!);
+                        if (!metaResult.success) throw new Error(`A Meta recusou o lembrete: ${metaResult.error || 'sem detalhe'}`);
+                        messageId = metaResult.messageId || `msg-${Math.random().toString(36).substring(2, 15)}`;
+                    } else {
+                        const evoResult = await evolutionApi.sendTextMessage(
+                            instance!.instance_name,
+                            targetJid,
+                            attempt.generated_message!
+                        );
+                        messageId = evoResult?.key?.id || evoResult?.messageId || `msg-${Math.random().toString(36).substring(2, 15)}`;
+                    }
                     console.log(`[FOLLOWUP_SEND_SUCCESS] [${correlationId}] Mensagem enviada com sucesso. ID no WhatsApp: ${messageId}`);
 
                     // 9. Registrar a mensagem no histórico de mensagens do CRM

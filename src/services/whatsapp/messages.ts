@@ -1,6 +1,6 @@
 import { getSupabaseAdmin } from '@/lib/supabase-admin';
 import { evolutionApi } from '@/lib/evolution';
-import { MetaProvider } from './MetaProvider';
+import { MetaProvider, type MetaConfig } from './MetaProvider';
 
 export class MessageService {
     /**
@@ -201,6 +201,27 @@ export class MessageService {
     }
 
     /**
+     * Meta: marca a mensagem da cliente como lida (tique azul) e mostra "digitando…".
+     * Na Evolution isso é feito pelo sendPresence. Nunca lança erro.
+     */
+    static async markMetaReadTyping(instanceId: string, incomingMessageId: string): Promise<void> {
+        if (!incomingMessageId || incomingMessageId.startsWith('FALLBACK_')) return;
+        try {
+            const supabase = getSupabaseAdmin();
+            const { data: instance } = await supabase
+                .from('whatsapp_instances')
+                .select('provider_type, meta_config, meta_access_token_encrypted')
+                .eq('id', instanceId)
+                .maybeSingle();
+            if (!instance || instance.provider_type !== 'META' || !instance.meta_access_token_encrypted) return;
+            const provider = new MetaProvider(instance.meta_config as MetaConfig, instance.meta_access_token_encrypted);
+            await provider.markAsRead(incomingMessageId, true);
+        } catch (err) {
+            console.warn('[MessageService.markMetaReadTyping] Falhou:', err instanceof Error ? err.message : err);
+        }
+    }
+
+    /**
      * Envia mensagem via provedor correto (Evolution ou Meta)
      * C3: Falhas de envio agora são tratadas explicitamente com log e marcação do contato.
      * C2 básico: Erro 131047 (janela 24h fechada) é identificado e registrado separadamente.
@@ -225,7 +246,7 @@ export class MessageService {
 
             if (!result.success) {
                 // C2 básico: Detectar erro de janela de 24h da Meta
-                const is24hWindowClosed = result.error?.includes('131047') || result.error?.includes('24') || false;
+                const is24hWindowClosed = /131047|re-engagement|24 ?hours?/i.test(result.error || '');
 
                 if (is24hWindowClosed) {
                     console.error(`[MessageService.send] ⛔ [META 131047] Janela de 24h fechada para ${remoteJid}. Mensagem NÃO enviada. Template necessário.`);

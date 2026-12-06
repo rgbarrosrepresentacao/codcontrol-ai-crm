@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { getSupabaseAdmin } from '@/lib/supabase-admin'
 import { MetaProvider } from '@/services/whatsapp/MetaProvider'
 import { decrypt } from '@/lib/crypto'
+import { GRAPH_API_BASE } from '@/lib/meta-graph'
 
 export const dynamic = 'force-dynamic'
 
@@ -188,7 +189,7 @@ export async function POST(req: NextRequest) {
                         if (rawToken && wabaId) {
                             console.log(`[OTP_SEND_META] Sincronizando templates diretamente da Meta Graph API para WABA ${wabaId}...`)
                             const metaTplRes = await fetch(
-                                `https://graph.facebook.com/v19.0/${wabaId}/message_templates?limit=100&access_token=${rawToken}`
+                                `${GRAPH_API_BASE}/${wabaId}/message_templates?limit=100&access_token=${rawToken}`
                             )
                             if (metaTplRes.ok) {
                                 const metaTplData = await metaTplRes.json()

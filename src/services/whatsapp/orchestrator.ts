@@ -156,6 +156,8 @@ async function handleWebhookLogic(body: any, correlationId: string, isRetry: boo
         instance = instData;
 
         const isMetaProvider = instance.provider_type === 'META';
+        // Avisos ao dono saem pelo caminho certo para cada tipo de número (ver NotificationService).
+        const alertChannel = { id: instance.id, user_id: instance.user_id, instance_name: instanceName, provider_type: instance.provider_type };
 
         const OPT_OUT_REGEX = /^(sair|parar|stop|cancelar|nao quero|não quero|descadastrar|remover|bloquear|chega|para|pare)\s*[!.]*$/i;
         if (OPT_OUT_REGEX.test(rawText.trim())) {
@@ -360,7 +362,7 @@ async function handleWebhookLogic(body: any, correlationId: string, isRetry: boo
             }
 
             await NotificationService.sendOwnerAlert(
-                instanceName,
+                alertChannel,
                 profile.notification_whatsapp,
                 optOutRequested ? 'Cliente pediu para parar de receber mensagens' : 'Cliente pediu para falar com uma pessoa',
                 phone,
@@ -820,7 +822,7 @@ async function handleWebhookLogic(body: any, correlationId: string, isRetry: boo
                     try {
                         if (profile.sale_notifications_enabled && profile.notification_whatsapp) {
                             const text = formatSaleNotification(order, phone, usedPromo, ORDERS_PAGE_URL);
-                            const sent = await NotificationService.sendSaleNotification(instanceName, text, profile.notification_whatsapp);
+                            const sent = await NotificationService.sendSaleNotification(alertChannel, text, profile.notification_whatsapp);
                             await OrderService.setNotificationStatus(saved.id, sent ? 'enviado' : 'falhou');
                         } else {
                             await OrderService.setNotificationStatus(saved.id, 'desligado');
@@ -870,6 +872,9 @@ async function handleWebhookLogic(body: any, correlationId: string, isRetry: boo
             return false;
         };
         if (!(await isStillLatest('antes de gerar a resposta'))) return;
+
+        // Meta: tique azul + "digitando…" enquanto a resposta é preparada (sem esperar).
+        if (isMetaProvider) void MessageService.markMetaReadTyping(instance.id, key.id);
 
         let funnelSummary = '';
         if (contact.current_funnel_id) {
@@ -1047,6 +1052,9 @@ async function handleWebhookLogic(body: any, correlationId: string, isRetry: boo
                 const chunkTypingTime = Math.min(Math.max(block.length * 20, 800), 3000); // P2.3: Reduzido delay de digitação
                 if (!isMetaProvider) {
                     await evolutionApi.sendPresence(instanceName, remoteJid, 'composing');
+                } else if (index > 0) {
+                    // Meta: o "digitando…" some quando o 1º balão sai; liga de novo para os próximos.
+                    void MessageService.markMetaReadTyping(instance.id, key.id);
                 }
                 await new Promise(r => setTimeout(r, chunkTypingTime));
                 const txtResult = await MessageService.send(instance.id, remoteJid, block.trim());
@@ -1236,7 +1244,7 @@ async function handleWebhookLogic(body: any, correlationId: string, isRetry: boo
                     if (profile.sale_notifications_enabled && profile.notification_whatsapp) {
                         const gateOrder = finalGate && 'order' in finalGate ? finalGate.order : null;
                         const alertText = formatOrderMismatchAlert(phone, gateOrder?.nome || contact.name || null, reason, chatPageUrl(contact.id), replyClaimsConfirmed);
-                        await NotificationService.sendSaleNotification(instanceName, alertText, profile.notification_whatsapp, 'Alerta de pedido não registrado');
+                        await NotificationService.sendSaleNotification(alertChannel, alertText, profile.notification_whatsapp, 'Alerta de pedido não registrado');
                     }
                 }
 
@@ -1246,7 +1254,7 @@ async function handleWebhookLogic(body: any, correlationId: string, isRetry: boo
                     console.log(`[ORDER_CHANGE] [${correlationId}] Cliente que já comprou pediu mudança | anotado no pedido=${noted}`);
                     if (profile.sale_notifications_enabled && profile.notification_whatsapp) {
                         const alertText = formatChangeRequestAlert(phone, contact.name || null, textMessage, chatPageUrl(contact.id));
-                        await NotificationService.sendSaleNotification(instanceName, alertText, profile.notification_whatsapp, 'Alerta de mudança no pedido');
+                        await NotificationService.sendSaleNotification(alertChannel, alertText, profile.notification_whatsapp, 'Alerta de mudança no pedido');
                     }
                 }
             } catch (err: any) {

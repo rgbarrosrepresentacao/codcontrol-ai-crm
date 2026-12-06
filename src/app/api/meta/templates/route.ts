@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { getSupabaseAdmin } from '@/lib/supabase-admin'
 import { createSupabaseServerClient } from '@/lib/supabase-server'
 import { decrypt } from '@/lib/crypto'
+import { GRAPH_API_BASE } from '@/lib/meta-graph'
 
 export const dynamic = 'force-dynamic'
 
@@ -91,7 +92,7 @@ export async function POST(req: NextRequest) {
 
         // 2. Buscar templates da API oficial da Meta
         const metaRes = await fetch(
-            `https://graph.facebook.com/v19.0/${wabaId}/message_templates?limit=100&access_token=${accessToken}`,
+            `${GRAPH_API_BASE}/${wabaId}/message_templates?limit=100&access_token=${accessToken}`,
             { next: { revalidate: 0 } }
         )
 

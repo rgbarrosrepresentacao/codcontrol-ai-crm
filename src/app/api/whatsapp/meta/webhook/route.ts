@@ -3,15 +3,33 @@ export const dynamic = 'force-dynamic'
  * Webhook da API Oficial da Meta — WhatsApp API Oficial (Admin Only)
  *
  * GET  → Validação do webhook (hub.verify_token + hub.challenge)
- * POST → Recebimento de mensagens normalizadas e passagem para o motor de IA
+ * POST → Mensagens recebidas (texto, áudio, foto, localização, documento, botão) viram jobs
+ *        no formato da Evolution; confirmações de entrega atualizam o status das mensagens.
  */
 import { NextRequest, NextResponse } from 'next/server'
 import crypto, { createHmac } from 'crypto'
 import { getSupabaseAdmin } from '@/lib/supabase-admin'
-import { createSupabaseServerClient } from '@/lib/supabase-server'
 import { decrypt } from '@/lib/crypto'
-import { processWebhook } from '@/services/whatsapp/orchestrator'
 import { safeEqual } from '@/services/whatsapp/rules'
+import { GRAPH_API_BASE } from '@/lib/meta-graph'
+import {
+    buildEvolutionLikeMessage, isStaleMetaMessage, metaMediaToDownload, metaStatusUpdate,
+    type MetaInbound, type MetaStatus,
+} from '@/services/whatsapp/meta-normalize'
+
+interface MetaWebhookPayload {
+    entry?: {
+        id?: string
+        changes?: {
+            value?: {
+                metadata?: { phone_number_id?: string }
+                statuses?: MetaStatus[]
+                messages?: MetaInbound[]
+                contacts?: { wa_id?: string; profile?: { name?: string } }[]
+            }
+        }[]
+    }[]
+}
 
 // ─── GET: Validação do Webhook pela Meta ──────────────────────────────────────
 export async function GET(request: NextRequest) {
@@ -21,11 +39,12 @@ export async function GET(request: NextRequest) {
     const token     = searchParams.get('hub.verify_token')
     const challenge = searchParams.get('hub.challenge')
 
-    console.log(`[Meta Webhook] Recebendo validação: mode=${mode}, token=${token}`)
+    // O código de verificação não vai para o registro do sistema.
+    console.log(`[Meta Webhook] Recebendo validação: mode=${mode}`)
 
     if (mode === 'subscribe' && token && challenge) {
         const supabase = getSupabaseAdmin()
-        
+
         const { data: instances, error } = await supabase
             .from('whatsapp_instances')
             .select('meta_config')
@@ -36,20 +55,65 @@ export async function GET(request: NextRequest) {
             return new Response('Internal Error', { status: 500 })
         }
 
-        const isValid = instances?.some(inst => (inst.meta_config as any)?.verify_token === token)
+        const isValid = instances?.some(inst => safeEqual((inst.meta_config as { verify_token?: string } | null)?.verify_token, token))
 
         if (isValid) {
-            console.log(`[Meta Webhook] Validação bem-sucedida para o token: ${token}`)
-            return new Response(challenge, { 
+            console.log('[Meta Webhook] Validação bem-sucedida.')
+            return new Response(challenge, {
                 status: 200,
                 headers: { 'Content-Type': 'text/plain' }
             })
         }
-        
-        console.warn(`[Meta Webhook] Token de verificação não encontrado ou inválido: ${token}`)
+
+        console.warn('[Meta Webhook] Código de verificação não confere com nenhum número cadastrado.')
     }
 
     return new Response('Forbidden', { status: 403 })
+}
+
+/** Baixa uma mídia da Meta e guarda no Storage. Devolve o endereço público ou '' se falhar. */
+async function downloadMetaMedia(mediaId: string, accessToken: string, folder: string, instanceName: string): Promise<string> {
+    const supabaseAdmin = getSupabaseAdmin()
+    const c1 = new AbortController()
+    const t1 = setTimeout(() => c1.abort(), 5000)
+    try {
+        const infoRes = await fetch(`${GRAPH_API_BASE}/${mediaId}`, {
+            headers: { 'Authorization': `Bearer ${accessToken}` },
+            signal: c1.signal,
+        })
+        const info = await infoRes.json()
+        if (!infoRes.ok || !info.url) {
+            console.error('[Meta Webhook] Falha ao obter URL de mídia da Meta:', info?.error?.message)
+            return ''
+        }
+        const c2 = new AbortController()
+        const t2 = setTimeout(() => c2.abort(), 10000)
+        try {
+            const fileRes = await fetch(info.url, { headers: { 'Authorization': `Bearer ${accessToken}` }, signal: c2.signal })
+            if (!fileRes.ok) {
+                console.error('[Meta Webhook] Falha ao baixar mídia da Meta')
+                return ''
+            }
+            const buffer = Buffer.from(await fileRes.arrayBuffer())
+            const mime = (info.mime_type as string | undefined)?.split(';')[0] || 'application/octet-stream'
+            const ext = mime.split('/')[1] || 'bin'
+            const fileName = `${folder}/${instanceName}/${crypto.randomUUID()}.${ext}`
+            const { error: upErr } = await supabaseAdmin.storage.from('chat-media').upload(fileName, buffer, { contentType: mime })
+            if (upErr) {
+                console.error('[Meta Webhook] Erro no upload para o Storage:', upErr)
+                return ''
+            }
+            return supabaseAdmin.storage.from('chat-media').getPublicUrl(fileName).data.publicUrl
+        } finally {
+            clearTimeout(t2)
+        }
+    } catch (err: unknown) {
+        const name = err instanceof Error ? err.name : ''
+        console.error(name === 'AbortError' ? '[Meta Webhook] ⏱️ Tempo esgotado ao baixar mídia da Meta' : '[Meta Webhook] Erro ao baixar mídia:', err instanceof Error ? err.message : err)
+        return ''
+    } finally {
+        clearTimeout(t1)
+    }
 }
 
 // ─── POST: Recebimento de Mensagens ──────────────────────────────────────────
@@ -57,7 +121,7 @@ export async function POST(request: NextRequest) {
     const rawBody = await request.text()
     const signature = request.headers.get('x-hub-signature-256')
 
-    let payload: any
+    let payload: MetaWebhookPayload
     try {
         payload = JSON.parse(rawBody)
     } catch {
@@ -66,13 +130,12 @@ export async function POST(request: NextRequest) {
 
     // 1. Identifica a instância pelo WABA ID para buscar o App Secret
     const wabaId = payload?.entry?.[0]?.id
-    
+
     if (!wabaId) {
         console.error('[Meta Webhook] WABA ID não encontrado no payload')
         return NextResponse.json({ error: 'WABA ID missing' }, { status: 400 })
     }
 
-    // Usamos o cliente administrativo para buscar o Secret
     const supabaseAdmin = getSupabaseAdmin()
 
     const { data: instance, error: dbError } = await supabaseAdmin
@@ -82,9 +145,15 @@ export async function POST(request: NextRequest) {
         .filter('meta_config->>waba_id', 'eq', wabaId)
         .maybeSingle()
 
-    if (dbError || !instance || !instance.meta_app_secret_encrypted) {
-        console.error(`[Meta Webhook] Instância ou Secret não encontrado para WABA: ${wabaId}`)
-        return NextResponse.json({ error: 'Instance not configured' }, { status: 404 })
+    if (dbError) {
+        console.error('[Meta Webhook] Erro ao buscar a instância:', dbError.message)
+        return NextResponse.json({ error: 'Internal error' }, { status: 500 })
+    }
+    if (!instance || !instance.meta_app_secret_encrypted) {
+        // Responde 200 para a Meta parar de reenviar: sem cadastro não há como responder,
+        // e os reenvios fariam a IA responder mensagens de dias atrás depois do cadastro.
+        console.warn(`[Meta Webhook] Conta do WhatsApp ${wabaId} não cadastrada no CRM. Aviso ignorado (cadastre o número em Admin → Meta API).`)
+        return NextResponse.json({ status: 'ignored', reason: 'instance_not_configured' })
     }
 
     // 2. Validação de segurança dinâmica: X-Hub-Signature-256
@@ -92,7 +161,6 @@ export async function POST(request: NextRequest) {
         const appSecret = decrypt(instance.meta_app_secret_encrypted)
 
         // P0.2: a Meta sempre assina os webhooks quando há App Secret.
-        // Requisição sem assinatura é rejeitada (antes passava sem verificação).
         if (!signature) {
             console.error('[Meta Webhook] Requisição sem X-Hub-Signature-256. Rejeitada.')
             return NextResponse.json({ error: 'Assinatura ausente' }, { status: 401 })
@@ -107,200 +175,142 @@ export async function POST(request: NextRequest) {
         return NextResponse.json({ error: 'Internal security error' }, { status: 500 })
     }
 
-    // 3. Normaliza e encaminha para o motor de IA
+    // 3. Percorre todos os avisos (a Meta pode mandar vários juntos)
     try {
-        const entry   = payload?.entry?.[0]
-        const changes = entry?.changes?.[0]
-        const value   = changes?.value
-
-        // Atualiza meta_last_webhook_at
-        const supabase = await createSupabaseServerClient()
-        const phoneNumberId = value?.metadata?.phone_number_id
-        if (phoneNumberId) {
-            await supabase
-                .from('whatsapp_instances')
-                .update({ meta_last_webhook_at: new Date().toISOString() })
-                .eq('provider_type', 'META')
-                .contains('meta_config', { phone_number_id: phoneNumberId })
-        }
-
-        // Ignora eventos que não são mensagens (status de leitura, etc.)
-        const messages = value?.messages
-        if (!messages || messages.length === 0) {
-            return NextResponse.json({ status: 'ok', reason: 'no_messages' })
-        }
-
-        // Processa cada mensagem recebida
-        for (const message of messages) {
-            if (message.type === 'reaction' || message.type === 'status') continue
-
-            // ── C2: Fallback obrigatório para provider_event_id ──
-            let providerEventId = message.id
-            if (!providerEventId) {
-                const remoteJid = `${message.from || ''}@s.whatsapp.net`
-                const timestamp = String(Date.now())
-                const payloadString = JSON.stringify(message)
-                const payloadHash = crypto.createHash('sha256').update(payloadString).digest('hex')
-
-                const rawString = `meta:${instance.instance_name}:messages.upsert:${remoteJid}:${timestamp}:${payloadHash}`
-                providerEventId = `FALLBACK_${crypto.createHash('sha256').update(rawString).digest('hex')}`
-                console.log(`[Meta Webhook] provider_event_id ausente. Gerado hash de fallback: ${providerEventId}`)
+        let accessToken: string | null = null
+        const getToken = () => {
+            if (accessToken === null) {
+                try { accessToken = instance.meta_access_token_encrypted ? decrypt(instance.meta_access_token_encrypted) : '' } catch { accessToken = '' }
             }
+            return accessToken
+        }
+        let jobsCreated = 0
 
-            let textContent = ''
-            let publicUrl = ''
-
-            // ── C4: Suporte a Áudio recebido pela Meta com Timeout de request ──
-            if (message.type === 'audio' || message.type === 'voice') {
-                const mediaId = message.audio?.id || message.voice?.id
-                console.log(`[Meta Webhook] 🎙️ Áudio recebido (media_id: ${mediaId}). Fazendo download e upload...`)
-
-                if (mediaId && instance.meta_access_token_encrypted) {
-                    // Passo 1: Obter URL temporária do arquivo de áudio com abort timeout curto (5s)
-                    const controller1 = new AbortController()
-                    const timeoutId1 = setTimeout(() => controller1.abort(), 5000)
-                    
-                    try {
-                        const accessToken = decrypt(instance.meta_access_token_encrypted)
-
-                        const mediaInfoRes = await fetch(
-                            `https://graph.facebook.com/v20.0/${mediaId}`,
-                            { 
-                                headers: { 'Authorization': `Bearer ${accessToken}` },
-                                signal: controller1.signal
-                            }
-                        )
-                        const mediaInfo = await mediaInfoRes.json()
-
-                        if (mediaInfoRes.ok && mediaInfo.url) {
-                            // Passo 2: Baixar o arquivo de áudio com abort timeout curto (8s)
-                            const controller2 = new AbortController()
-                            const timeoutId2 = setTimeout(() => controller2.abort(), 8000)
-
-                            try {
-                                const audioRes = await fetch(mediaInfo.url, {
-                                    headers: { 'Authorization': `Bearer ${accessToken}` },
-                                    signal: controller2.signal
-                                })
-
-                                if (audioRes.ok) {
-                                    const audioBuffer = await audioRes.arrayBuffer()
-                                    const fileBuffer = Buffer.from(audioBuffer)
-
-                                    // Passo 3: Upload para o Supabase Storage
-                                    const fileName = `received-audios/${instance.instance_name}/${crypto.randomUUID()}.${mediaInfo.mime_type?.split('/')[1] || 'ogg'}`
-                                    const { error: uploadError } = await supabaseAdmin.storage
-                                        .from('chat-media')
-                                        .upload(fileName, fileBuffer, { contentType: mediaInfo.mime_type || 'audio/ogg' })
-
-                                    if (!uploadError) {
-                                        const { data: storageData } = supabaseAdmin.storage
-                                            .from('chat-media')
-                                            .getPublicUrl(fileName)
-                                        publicUrl = storageData.publicUrl
-                                        console.log(`[Meta Webhook] Áudio salvo no Storage: ${publicUrl}`)
-                                    } else {
-                                        console.error('[Meta Webhook] Erro no upload para Supabase Storage:', uploadError)
-                                    }
-                                } else {
-                                    console.error('[Meta Webhook] Falha ao baixar áudio da Meta')
-                                }
-                            } finally {
-                                clearTimeout(timeoutId2)
-                            }
-                        } else {
-                            console.error('[Meta Webhook] Falha ao obter URL de mídia da Meta:', mediaInfo?.error?.message)
-                        }
-                    } catch (audioErr: any) {
-                        if (audioErr.name === 'AbortError') {
-                            console.error('[Meta Webhook] ⏱️ Timeout ao baixar mídia da Meta (Abortado)')
-                        } else {
-                            console.error('[Meta Webhook] Exceção ao baixar/upload de áudio:', audioErr)
-                        }
-                    } finally {
-                        clearTimeout(timeoutId1)
-                    }
-                } else {
-                    console.warn('[Meta Webhook] ⚠️ Áudio sem media_id ou token. Ignorando download.')
-                }
-            } else {
-                textContent = message.text?.body
-                    || message.interactive?.button_reply?.title
-                    || message.interactive?.list_reply?.title
-                    || ''
-            }
-
-            const wasAudio = message.type === 'audio' || message.type === 'voice'
-            if (!textContent && !wasAudio) {
-                console.log(`[Meta Webhook] Mensagem sem texto e sem áudio (tipo: ${message.type}). Ignorando.`)
+        for (const entry of payload?.entry || []) {
+            if (entry?.id !== wabaId) {
+                console.warn(`[Meta Webhook] Aviso de outra conta (${entry?.id}) no mesmo envio. Ignorado.`)
                 continue
             }
+            for (const change of entry?.changes || []) {
+                const value = change?.value
+                if (!value) continue
 
-            const remoteJid = `${message.from}@s.whatsapp.net`
-            const pushName = value?.contacts?.[0]?.profile?.name || message.from
-
-            const syntheticBody = {
-                event: 'messages.upsert',
-                instance: instance.instance_name,
-                provider: 'meta',
-                metaAudioUrl: publicUrl || undefined,
-                data: {
-                    key: {
-                        fromMe: false,
-                        remoteJid: remoteJid,
-                        id: providerEventId,
-                    },
-                    message: {
-                        conversation: textContent || undefined,
-                        ...(wasAudio && {
-                            audioMessage: {
-                                url: publicUrl
-                            },
-                            pttMessage: { url: publicUrl }
-                        }),
-                    },
-                    pushName: pushName,
-                    // Click-to-WhatsApp: a Meta envia o anúncio de origem em message.referral.
-                    ...(message.referral && { referral: message.referral }),
-                },
-            }
-
-            const correlationId = crypto.randomUUID()
-            console.log(`[Meta Webhook] [${correlationId}] Registrando job para MsgID: ${providerEventId}`)
-
-            const { error: insertError } = await supabaseAdmin
-                .from('webhook_jobs')
-                .insert({
-                    correlation_id: correlationId,
-                    provider: 'meta',
-                    instance_name: instance.instance_name,
-                    event_type: 'messages.upsert',
-                    provider_event_id: providerEventId,
-                    payload: syntheticBody,
-                    status: 'pending'
-                })
-
-            if (insertError) {
-                if (insertError.code === '23505') {
-                    console.log(`[WEBHOOK_DEDUP] [${correlationId}] Evento duplicado ignorado. MsgID: ${providerEventId}`)
-                } else {
-                    console.error(`[WEBHOOK_JOB_FAILED_CREATE] [${correlationId}] Erro ao registrar job no DB:`, insertError)
+                // Última mensagem recebida (aparece na tela da Meta API)
+                const phoneNumberId = value?.metadata?.phone_number_id
+                if (phoneNumberId) {
+                    await supabaseAdmin
+                        .from('whatsapp_instances')
+                        .update({ meta_last_webhook_at: new Date().toISOString() })
+                        .eq('provider_type', 'META')
+                        .contains('meta_config', { phone_number_id: phoneNumberId })
                 }
-            } else {
-                console.log(`[WEBHOOK_JOB_CREATED] [${correlationId}] Job registrado com sucesso. MsgID: ${providerEventId}`)
-                
-                // Trigger cron queue worker immediately in background (event-driven queue draining)
-                // Chamada interna (mesmo container, igual ao cron.mjs). O domínio público
-                // não é alcançável de dentro do container e fazia a resposta esperar o cron.
-                const origin = `http://127.0.0.1:${process.env.PORT || 3000}`;
-                fetch(`${origin}/api/cron/webhook-jobs`, {
-                    headers: {
-                        'Authorization': `Bearer ${process.env.CRON_SECRET}`
+
+                // 3a. Confirmações de entrega: entregue / lida / falhou
+                for (const st of value.statuses || []) {
+                    const upd = st?.id ? metaStatusUpdate(st) : null
+                    if (!upd) continue
+                    const { data: changed } = await supabaseAdmin
+                        .from('messages')
+                        .update({ status: upd.status })
+                        .eq('message_id', st.id as string)
+                        .in('status', upd.from)
+                        .select('id')
+                    if (upd.status === 'failed') {
+                        console.error(`[META_SEND_FAILED] A Meta não entregou a mensagem ${st.id}: ${upd.reason}${changed?.length ? ' (marcada como "falhou" no CRM)' : ''}`)
                     }
-                }).catch(err => {
-                    console.error('[WEBHOOK_TRIGGER_CRON_FAILED] Failed to trigger cron in background:', err.message);
-                });
+                }
+
+                // 3b. Mensagens da cliente
+                for (const message of value.messages || []) {
+                    if (isStaleMetaMessage(message.timestamp)) {
+                        console.warn(`[Meta Webhook] Mensagem com mais de 24 h (reenvio atrasado da Meta). Não respondida. MsgID: ${message.id}`)
+                        continue
+                    }
+
+                    let publicUrl = ''
+                    const media = metaMediaToDownload(message)
+                    if (media) {
+                        const token = getToken()
+                        if (token) {
+                            publicUrl = await downloadMetaMedia(media.id, token, media.kind === 'audio' ? 'received-audios' : 'received-images', instance.instance_name)
+                        } else {
+                            console.warn('[Meta Webhook] ⚠️ Mídia sem token de acesso. Download ignorado.')
+                        }
+                    }
+
+                    const normalized = buildEvolutionLikeMessage(message, publicUrl)
+                    if (!normalized) {
+                        console.log(`[Meta Webhook] Tipo de mensagem ignorado: ${message.type}`)
+                        continue
+                    }
+
+                    // ── C2: Fallback obrigatório para provider_event_id ──
+                    let providerEventId = message.id
+                    if (!providerEventId) {
+                        const rawString = `meta:${instance.instance_name}:messages.upsert:${message.from || ''}:${Date.now()}:${crypto.createHash('sha256').update(JSON.stringify(message)).digest('hex')}`
+                        providerEventId = `FALLBACK_${crypto.createHash('sha256').update(rawString).digest('hex')}`
+                        console.log(`[Meta Webhook] provider_event_id ausente. Gerado hash de fallback: ${providerEventId}`)
+                    }
+
+                    const remoteJid = `${message.from}@s.whatsapp.net`
+                    const pushName = value.contacts?.find(c => c?.wa_id === message.from)?.profile?.name
+                        || value?.contacts?.[0]?.profile?.name
+                        || message.from
+
+                    const syntheticBody = {
+                        event: 'messages.upsert',
+                        instance: instance.instance_name,
+                        provider: 'meta',
+                        metaAudioUrl: media?.kind === 'audio' ? publicUrl || undefined : undefined,
+                        metaMediaUrl: media?.kind === 'image' ? publicUrl || undefined : undefined,
+                        data: {
+                            key: {
+                                fromMe: false,
+                                remoteJid,
+                                id: providerEventId,
+                            },
+                            message: normalized,
+                            pushName,
+                            // Click-to-WhatsApp: a Meta envia o anúncio de origem em message.referral.
+                            ...(message.referral ? { referral: message.referral } : {}),
+                        },
+                    }
+
+                    const correlationId = crypto.randomUUID()
+                    const { error: insertError } = await supabaseAdmin
+                        .from('webhook_jobs')
+                        .insert({
+                            correlation_id: correlationId,
+                            provider: 'meta',
+                            instance_name: instance.instance_name,
+                            event_type: 'messages.upsert',
+                            provider_event_id: providerEventId,
+                            payload: syntheticBody,
+                            status: 'pending'
+                        })
+
+                    if (insertError) {
+                        if (insertError.code === '23505') {
+                            console.log(`[WEBHOOK_DEDUP] [${correlationId}] Evento duplicado ignorado. MsgID: ${providerEventId}`)
+                        } else {
+                            console.error(`[WEBHOOK_JOB_FAILED_CREATE] [${correlationId}] Erro ao registrar job no DB:`, insertError)
+                        }
+                    } else {
+                        jobsCreated++
+                        console.log(`[WEBHOOK_JOB_CREATED] [${correlationId}] Job registrado (Meta, ${message.type}). MsgID: ${providerEventId}`)
+                    }
+                }
             }
+        }
+
+        if (jobsCreated > 0) {
+            // Dispara a fila na hora (mesmo container, igual ao cron.mjs).
+            const origin = `http://127.0.0.1:${process.env.PORT || 3000}`
+            fetch(`${origin}/api/cron/webhook-jobs`, {
+                headers: { 'Authorization': `Bearer ${process.env.CRON_SECRET}` }
+            }).catch(err => {
+                console.error('[WEBHOOK_TRIGGER_CRON_FAILED] Failed to trigger cron in background:', err.message)
+            })
         }
 
         return NextResponse.json({ status: 'ok' })
@@ -310,4 +320,3 @@ export async function POST(request: NextRequest) {
         return NextResponse.json({ error: msg }, { status: 500 })
     }
 }
-

@@ -2,6 +2,7 @@ export const dynamic = 'force-dynamic'
 import { NextRequest, NextResponse } from 'next/server'
 import { createSupabaseServerClient } from '@/lib/supabase-server'
 import { decrypt } from '@/lib/crypto'
+import { GRAPH_API_BASE } from '@/lib/meta-graph'
 
 export async function POST(req: NextRequest) {
     try {
@@ -53,7 +54,7 @@ export async function POST(req: NextRequest) {
             ...(settings.test_event_code ? { test_event_code: settings.test_event_code } : {})
         }
 
-        const url = `https://graph.facebook.com/v19.0/${settings.pixel_id}/events?access_token=${capiToken}`
+        const url = `${GRAPH_API_BASE}/${settings.pixel_id}/events?access_token=${capiToken}`
 
         const response = await fetch(url, {
             method: 'POST',

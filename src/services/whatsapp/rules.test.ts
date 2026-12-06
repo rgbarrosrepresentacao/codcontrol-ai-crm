@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import {
     buildDedupKeys, shouldPauseAI, sanitizeClassifierTag, canClassifierOverwrite,
     isOptOut, isHumanRequest, buildDateTimeContext, extractAdContext, formatOriginSource,
-    resolveContactName, resolveContactStatus, safeEqual, getRawText, shouldReplyWithAudio,
+    resolveContactName, resolveContactStatus, safeEqual, getRawText, shouldReplyWithAudio, phoneKey, isWithinServiceWindow, toTemplateParam,
 } from './rules';
 
 describe('buildDedupKeys (B4)', () => {
@@ -205,5 +205,28 @@ describe('áudio ou texto na resposta', () => {
     it('resumo e confirmação do pedido sempre em texto (teste de 06/12 mandou o resumo em áudio)', () => {
         expect(shouldReplyWithAudio({ ...base, isOrderSummary: true })).toBe(false);
         expect(shouldReplyWithAudio({ ...base, orderJustRegistered: true })).toBe(false);
+    });
+});
+
+describe('avisos e janela da Meta', () => {
+    it('reconhece o mesmo celular com e sem o 9 da frente', () => {
+        expect(phoneKey('5531988887777')).toBe(phoneKey('553188887777'));
+        expect(phoneKey('(31) 98888-7777')).toBe('553188887777');
+        expect(phoneKey('553188887777@s.whatsapp.net')).toBe('553188887777');
+        expect(phoneKey('5531988887777')).not.toBe(phoneKey('5521988887777'));
+        expect(phoneKey('123')).toBeNull();
+    });
+    it('janela de atendimento: até 23h30 depois da última mensagem da pessoa', () => {
+        const now = new Date('2026-12-06T18:00:00Z');
+        expect(isWithinServiceWindow('2026-12-06T10:00:00Z', now)).toBe(true);
+        expect(isWithinServiceWindow('2026-12-05T18:10:00Z', now)).toBe(false);
+        expect(isWithinServiceWindow(null, now)).toBe(false);
+    });
+    it('texto do modelo da Meta vai numa linha só', () => {
+        const t = toTemplateParam('🎯 *NOVA VENDA*\n\n📦 Produto: Body\n\tValor:    R$ 89');
+        expect(t).not.toMatch(/[\n\t]/);
+        expect(t).not.toMatch(/\s{2,}/);
+        expect(t).not.toContain('*');
+        expect(toTemplateParam('x'.repeat(2000)).length).toBeLessThanOrEqual(900);
     });
 });
