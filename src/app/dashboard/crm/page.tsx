@@ -18,8 +18,6 @@ import {
   RefreshCcw,
   Sparkles,
   Zap,
-  Target,
-  BrainCircuit,
   Settings2,
   Lock,
   MessageCircle,
@@ -34,6 +32,7 @@ import {
 } from 'lucide-react'
 import { toast } from 'sonner'
 import KanbanView from './KanbanView'
+import { PageShell, PageHeader, cardClass, buttonClass } from '@/components/ui/page'
 
 import { useRouter } from 'next/navigation'
 
@@ -180,73 +179,52 @@ export default function CRMPage() {
   }), [leads])
 
   return (
-    <div className="p-4 sm:p-8 space-y-8 animate-in fade-in duration-500">
-      {/* Header com Stats Pro */}
-      <div className="flex flex-col md:flex-row md:items-end justify-between gap-6">
-        <div className="space-y-2">
-          <h1 className="text-3xl font-black text-slate-900 flex items-center gap-3 tracking-tight">
-            <Target className="w-8 h-8 text-primary" />
-            CRM Inteligente
-          </h1>
-          <p className="text-slate-500 max-w-lg">
-            Gestão avançada de leads com análise preditiva por IA e fluxos de automação.
-          </p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-3">
-          <button
-            onClick={analyzeLeads}
-            disabled={isRefreshing}
-            className="flex items-center gap-2 px-4 py-2.5 bg-primary hover:bg-primary/90 disabled:opacity-50 text-white rounded-xl font-bold transition-all shadow-md shadow-primary/20 active:scale-95 text-sm"
-          >
-            {isRefreshing ? (
-              <RefreshCcw className="w-4 h-4 animate-spin" />
-            ) : (
-              <Sparkles className="w-4 h-4 text-white" />
-            )}
-            Escanear com IA
+    <PageShell wide>
+      <PageHeader
+        title="CRM"
+        description="Todos os seus contatos, separados pela etapa da venda. A IA marca cada um conforme a conversa."
+        actions={<>
+          <button onClick={analyzeLeads} disabled={isRefreshing} className={buttonClass.primary}>
+            {isRefreshing ? <RefreshCcw className="w-4 h-4 animate-spin" /> : <Sparkles className="w-4 h-4" />}
+            Reclassificar com IA
           </button>
-          
-          <button
-            onClick={exportLeads}
-            className="flex items-center gap-2 px-4 py-2.5 bg-white hover:bg-slate-50 text-slate-700 rounded-xl font-semibold transition-all border border-slate-200 active:scale-95 shadow-sm text-sm"
-          >
+          <button onClick={exportLeads} className={buttonClass.secondary}>
             <Download className="w-4 h-4 text-slate-500" />
             Exportar
           </button>
-        </div>
-      </div>
+        </>}
+      />
 
       {/* Cards de Métricas */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <MetricCard 
-          label="Total de Leads" 
+          label="Contatos" 
           value={stats.total} 
-          icon={<Users className="w-5 h-5 text-blue-600" />}
+          icon={<Users />}
           color="blue"
         />
         <MetricCard 
-          label="Leads Quentes" 
+          label="Quentes" 
           value={stats.hot} 
-          icon={<Zap className="w-5 h-5 text-orange-600" />}
+          icon={<Zap />}
           color="orange"
         />
         <MetricCard 
-          label="Aguardando Resposta" 
+          label="Esperando resposta" 
           value={stats.waiting} 
-          icon={<Clock className="w-5 h-5 text-purple-600" />}
+          icon={<Clock />}
           color="purple"
         />
         <MetricCard 
-          label="Conversões" 
+          label="Compraram" 
           value={stats.converted} 
-          icon={<TrendingUp className="w-5 h-5 text-emerald-600" />}
+          icon={<TrendingUp />}
           color="emerald"
         />
       </div>
 
       {/* Toolbar de Filtros */}
-      <div className="bg-white border border-slate-200 p-4 rounded-2xl flex flex-col md:flex-row items-center justify-between gap-4 shadow-sm">
+      <div className={`${cardClass} p-3 flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3`}>
         <div className="relative w-full md:w-96">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
           <input
@@ -254,32 +232,32 @@ export default function CRMPage() {
             placeholder="Buscar por nome ou WhatsApp..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full pl-10 pr-4 py-2 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-primary/40 focus:border-primary outline-none transition-all placeholder:text-slate-400 text-slate-900 text-sm"
+            className="w-full pl-10 pr-4 h-9 bg-slate-50 border border-slate-200 rounded-lg focus:bg-white focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 outline-none transition-all placeholder:text-slate-400 text-slate-900 text-sm"
           />
         </div>
 
         <div className="flex items-center gap-3 w-full md:w-auto">
-          <div className="flex items-center bg-slate-100 p-1 rounded-xl border border-slate-200">
+          <div className="flex items-center bg-slate-100 p-0.5 rounded-lg">
             <button
               onClick={() => setViewMode('kanban')}
-              className={`flex items-center gap-2 px-4 py-1.5 rounded-lg text-sm font-semibold transition-all ${
+              className={`flex items-center gap-2 px-3 h-8 rounded-md text-sm font-medium transition-colors ${
                 viewMode === 'kanban' 
-                ? 'bg-white text-slate-900 shadow-sm font-bold border border-slate-200' 
+                ? 'bg-white text-slate-900 shadow-sm' 
                 : 'text-slate-600 hover:text-slate-900'
               }`}
             >
-              <LayoutGrid className="w-4 h-4 text-primary" />
-              Kanban
+              <LayoutGrid className="w-4 h-4 text-emerald-600" />
+              Etapas
             </button>
             <button
               onClick={() => setViewMode('list')}
-              className={`flex items-center gap-2 px-4 py-1.5 rounded-lg text-sm font-semibold transition-all ${
+              className={`flex items-center gap-2 px-3 h-8 rounded-md text-sm font-medium transition-colors ${
                 viewMode === 'list' 
-                ? 'bg-white text-slate-900 shadow-sm font-bold border border-slate-200' 
+                ? 'bg-white text-slate-900 shadow-sm' 
                 : 'text-slate-600 hover:text-slate-900'
               }`}
             >
-              <ListIcon className="w-4 h-4 text-primary" />
+              <ListIcon className="w-4 h-4 text-emerald-600" />
               Lista
             </button>
           </div>
@@ -287,9 +265,9 @@ export default function CRMPage() {
           <select
             value={filterTag}
             onChange={(e) => setFilterTag(e.target.value)}
-            className="px-4 py-2 bg-white text-slate-900 border border-slate-200 rounded-xl focus:ring-2 focus:ring-primary/40 focus:border-primary outline-none transition-all text-sm cursor-pointer shadow-sm"
+            className="px-3 h-9 flex-1 md:flex-none bg-white text-slate-900 border border-slate-200 rounded-lg focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 outline-none text-sm cursor-pointer"
           >
-            <option value="all" className="bg-white text-slate-900">Todas as Tags</option>
+            <option value="all" className="bg-white text-slate-900">Todas as etapas</option>
             <option value="NOVO" className="bg-white text-slate-900">Novo</option>
             <option value="AGUARDANDO_RESPOSTA" className="bg-white text-slate-900">Aguardando Resposta</option>
             <option value="INTERESSADO" className="bg-white text-slate-900">Interessado</option>
@@ -307,22 +285,22 @@ export default function CRMPage() {
         {loading ? (
           <div className="flex items-center justify-center h-64">
             <div className="flex flex-col items-center gap-3">
-              <RefreshCcw className="w-8 h-8 text-blue-500 animate-spin" />
-              <p className="text-gray-400 animate-pulse">Sincronizando seus leads...</p>
+              <RefreshCcw className="w-6 h-6 text-emerald-600 animate-spin" />
+              <p className="text-slate-400 text-sm">Carregando contatos...</p>
             </div>
           </div>
         ) : viewMode === 'kanban' ? (
           <KanbanView leads={filteredLeads} onRefresh={fetchLeads} />
         ) : (
-          <div className="bg-white border border-slate-200 rounded-2xl overflow-hidden overflow-x-auto shadow-sm">
+          <div className={`${cardClass} overflow-hidden overflow-x-auto`}>
             <table className="w-full text-left border-collapse">
               <thead>
                 <tr className="bg-slate-50 border-b border-slate-200">
-                  <th className="p-4 text-xs font-bold text-slate-600 uppercase tracking-wider">Lead</th>
-                  <th className="p-4 text-xs font-bold text-slate-600 uppercase tracking-wider">Status/Tag</th>
-                  <th className="p-4 text-xs font-bold text-slate-600 uppercase tracking-wider">Última Mensagem</th>
-                  <th className="p-4 text-xs font-bold text-slate-600 uppercase tracking-wider">Data</th>
-                  <th className="p-4 text-xs font-bold text-slate-600 uppercase tracking-wider">Ações</th>
+                  <th className="px-4 py-3 text-xs font-medium text-slate-500">Contato</th>
+                  <th className="px-4 py-3 text-xs font-medium text-slate-500">Etapa</th>
+                  <th className="px-4 py-3 text-xs font-medium text-slate-500">Última mensagem</th>
+                  <th className="px-4 py-3 text-xs font-medium text-slate-500">Data</th>
+                  <th className="px-4 py-3 text-xs font-medium text-slate-500">Ações</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
@@ -330,11 +308,11 @@ export default function CRMPage() {
                   <tr key={lead.id} className="hover:bg-slate-50 transition-colors group">
                     <td className="p-4">
                       <div className="flex items-center gap-3">
-                        <div className="w-10 h-10 rounded-full bg-teal-50 border border-teal-200 flex items-center justify-center group-hover:border-primary transition-all">
-                          <User className="w-5 h-5 text-primary" />
+                        <div className="w-10 h-10 rounded-full bg-emerald-50 flex items-center justify-center shrink-0">
+                          <User className="w-[18px] h-[18px] text-emerald-600" />
                         </div>
                         <div>
-                          <p className="font-bold text-slate-900 group-hover:text-primary transition-colors">{lead.name}</p>
+                          <p className="font-medium text-slate-900 group-hover:text-emerald-700 transition-colors">{lead.name}</p>
                           <p className="text-xs text-slate-500 font-medium">{lead.whatsapp_id.replace('@s.whatsapp.net', '')}</p>
                         </div>
                       </div>
@@ -352,7 +330,7 @@ export default function CRMPage() {
                         <p className="text-xs text-slate-900 font-semibold">
                           {lead.last_message_at ? new Date(lead.last_message_at).toLocaleDateString('pt-BR') : '-'}
                         </p>
-                        <p className="text-[10px] text-slate-400 uppercase font-medium">
+                        <p className="text-xs text-slate-400">
                           {lead.last_message_at ? new Date(lead.last_message_at).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : ''}
                         </p>
                       </div>
@@ -419,79 +397,54 @@ export default function CRMPage() {
         )}
       </div>
 
-       {/* Banner de Feedback IA */}
-       <div className="bg-gradient-to-r from-teal-500/10 via-blue-500/10 to-teal-500/10 border border-teal-200/60 rounded-2xl p-6 flex flex-col md:flex-row items-center gap-6 overflow-hidden relative group shadow-sm">
-        <div className="absolute top-0 right-0 p-4 opacity-10 group-hover:opacity-20 transition-opacity">
-          <BrainCircuit className="w-24 h-24 text-teal-600" />
-        </div>
-        
-        <div className="bg-teal-100 p-4 rounded-full border border-teal-200">
-          <Sparkles className="w-8 h-8 text-teal-600" />
-        </div>
-
-        <div className="flex-1 space-y-2 text-center md:text-left">
-          <h3 className="text-lg font-bold text-slate-900">Análise Preditiva v1.6.0</h3>
-          <p className="text-sm text-slate-600 max-w-2xl font-medium">
-            Nossa IA classifica automaticamente seus leads baseada na intenção das mensagens. 
-            Isso permite que você foque onde há maior probabilidade de fechamento.
-          </p>
-        </div>
-
-        <div className="flex items-center gap-4 text-xs font-semibold text-slate-500">
-          <div className="flex items-center gap-2">
-            <div className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-            Processamento Ativo
-          </div>
-        </div>
-      </div>
-    </div>
+    </PageShell>
   )
 }
 
 function MetricCard({ label, value, icon, color }: { label: string, value: number, icon: React.ReactNode, color: string }) {
   const colors: Record<string, string> = {
-    blue: 'bg-blue-50 border-blue-200 text-blue-600',
-    orange: 'bg-orange-50 border-orange-200 text-orange-600',
-    purple: 'bg-purple-50 border-purple-200 text-purple-600',
-    emerald: 'bg-emerald-50 border-emerald-200 text-emerald-600'
+    blue: 'bg-sky-50 border-sky-100 text-sky-600',
+    orange: 'bg-orange-50 border-orange-100 text-orange-600',
+    purple: 'bg-violet-50 border-violet-100 text-violet-600',
+    emerald: 'bg-emerald-50 border-emerald-100 text-emerald-600'
   }
 
   return (
-    <div className="p-6 rounded-2xl border border-slate-200 bg-white shadow-sm hover:shadow-md transition-all duration-300 relative overflow-hidden group">
-      <div className="flex items-center gap-3 mb-3">
-        <div className={`p-2 rounded-xl border ${colors[color]}`}>
+    <div className={`${cardClass} p-4 sm:p-5`}>
+      <div className="flex items-center gap-2.5 mb-3">
+        <div className={`w-8 h-8 rounded-lg border flex items-center justify-center [&>svg]:w-4 [&>svg]:h-4 ${colors[color]}`}>
           {icon}
         </div>
-        <span className="text-xs font-semibold text-slate-500">{label}</span>
+        <span className="text-[13px] font-medium text-slate-600">{label}</span>
       </div>
-      <div className="text-3xl font-black text-slate-900 tabular-nums">{value}</div>
+      <div className="text-2xl sm:text-[28px] font-semibold text-slate-900 tracking-tight tabular-nums">{value}</div>
     </div>
   )
 }
 
 function TagBadge({ tag }: { tag: string }) {
   const configs: Record<string, { label: string, color: string }> = {
-    'NOVO': { label: 'Novo', color: 'bg-blue-500/10 text-blue-400 border-blue-500/20' },
-    'QUENTE': { label: 'Quente', color: 'bg-orange-500/10 text-orange-400 border-orange-500/20' },
-    'INTERESSADO': { label: 'Interessado', color: 'bg-amber-500/10 text-amber-400 border-amber-500/20' },
-    'CONVERTIDO': { label: 'Convertido', color: 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20' },
-    'FECHADO': { label: 'Fechado', color: 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20' },
-    'AGUARDANDO_RESPOSTA': { label: 'Aguardando', color: 'bg-purple-500/10 text-purple-400 border-purple-500/20' },
-    'LEAD_FRIO': { label: 'Lead Frio', color: 'bg-cyan-500/10 text-cyan-400 border-cyan-500/20' },
-    'PERDIDO': { label: 'Perdido', color: 'bg-gray-500/10 text-gray-400 border-gray-500/20' },
-    'HUMANO': { label: 'Humano', color: 'bg-rose-500/10 text-rose-400 border-rose-500/20' },
-    'OPT_OUT': { label: 'Não quer msgs', color: 'bg-gray-500/10 text-gray-500 border-gray-500/20' },
-    'SEM_COBERTURA': { label: 'Fora da área de entrega', color: 'bg-orange-500/10 text-orange-600 border-orange-500/20' },
-    'ATENCAO': { label: 'Atenção', color: 'bg-rose-500/10 text-rose-500 border-rose-500/20' },
-    'COMPRADOR': { label: 'Comprador', color: 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20' },
-    'MORNO': { label: 'Morno', color: 'bg-yellow-500/10 text-yellow-500 border-yellow-500/20' },
-    'FRIO': { label: 'Frio', color: 'bg-cyan-500/10 text-cyan-400 border-cyan-500/20' }
+    'NOVO': { label: 'Novo', color: 'bg-blue-50 text-blue-700 border-blue-200' },
+    'QUENTE': { label: 'Quente', color: 'bg-orange-50 text-orange-700 border-orange-200' },
+    'INTERESSADO': { label: 'Interessado', color: 'bg-amber-50 text-amber-700 border-amber-200' },
+    'CONVERTIDO': { label: 'Convertido', color: 'bg-emerald-50 text-emerald-700 border-emerald-200' },
+    'FECHADO': { label: 'Fechado', color: 'bg-emerald-50 text-emerald-700 border-emerald-200' },
+    'AGUARDANDO_RESPOSTA': { label: 'Aguardando', color: 'bg-purple-50 text-purple-700 border-purple-200' },
+    'LEAD_FRIO': { label: 'Lead Frio', color: 'bg-cyan-50 text-cyan-700 border-cyan-200' },
+    'PERDIDO': { label: 'Perdido', color: 'bg-gray-50 text-gray-700 border-gray-200' },
+    'HUMANO': { label: 'Humano', color: 'bg-rose-50 text-rose-700 border-rose-200' },
+    'OPT_OUT': { label: 'Não quer msgs', color: 'bg-gray-50 text-gray-700 border-gray-200' },
+    'SEM_COBERTURA': { label: 'Fora da área de entrega', color: 'bg-orange-50 text-orange-700 border-orange-200' },
+    'ATENCAO': { label: 'Atenção', color: 'bg-rose-50 text-rose-700 border-rose-200' },
+    'COMPRADOR': { label: 'Comprador', color: 'bg-emerald-50 text-emerald-700 border-emerald-200' },
+    'MORNO': { label: 'Morno', color: 'bg-yellow-50 text-yellow-700 border-yellow-200' },
+    'FRIO': { label: 'Frio', color: 'bg-cyan-50 text-cyan-700 border-cyan-200' }
   }
 
   const config = configs[tag] || configs['NOVO']
 
   return (
-    <span className={`px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider border ${config.color}`}>
+    <span className={`px-2 py-0.5 rounded-md text-xs font-medium border whitespace-nowrap ${config.color}`}>
       {config.label}
     </span>
   )

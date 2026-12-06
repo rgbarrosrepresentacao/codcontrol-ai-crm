@@ -156,16 +156,16 @@ export default function KanbanView({ leads, onRefresh }: KanbanViewProps) {
 
 
     return (
-        <div className="flex gap-4 overflow-x-auto pb-6 h-[calc(100vh-280px)] min-h-[500px] scrollbar-thin scrollbar-thumb-primary/20">
+        <div className="flex gap-4 overflow-x-auto pb-6 h-[calc(100vh-280px)] min-h-[500px] scrollbar-thin scrollbar-thumb-slate-200">
             {STAGES.map((stage) => (
                 <div key={stage.id} className="flex-shrink-0 w-80 flex flex-col gap-3">
                     {/* Header da Coluna */}
                     <div className={cn(
-                        "p-3 rounded-xl border flex items-center justify-between font-bold text-xs sticky top-0 z-10 backdrop-blur-md bg-white shadow-sm border-slate-200",
+                        "px-3 h-10 rounded-lg border flex items-center justify-between text-[13px] sticky top-0 z-10 bg-white border-slate-200",
                         stage.color
                     )}>
-                        <span className="text-slate-900 font-extrabold">{stage.label}</span>
-                        <span className="bg-slate-100 text-slate-700 px-2 py-0.5 rounded-full border border-slate-200 font-black">
+                        <span className="text-slate-900 font-medium">{stage.label}</span>
+                        <span className="bg-slate-100 text-slate-600 px-2 py-0.5 rounded-md text-xs font-medium tabular-nums">
                             {columns[stage.id]?.length || 0}
                         </span>
                     </div>
@@ -188,7 +188,7 @@ export default function KanbanView({ leads, onRefresh }: KanbanViewProps) {
                                     draggable
                                     onDragStart={(e) => onDragStart(e, lead.id)}
                                     className={cn(
-                                        "w-full bg-white border rounded-xl p-4 text-left transition-all hover:scale-[1.02] hover:border-primary/40 shadow-sm group relative overflow-hidden cursor-grab active:cursor-grabbing",
+                                        "w-full bg-white border rounded-xl p-4 text-left transition-all hover:border-emerald-300 shadow-[0_1px_2px_rgba(16,24,40,0.04)] group relative overflow-hidden cursor-grab active:cursor-grabbing",
                                         urgency === 'critical' && "border-rose-200 bg-rose-50/40",
                                         urgency === 'warning' && "border-amber-200 bg-amber-50/40",
                                         urgency === 'normal' && "border-slate-200 bg-white"
@@ -202,7 +202,7 @@ export default function KanbanView({ leads, onRefresh }: KanbanViewProps) {
                                     )} />
 
                                     <div className="flex justify-between items-start mb-2">
-                                        <span className="font-bold text-sm text-slate-900 truncate max-w-[150px]">
+                                        <span className="font-medium text-sm text-slate-900 truncate max-w-[150px]">
                                             {displayName}
                                         </span>
                                         <div className="flex items-center gap-2">
@@ -211,7 +211,7 @@ export default function KanbanView({ leads, onRefresh }: KanbanViewProps) {
                                                     e.stopPropagation()
                                                     deleteLead(lead)
                                                 }}
-                                                className="p-1.5 rounded-lg bg-rose-50 text-rose-600 opacity-0 group-hover:opacity-100 hover:bg-rose-100 transition-all border border-rose-200"
+                                                className="p-1.5 rounded-lg bg-rose-50 text-rose-600 md:opacity-0 md:group-hover:opacity-100 hover:bg-rose-100 transition-all border border-rose-200"
                                                 title="Excluir Contato"
                                             >
                                                 <Trash2 className="w-3 h-3" />
@@ -221,7 +221,7 @@ export default function KanbanView({ leads, onRefresh }: KanbanViewProps) {
                                                     e.stopPropagation()
                                                     router.push(`/dashboard/chat?contactId=${lead.id}`)
                                                 }}
-                                                className="p-1.5 rounded-lg bg-teal-50 text-teal-700 opacity-0 group-hover:opacity-100 hover:bg-teal-100 transition-all font-bold border border-teal-200"
+                                                className="p-1.5 rounded-lg bg-emerald-50 text-emerald-700 md:opacity-0 md:group-hover:opacity-100 hover:bg-emerald-100 transition-all font-bold border border-emerald-200"
                                                 title="Ir para o Chat"
                                             >
                                                 <MessageCircle className="w-3 h-3" />
@@ -235,7 +235,7 @@ export default function KanbanView({ leads, onRefresh }: KanbanViewProps) {
                                                     "p-1.5 rounded-lg transition-all border",
                                                     lead.ai_tag === 'HUMANO' 
                                                     ? "bg-amber-50 text-amber-700 border-amber-200" 
-                                                    : "bg-blue-50 text-blue-600 border-blue-200 opacity-0 group-hover:opacity-100"
+                                                    : "bg-blue-50 text-blue-600 border-blue-200 md:opacity-0 md:group-hover:opacity-100"
                                                 )}
                                                 title={lead.ai_tag === 'HUMANO' ? 'Devolver para IA' : 'Assumir Atendimento'}
                                             >
@@ -246,12 +246,12 @@ export default function KanbanView({ leads, onRefresh }: KanbanViewProps) {
                                                     e.stopPropagation()
                                                     setSelectedLead(lead)
                                                 }}
-                                                className="p-1.5 rounded-lg bg-slate-100 text-slate-600 opacity-0 group-hover:opacity-100 hover:bg-slate-200 transition-all border border-slate-200"
+                                                className="p-1.5 rounded-lg bg-slate-100 text-slate-600 md:opacity-0 md:group-hover:opacity-100 hover:bg-slate-200 transition-all border border-slate-200"
                                                 title="Mover Manualmente"
                                             >
                                                 <ChevronRight className="w-3 h-3" />
                                             </button>
-                                            <div className="flex items-center gap-1 text-[10px] whitespace-nowrap text-slate-500 font-semibold">
+                                            <div className="flex items-center gap-1 text-xs whitespace-nowrap text-slate-500">
                                                 <Clock className="w-3 h-3 text-slate-400" />
                                                 {getTimeDiff(lead.last_message_at)}
                                             </div>
@@ -262,7 +262,7 @@ export default function KanbanView({ leads, onRefresh }: KanbanViewProps) {
                                     {/* Info de Inteligência */}
                                     <div className="space-y-2">
                                         {lead.ai_last_action && (
-                                            <div className="text-[10px] text-primary/80 flex items-center gap-1 bg-primary/5 px-2 py-1 rounded-md border border-primary/10">
+                                            <div className="text-xs text-slate-600 flex items-center gap-1.5 bg-slate-50 px-2 py-1 rounded-md">
                                                 <Bot className="w-3 h-3" />
                                                 <span className="truncate">{lead.ai_last_action}</span>
                                             </div>
@@ -272,34 +272,34 @@ export default function KanbanView({ leads, onRefresh }: KanbanViewProps) {
                                             <div className="flex items-center gap-3">
                                                 {/* Temperatura */}
                                                 <div className={cn(
-                                                    "flex items-center gap-1 px-2 py-0.5 rounded-full border text-[9px] font-black uppercase",
-                                                    lead.lead_temperature && lead.lead_temperature > 70 ? "bg-orange-500/10 border-orange-500/30 text-orange-500" : "bg-blue-500/10 border-blue-500/30 text-blue-400"
+                                                    "flex items-center gap-1 px-1.5 py-0.5 rounded-md border text-xs font-medium",
+                                                    lead.lead_temperature && lead.lead_temperature > 70 ? "bg-orange-50 border-orange-200 text-orange-700" : "bg-sky-50 border-sky-200 text-sky-700"
                                                 )}>
                                                     <Flame className="w-3 h-3" />
                                                     {lead.lead_temperature && lead.lead_temperature > 70 ? 'Quente' : 'Morno'}
                                                 </div>
 
                                                 {lead.phone && (
-                                                    <span className="text-[10px] text-muted-foreground flex items-center gap-1">
+                                                    <span className="text-xs text-slate-400 flex items-center gap-1">
                                                         <Phone className="w-2.5 h-2.5" />
                                                         {lead.phone.slice(-4)}
                                                     </span>
                                                 )}
                                             </div>
                                             
-                                            <ChevronRight className="w-4 h-4 text-muted-foreground group-hover:text-foreground transition-colors" />
+                                            <ChevronRight className="w-4 h-4 text-slate-300 group-hover:text-slate-600 transition-colors" />
                                         </div>
                                     </div>
                                     
                                     {/* Overlay de Resgate no Modo Caça */}
                                     {stage.id === 'AGUARDANDO' && (
-                                        <div className="mt-3 pt-3 border-t border-border/50 flex justify-end">
+                                        <div className="mt-3 pt-3 border-t border-slate-100 flex justify-end">
                                             <button 
                                                 onClick={(e) => {
                                                     e.stopPropagation()
                                                     router.push(`/dashboard/chat?contactId=${lead.id}`)
                                                 }}
-                                                className="text-[9px] font-bold text-primary flex items-center gap-1 hover:underline cursor-pointer"
+                                                className="text-xs font-medium text-emerald-700 flex items-center gap-1 hover:underline cursor-pointer"
                                             >
                                                 <AlertCircle className="w-3 h-3" />
                                                 Resgatar agora
@@ -310,8 +310,8 @@ export default function KanbanView({ leads, onRefresh }: KanbanViewProps) {
                             )
                         })}
                         {columns[stage.id]?.length === 0 && (
-                            <div className="py-8 text-center border-2 border-dashed border-border/20 rounded-xl">
-                                <span className="text-[10px] text-muted-foreground/50 italic">Vazio</span>
+                            <div className="py-8 text-center border border-dashed border-slate-200 rounded-lg">
+                                <span className="text-xs text-slate-400">Nenhum contato</span>
                             </div>
                         )}
                     </div>
@@ -320,58 +320,58 @@ export default function KanbanView({ leads, onRefresh }: KanbanViewProps) {
 
             {/* Modal de Movimentação */}
             {selectedLead && (
-                <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-background/80 backdrop-blur-sm">
-                    <div className="w-full max-w-sm bg-secondary border border-border rounded-2xl shadow-2xl overflow-hidden animate-in fade-in zoom-in duration-200">
-                        <div className="p-4 border-b border-border flex items-center justify-between bg-muted/50">
+                <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-sm">
+                    <div className="w-full max-w-sm bg-white border border-slate-200 rounded-xl shadow-xl overflow-hidden animate-in fade-in zoom-in duration-200">
+                        <div className="px-4 py-3 border-b border-slate-100 flex items-center justify-between">
                             <div>
-                                <h3 className="font-bold text-sm">Mover Contato</h3>
-                                <p className="text-[10px] text-muted-foreground uppercase tracking-wider font-bold">
+                                <h3 className="font-semibold text-sm text-slate-900">Mover contato</h3>
+                                <p className="text-xs text-slate-500">
                                     {selectedLead.name || selectedLead.push_name || selectedLead.phone}
                                 </p>
                             </div>
                             <button 
                                 onClick={() => setSelectedLead(null)} 
-                                className="p-1.5 rounded-lg hover:bg-background/80 text-muted-foreground transition-colors"
+                                className="p-1.5 rounded-lg hover:bg-slate-100 text-slate-400 transition-colors"
                             >
                                 <X className="w-4 h-4" />
                             </button>
                         </div>
 
-                        <div className="p-3 flex flex-col gap-1.5 max-h-[400px] overflow-y-auto scrollbar-thin scrollbar-thumb-primary/20">
-                            <p className="text-[10px] text-muted-foreground px-2 mb-1 uppercase font-bold">Selecione a nova etapa:</p>
+                        <div className="p-3 flex flex-col gap-1.5 max-h-[400px] overflow-y-auto scrollbar-thin scrollbar-thumb-slate-200">
+                            <p className="text-xs text-slate-500 px-1 mb-1">Escolha a nova etapa:</p>
                             {STAGES.map((s) => (
                                     <button
                                         key={s.id}
                                         onClick={() => moveLeadToStage(selectedLead, s.id)}
                                         className={cn(
-                                            "flex items-center justify-between p-3 rounded-xl border text-sm transition-all hover:scale-[1.01] hover:shadow-md",
+                                            "flex items-center justify-between px-3 h-10 rounded-lg border text-sm transition-colors",
                                             mapTagToStage(selectedLead.ai_tag) === s.id 
-                                            ? "border-primary bg-primary/10 text-primary ring-1 ring-primary/20" 
-                                            : "border-border bg-background hover:border-primary/50 text-foreground"
+                                            ? "border-emerald-500 bg-emerald-50 text-emerald-700" 
+                                            : "border-slate-200 bg-white hover:border-emerald-300 text-slate-700"
                                         )}
                                     >
                                         <span className="font-medium">{s.label}</span>
                                         {mapTagToStage(selectedLead.ai_tag) === s.id && (
-                                            <div className="w-2 h-2 rounded-full bg-primary animate-pulse" />
+                                            <div className="w-2 h-2 rounded-full bg-emerald-500" />
                                         )}
                                     </button>
 
                             ))}
                         </div>
 
-                        <div className="p-3 bg-muted/30 border-t border-border flex gap-2">
+                        <div className="p-3 border-t border-slate-100 flex gap-2">
                            <button 
                                 onClick={() => setSelectedLead(null)} 
-                                className="flex-1 py-2 text-xs font-bold rounded-xl border border-border bg-background hover:bg-secondary transition-all"
+                                className="flex-1 h-9 text-sm font-medium rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 transition-colors"
                             >
                                 Cancelar
                             </button>
                             <button 
                                 onClick={() => router.push(`/dashboard/chat?contactId=${selectedLead.id}`)} 
-                                className="flex-1 py-2 text-xs font-bold rounded-xl bg-primary text-primary-foreground hover:opacity-90 transition-all flex items-center justify-center gap-2"
+                                className="flex-1 h-9 text-sm font-medium rounded-lg bg-emerald-600 text-white hover:bg-emerald-700 transition-colors flex items-center justify-center gap-2"
                             >
                                 <MessageCircle className="w-3 h-3" />
-                                Abrir Chat
+                                Abrir conversa
                             </button>
                         </div>
                     </div>

@@ -108,7 +108,7 @@ export default function CentralMetaPage() {
                         <div className="p-2 rounded-xl bg-purple-500/10 border border-purple-500/20">
                             <Building2 className="w-5 h-5 text-purple-600" />
                         </div>
-                        <h1 className="text-2xl font-bold text-slate-900">Central Meta</h1>
+                        <h1 className="text-2xl font-semibold text-slate-900 tracking-tight">Central Meta</h1>
                         <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-purple-500/10 text-purple-600 border border-purple-500/20">PRO</span>
                     </div>
                     <p className="text-slate-500 text-sm mt-1 ml-11">Gerencie sua conta da API Oficial do WhatsApp Business</p>
@@ -127,7 +127,7 @@ export default function CentralMetaPage() {
             </div>
 
             {/* Tabs */}
-            <div className="flex items-center gap-1 p-1 bg-slate-100 border border-slate-200 rounded-2xl w-fit overflow-x-auto">
+            <div className="flex items-center gap-1 p-1 bg-slate-100 border border-slate-200 rounded-xl w-fit overflow-x-auto">
                 {TABS.map(tab => (
                     <button
                         key={tab.id}

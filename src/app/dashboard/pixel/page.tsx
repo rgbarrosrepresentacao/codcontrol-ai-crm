@@ -57,9 +57,9 @@ function StatusBadge({ status }: { status: ConversionEvent['status'] }) {
 
 function StatCard({ label, value, sub, color }: { label: string; value: string | number; sub?: string; color: string }) {
     return (
-        <div className={cn('rounded-2xl border p-5 space-y-2 relative overflow-hidden', color)}>
-            <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground">{label}</p>
-            <p className="text-3xl font-black text-foreground">{value}</p>
+        <div className={cn('rounded-xl border p-5 space-y-2 relative overflow-hidden', color)}>
+            <p className="text-xs font-bold text-muted-foreground">{label}</p>
+            <p className="text-2xl font-semibold text-foreground">{value}</p>
             {sub && <p className="text-xs text-muted-foreground">{sub}</p>}
             <div className="absolute -right-4 -bottom-4 w-20 h-20 rounded-full bg-current opacity-5" />
         </div>
@@ -182,11 +182,11 @@ export default function PixelConversionsPage() {
             <div className="flex items-start justify-between gap-4">
                 <div>
                     <div className="flex items-center gap-3 mb-2">
-                        <div className="w-10 h-10 rounded-2xl bg-blue-500/20 flex items-center justify-center border border-blue-500/30">
+                        <div className="w-10 h-10 rounded-xl bg-blue-500/20 flex items-center justify-center border border-blue-500/30">
                             <Facebook className="w-5 h-5 text-blue-400" />
                         </div>
                         <div>
-                            <h1 className="text-2xl font-black text-foreground tracking-tight">Pixel & Conversões</h1>
+                            <h1 className="text-2xl font-semibold text-foreground tracking-tight">Pixel & Conversões</h1>
                             <p className="text-sm text-muted-foreground">Meta Conversions API — rastreamento de vendas</p>
                         </div>
                     </div>
@@ -204,7 +204,7 @@ export default function PixelConversionsPage() {
             </div>
 
             {/* Tabs */}
-            <div className="flex gap-1 bg-secondary/40 p-1 rounded-2xl border border-border/40 w-fit">
+            <div className="flex gap-1 bg-secondary/40 p-1 rounded-xl border border-border/40 w-fit">
                 {tabs.map(tab => (
                     <button
                         key={tab.id}
@@ -233,7 +233,7 @@ export default function PixelConversionsPage() {
                     </div>
 
                     {/* Recent events preview */}
-                    <div className="bg-card border border-border rounded-2xl overflow-hidden">
+                    <div className="bg-card border border-border rounded-xl overflow-hidden">
                         <div className="px-5 py-4 border-b border-border flex items-center justify-between">
                             <h2 className="font-bold text-sm flex items-center gap-2">
                                 <Activity className="w-4 h-4 text-primary" />
@@ -275,7 +275,7 @@ export default function PixelConversionsPage() {
 
                     {/* Info box */}
                     {!hasConfig && (
-                        <div className="flex items-start gap-3 p-4 rounded-2xl bg-blue-500/5 border border-blue-500/20">
+                        <div className="flex items-start gap-3 p-4 rounded-xl bg-blue-500/5 border border-blue-500/20">
                             <Info className="w-5 h-5 text-blue-400 flex-shrink-0 mt-0.5" />
                             <div>
                                 <p className="text-sm font-semibold text-blue-300">Configure seu Pixel para começar</p>
@@ -294,7 +294,7 @@ export default function PixelConversionsPage() {
             {/* ── Config Tab ── */}
             {activeTab === 'config' && (
                 <div className="max-w-2xl space-y-6">
-                    <div className="bg-card border border-border rounded-2xl p-6 space-y-5">
+                    <div className="bg-card border border-border rounded-xl p-6 space-y-5">
                         <div className="flex items-center gap-3 mb-2">
                             <div className="w-8 h-8 rounded-xl bg-blue-500/20 flex items-center justify-center border border-blue-500/30">
                                 <Facebook className="w-4 h-4 text-blue-400" />
@@ -307,7 +307,7 @@ export default function PixelConversionsPage() {
 
                         {/* Pixel ID */}
                         <div className="space-y-1.5">
-                            <label className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">Pixel ID</label>
+                            <label className="text-[11px] font-bold text-muted-foreground">Pixel ID</label>
                             <input
                                 value={settings.pixelId}
                                 onChange={e => setSettings(s => ({ ...s, pixelId: e.target.value }))}
@@ -319,7 +319,7 @@ export default function PixelConversionsPage() {
 
                         {/* Access Token CAPI */}
                         <div className="space-y-1.5">
-                            <label className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
+                            <label className="text-[11px] font-bold text-muted-foreground flex items-center gap-1.5">
                                 <Shield className="w-3 h-3 text-emerald-400" /> Access Token CAPI
                             </label>
                             <div className="relative">
@@ -344,7 +344,7 @@ export default function PixelConversionsPage() {
 
                         {/* Test Event Code */}
                         <div className="space-y-1.5">
-                            <label className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+                            <label className="text-[11px] font-bold text-muted-foreground">
                                 Test Event Code <span className="text-muted-foreground/40 font-normal">(opcional)</span>
                             </label>
                             <input
@@ -402,7 +402,7 @@ export default function PixelConversionsPage() {
                     </div>
 
                     {/* Security note */}
-                    <div className="flex items-start gap-3 p-4 rounded-2xl bg-emerald-500/5 border border-emerald-500/15">
+                    <div className="flex items-start gap-3 p-4 rounded-xl bg-emerald-500/5 border border-emerald-500/15">
                         <Shield className="w-5 h-5 text-emerald-400 flex-shrink-0 mt-0.5" />
                         <div className="text-xs text-emerald-400/80 space-y-1">
                             <p className="font-bold text-emerald-400">Segurança & Privacidade</p>
@@ -419,7 +419,7 @@ export default function PixelConversionsPage() {
             {activeTab === 'eventos' && (
                 <div className="space-y-4">
                     <div className="flex items-center justify-between">
-                        <h2 className="font-bold text-sm text-muted-foreground uppercase tracking-wider">Log de Eventos CAPI</h2>
+                        <h2 className="font-bold text-sm text-muted-foreground">Log de Eventos CAPI</h2>
                         <button
                             onClick={loadEvents}
                             disabled={loadingEvents}
@@ -435,7 +435,7 @@ export default function PixelConversionsPage() {
                             <Loader2 className="w-8 h-8 animate-spin text-primary" />
                         </div>
                     ) : events.length === 0 ? (
-                        <div className="flex flex-col items-center justify-center py-20 text-muted-foreground gap-4 bg-card border border-border rounded-2xl">
+                        <div className="flex flex-col items-center justify-center py-20 text-muted-foreground gap-4 bg-card border border-border rounded-xl">
                             <Activity className="w-12 h-12 opacity-20" />
                             <div className="text-center">
                                 <p className="font-semibold text-foreground/60">Nenhum evento registrado</p>
@@ -443,7 +443,7 @@ export default function PixelConversionsPage() {
                             </div>
                         </div>
                     ) : (
-                        <div className="bg-card border border-border rounded-2xl overflow-hidden">
+                        <div className="bg-card border border-border rounded-xl overflow-hidden">
                             <div className="divide-y divide-border/40">
                                 {events.map(evt => (
                                     <div key={evt.id} className="group">
@@ -453,7 +453,7 @@ export default function PixelConversionsPage() {
                                         >
                                             {/* Event type dot */}
                                             <div className={cn(
-                                                'w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0 text-xs font-black',
+                                                'w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0 text-xs font-semibold',
                                                 evt.event_name === 'Purchase' ? 'bg-emerald-500/20 text-emerald-400' : 'bg-blue-500/20 text-blue-400'
                                             )}>
                                                 {evt.event_name === 'Purchase' ? '$' : 'L'}
@@ -572,7 +572,7 @@ export default function PixelConversionsPage() {
                             badge: 'bg-secondary text-muted-foreground',
                         },
                     ].map((rule, i) => (
-                        <div key={i} className={cn('rounded-2xl border p-5 space-y-3', rule.color)}>
+                        <div key={i} className={cn('rounded-xl border p-5 space-y-3', rule.color)}>
                             <div className="flex items-start justify-between gap-3">
                                 <div className="flex items-center gap-3">
                                     <span className="text-2xl">{rule.icon}</span>

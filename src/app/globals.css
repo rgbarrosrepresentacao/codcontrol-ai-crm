@@ -9,17 +9,17 @@
     --card-foreground: 220 43% 11%; /* #101828 */
     --border: 218 20% 91%;          /* #E4E7EC */
     --input: 218 20% 91%;           /* #E4E7EC */
-    --primary: 173 80% 40%;         /* #14B8A6 Teal */
-    --primary-dark: 175 77% 26%;    /* #0F766E */
+    --primary: 161 94% 30%;         /* #059669 Esmeralda (mesma cor do menu) */
+    --primary-dark: 163 94% 24%;    /* #047857 */
     --primary-foreground: 0 0% 100%;
     --secondary: 210 20% 98%;       /* #F9FAFB */
     --secondary-foreground: 220 43% 11%;
     --muted: 210 20% 98%;
     --muted-foreground: 220 13% 46%;/* #667085 */
-    --accent: 173 80% 40%;
+    --accent: 161 94% 30%;
     --accent-foreground: 0 0% 100%;
     --destructive: 4 86% 58%;       /* #F04438 */
-    --ring: 173 80% 40%;
+    --ring: 161 94% 30%;
     --radius: 0.75rem;
     --sidebar: 220 43% 11%;         /* #101828 Dark Navy */
     --sidebar-foreground: 210 40% 98%;
@@ -96,7 +96,7 @@
 
 /* Base Gradients & SaaS Helper Classes */
 .gradient-primary {
-  background: linear-gradient(135deg, #14B8A6 0%, #0F766E 100%);
+  background: linear-gradient(135deg, #059669 0%, #047857 100%);
 }
 
 .gradient-blue {
@@ -125,8 +125,8 @@
 .gradient-card {
   background-color: #FFFFFF;
   border: 1px solid #E4E7EC;
-  border-radius: 1rem;
-  box-shadow: 0 1px 3px rgba(16, 24, 40, 0.05), 0 1px 2px rgba(16, 24, 40, 0.02);
+  border-radius: 0.75rem;
+  box-shadow: 0 1px 2px rgba(16, 24, 40, 0.04);
 }
 
 /* SaaS Card & Panel Classes */

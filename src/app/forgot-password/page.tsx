@@ -45,7 +45,7 @@ export default function ForgotPasswordPage() {
                             </div>
                             <h2 className="text-lg font-semibold text-foreground mb-2">Email enviado!</h2>
                             <p className="text-muted-foreground text-sm mb-6">Verifique sua caixa de entrada e clique no link para redefinir sua senha.</p>
-                            <Link href="/login" className="gradient-primary text-black font-semibold px-6 py-2.5 rounded-lg hover:opacity-90 text-sm">Voltar ao login</Link>
+                            <Link href="/login" className="gradient-primary text-white font-semibold px-6 py-2.5 rounded-lg hover:opacity-90 text-sm">Voltar ao login</Link>
                         </div>
                     ) : (
                         <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
@@ -57,7 +57,7 @@ export default function ForgotPasswordPage() {
                                 </div>
                                 {errors.email && <p className="text-destructive text-xs mt-1">{errors.email.message}</p>}
                             </div>
-                            <button type="submit" disabled={isSubmitting} className="w-full gradient-primary text-black font-semibold py-3 rounded-lg hover:opacity-90 transition-all flex items-center justify-center gap-2 disabled:opacity-60">
+                            <button type="submit" disabled={isSubmitting} className="w-full gradient-primary text-white font-semibold py-3 rounded-lg hover:opacity-90 transition-all flex items-center justify-center gap-2 disabled:opacity-60">
                                 {isSubmitting && <Loader2 className="w-4 h-4 animate-spin" />}Enviar link
                             </button>
                             <Link href="/login" className="flex items-center justify-center gap-1.5 text-sm text-muted-foreground hover:text-foreground transition-colors mt-2">

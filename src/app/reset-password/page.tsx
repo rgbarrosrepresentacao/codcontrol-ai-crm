@@ -106,7 +106,7 @@ export default function ResetPasswordPage() {
                             <button
                                 type="submit"
                                 disabled={isSubmitting}
-                                className="w-full gradient-primary text-black font-semibold py-3 rounded-lg hover:opacity-90 transition-all flex items-center justify-center gap-2 disabled:opacity-60 shadow-lg shadow-primary/20 mt-2"
+                                className="w-full gradient-primary text-white font-semibold py-3 rounded-lg hover:opacity-90 transition-all flex items-center justify-center gap-2 disabled:opacity-60 shadow-lg shadow-primary/20 mt-2"
                             >
                                 {isSubmitting ? <Loader2 className="w-4 h-4 animate-spin" /> : null}
                                 Confirmar Nova Senha

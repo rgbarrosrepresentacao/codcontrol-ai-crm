@@ -152,12 +152,12 @@ export default function MetaApiClientPage() {
                             <Smartphone className="w-5 h-5 text-green-400" />
                         </div>
                         <div>
-                            <h1 className="text-xl font-bold text-foreground">WhatsApp API Oficial</h1>
+                            <h1 className="text-2xl font-semibold text-slate-900 tracking-tight">WhatsApp API Oficial</h1>
                             <p className="text-sm text-muted-foreground">Integração com a API Oficial da Meta (Cloud API)</p>
                         </div>
                     </div>
                 </div>
-                <span className="text-[10px] bg-emerald-500/20 text-emerald-400 px-2 py-1 rounded-lg border border-emerald-500/30 font-black">
+                <span className="text-[10px] bg-emerald-500/20 text-emerald-400 px-2 py-1 rounded-lg border border-emerald-500/30 font-semibold">
                     PLANO PRO / AGÊNCIA
                 </span>
             </div>

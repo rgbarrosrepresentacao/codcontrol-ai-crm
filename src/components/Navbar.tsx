@@ -33,13 +33,13 @@ export function Navbar() {
             <Link href="/#faq" className="text-sm font-semibold text-muted-foreground hover:text-primary transition-colors">Dúvidas</Link>
             <div className="w-px h-6 bg-border/40 mx-2" />
             <Link href="/login" className="text-sm font-semibold text-foreground hover:text-primary transition-colors">Entrar</Link>
-            <Link href="/register?plan=basico" className="gradient-primary text-black font-black px-6 py-2.5 rounded-xl text-sm hover:scale-105 active:scale-95 transition-all glow-primary leading-none">
+            <Link href="/register?plan=basico" className="gradient-primary text-white font-black px-6 py-2.5 rounded-xl text-sm hover:scale-105 active:scale-95 transition-all glow-primary leading-none">
               TESTAR 7 DIAS GRÁTIS
             </Link>
           </div>
 
           <div className="md:hidden">
-              <Link href="/register?plan=basico" className="gradient-primary text-black font-black px-4 py-2 rounded-xl text-xs hover:scale-105 transition-all glow-primary leading-none">
+              <Link href="/register?plan=basico" className="gradient-primary text-white font-black px-4 py-2 rounded-xl text-xs hover:scale-105 transition-all glow-primary leading-none">
                   TESTAR GRÁTIS
               </Link>
           </div>

@@ -186,7 +186,7 @@ export default function HomePage() {
                     <div style={{background:'hsl(217 33% 12% / 0.8)'}} className="rounded-2xl rounded-tl-[4px] px-3 py-2 text-[10px] text-white/60 max-w-[88%]">
                       Olá! Tenho interesse no Liso Mágico. Como funciona?
                     </div>
-                    <div className="gradient-primary rounded-2xl rounded-tr-[4px] px-3 py-2 text-[10px] text-black font-semibold ml-auto max-w-[88%]">
+                    <div className="gradient-primary rounded-2xl rounded-tr-[4px] px-3 py-2 text-[10px] text-white font-semibold ml-auto max-w-[88%]">
                       Oi! É 100% digital, você recebe no e-mail assim que o PIX for confirmado. Posso gerar seu link agora? 🚀
                     </div>
                     <div style={{background:'hsl(217 33% 12% / 0.8)'}} className="rounded-2xl rounded-tl-[4px] px-3 py-2 text-[10px] text-white/60 max-w-[70%] flex items-center gap-1.5">
@@ -234,7 +234,7 @@ export default function HomePage() {
                   <div style={{background:'hsl(217 33% 12% / 0.8)'}} className="rounded-2xl rounded-tl-[4px] px-3 py-2.5 text-[11px] text-white/60 max-w-[85%]">
                     Olá! Tenho interesse no seu produto. Como compro?
                   </div>
-                  <div className="gradient-primary rounded-2xl rounded-tr-[4px] px-3 py-2.5 text-[11px] text-black font-semibold ml-auto max-w-[85%]">
+                  <div className="gradient-primary rounded-2xl rounded-tr-[4px] px-3 py-2.5 text-[11px] text-white font-semibold ml-auto max-w-[85%]">
                     Oi! Tudo pronto aqui. Vou te enviar o link de pagamento agora! 🚀
                   </div>
                 </div>

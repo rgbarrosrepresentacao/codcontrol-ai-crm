@@ -623,7 +623,7 @@ export default function AdminPanel({ users, instances, plans, initialAnnouncemen
                                         <option value="VIDEO">🎥 Vídeo/Aula</option>
                                     </select>
                                 </div>
-                                <button onClick={handleSaveMaterial} disabled={savingMaterial} className="gradient-primary text-black font-bold h-10 px-6 rounded-lg text-sm flex items-center gap-2 hover:opacity-90 disabled:opacity-50">
+                                <button onClick={handleSaveMaterial} disabled={savingMaterial} className="gradient-primary text-white font-bold h-10 px-6 rounded-lg text-sm flex items-center gap-2 hover:opacity-90 disabled:opacity-50">
                                     {savingMaterial ? <Loader2 className="w-4 h-4 animate-spin" /> : 'Adicionar'}
                                 </button>
                             </div>
@@ -674,7 +674,7 @@ export default function AdminPanel({ users, instances, plans, initialAnnouncemen
                                         <option value="warning">⚠️ Aviso</option>
                                         <option value="critical">⚡ Crítico</option>
                                     </select>
-                                    <button onClick={handleSendAnnouncement} disabled={sending} className="gradient-primary text-black font-bold h-10 px-6 rounded-lg text-sm flex items-center gap-2">
+                                    <button onClick={handleSendAnnouncement} disabled={sending} className="gradient-primary text-white font-bold h-10 px-6 rounded-lg text-sm flex items-center gap-2">
                                         {sending ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />} Disparar
                                     </button>
                                 </div>
@@ -884,7 +884,7 @@ export default function AdminPanel({ users, instances, plans, initialAnnouncemen
                                     setSendingEmail(false)
                                 }}
                                 disabled={sendingEmail || !emailSubject.trim() || !emailBody.trim() || (emailAudience === 'external' && !externalList.trim())}
-                                className="w-full gradient-primary text-black font-bold h-12 rounded-xl text-sm flex items-center justify-center gap-2 hover:opacity-90 disabled:opacity-40 disabled:cursor-not-allowed transition-all"
+                                className="w-full gradient-primary text-white font-bold h-12 rounded-xl text-sm flex items-center justify-center gap-2 hover:opacity-90 disabled:opacity-40 disabled:cursor-not-allowed transition-all"
                             >
                                 {sendingEmail ? (
                                     <><Loader2 className="w-4 h-4 animate-spin" /> Enviando...</>

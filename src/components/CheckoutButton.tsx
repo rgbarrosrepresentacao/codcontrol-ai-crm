@@ -40,7 +40,7 @@ export function CheckoutButton({
         <button
             onClick={handleCheckout}
             disabled={loading}
-            className={`w-full font-semibold py-3 rounded-xl transition-all flex items-center justify-center gap-2 text-sm disabled:opacity-60 ${isPopular ? 'gradient-primary text-black hover:opacity-90' : 'border border-border hover:bg-secondary text-foreground'}`}
+            className={`w-full font-semibold py-3 rounded-xl transition-all flex items-center justify-center gap-2 text-sm disabled:opacity-60 ${isPopular ? 'gradient-primary text-white hover:opacity-90' : 'border border-border hover:bg-secondary text-foreground'}`}
         >
             {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <ArrowRight className="w-4 h-4" />}
             {loading ? 'Redirecionando...' : label}

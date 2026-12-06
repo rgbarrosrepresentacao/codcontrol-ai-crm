@@ -67,7 +67,7 @@ export function LegalLayout({ children, title, lastUpdated }: LegalLayoutProps) 
               <Link 
                 href="https://wa.me/5598984426359" 
                 target="_blank"
-                className="gradient-primary text-black font-bold px-6 py-3 rounded-xl hover:scale-105 transition-all glow-primary"
+                className="gradient-primary text-white font-bold px-6 py-3 rounded-xl hover:scale-105 transition-all glow-primary"
               >
                 Falar com Suporte
               </Link>

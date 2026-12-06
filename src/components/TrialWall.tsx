@@ -164,7 +164,7 @@ export function TrialWall({
                                     href={plan.link}
                                     target="_blank"
                                     rel="noopener noreferrer"
-                                    className={`w-full flex items-center justify-center gap-2 py-2.5 rounded-lg font-semibold text-sm transition-all ${plan.highlighted ? 'gradient-primary text-black hover:opacity-90' : 'bg-secondary text-foreground hover:bg-secondary/80 border border-border'}`}
+                                    className={`w-full flex items-center justify-center gap-2 py-2.5 rounded-lg font-semibold text-sm transition-all ${plan.highlighted ? 'gradient-primary text-white hover:opacity-90' : 'bg-secondary text-foreground hover:bg-secondary/80 border border-border'}`}
                                 >
                                     Assinar agora <ArrowRight className="w-4 h-4" />
                                 </a>

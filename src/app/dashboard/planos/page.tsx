@@ -58,7 +58,7 @@ export default async function PlanosPage() {
                         >
                             {isPopular && (
                                 <div className="absolute -top-3 left-1/2 -translate-x-1/2">
-                                    <span className="gradient-primary text-black text-xs font-bold px-4 py-1 rounded-full flex items-center gap-1">
+                                    <span className="gradient-primary text-white text-xs font-bold px-4 py-1 rounded-full flex items-center gap-1">
                                         <Star className="w-3 h-3 fill-current" />MAIS POPULAR
                                     </span>
                                 </div>

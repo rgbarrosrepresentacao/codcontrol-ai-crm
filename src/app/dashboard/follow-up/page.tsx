@@ -141,13 +141,13 @@ const OBJECTIVES = [
 ]
 
 const STATUS_BADGES: Record<string, { label: string; color: string }> = {
-    pending: { label: 'Aguardando', color: 'bg-zinc-500/15 text-zinc-400 border-zinc-500/30' },
+    pending: { label: 'Aguardando', color: 'bg-slate-300 text-slate-500 border-slate-200' },
     processing: { label: 'Processando', color: 'bg-blue-500/15 text-blue-400 border-blue-500/30 animate-pulse' },
     ready: { label: 'Pronto', color: 'bg-yellow-500/15 text-yellow-400 border-yellow-500/30' },
     sent: { label: 'Enviado', color: 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30' },
-    skipped: { label: 'Ignorado', color: 'bg-zinc-850 text-zinc-500 border-zinc-700/55' },
+    skipped: { label: 'Ignorado', color: 'bg-slate-50 text-slate-500 border-slate-200' },
     failed: { label: 'Falhou', color: 'bg-rose-500/15 text-rose-400 border-rose-500/30' },
-    cancelled: { label: 'Cancelado', color: 'bg-zinc-800 text-zinc-500 border-zinc-700' }
+    cancelled: { label: 'Cancelado', color: 'bg-slate-100 text-slate-500 border-slate-200' }
 }
 
 const SILENCE_REASONS: Record<string, string> = {
@@ -583,12 +583,12 @@ export default function FollowUpPage() {
                         <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-500/20 text-amber-300 border border-amber-500/30 flex items-center gap-1">
                             Evolution API Only
                         </span>
-                        <span className={`w-1.5 h-1.5 rounded-full ${settings.enabled ? 'bg-emerald-500 animate-pulse' : 'bg-zinc-500'}`} />
-                        <span className="text-[10px] text-muted-foreground font-medium uppercase tracking-wider">
+                        <span className={`w-1.5 h-1.5 rounded-full ${settings.enabled ? 'bg-emerald-500 animate-pulse' : 'bg-slate-300'}`} />
+                        <span className="text-[10px] text-muted-foreground font-medium">
                             Status: {settings.enabled ? 'Ativo' : 'Pausado'}
                         </span>
                     </div>
-                    <h1 className="text-3xl font-black text-slate-900 tracking-tight">Follow-up</h1>
+                    <h1 className="text-2xl font-semibold text-slate-900 tracking-tight">Follow-up</h1>
                     <p className="text-slate-500 text-sm mt-1">
                         Acompanhe seus envios e recupere leads frios de forma automatizada com inteligência artificial.
                     </p>
@@ -646,73 +646,73 @@ export default function FollowUpPage() {
                     {loadingAnalytics ? (
                         <div className="grid grid-cols-2 md:grid-cols-6 gap-4 animate-pulse">
                             {[1, 2, 3, 4, 5, 6].map(n => (
-                                <div key={n} className="bg-white border border-slate-200 h-28 rounded-2xl" />
+                                <div key={n} className="bg-white border border-slate-200 h-28 rounded-xl" />
                             ))}
                         </div>
                     ) : (
                         <div className="grid grid-cols-2 md:grid-cols-6 gap-4">
-                            <div className="bg-white border border-slate-200 p-4 rounded-2xl flex flex-col justify-between shadow-sm">
+                            <div className="bg-white border border-slate-200 p-4 rounded-xl flex flex-col justify-between shadow-sm">
                                 <div className="flex items-center justify-between">
-                                    <span className="text-[10px] text-slate-500 font-bold uppercase tracking-wider">Enviados</span>
+                                    <span className="text-[10px] text-slate-500 font-bold">Enviados</span>
                                     <MessageCircle className="w-4 h-4 text-emerald-500" />
                                 </div>
                                 <div className="mt-2">
-                                    <div className="text-2xl font-black text-slate-900">{analytics?.sent || 0}</div>
+                                    <div className="text-2xl font-semibold text-slate-900">{analytics?.sent || 0}</div>
                                     <p className="text-[9px] text-slate-500 mt-0.5 leading-tight">Disparados com sucesso</p>
                                 </div>
                             </div>
 
-                            <div className="bg-white border border-slate-200 p-4 rounded-2xl flex flex-col justify-between shadow-sm">
+                            <div className="bg-white border border-slate-200 p-4 rounded-xl flex flex-col justify-between shadow-sm">
                                 <div className="flex items-center justify-between">
-                                    <span className="text-[10px] text-slate-500 font-bold uppercase tracking-wider">Retornos</span>
+                                    <span className="text-[10px] text-slate-500 font-bold">Retornos</span>
                                     <Users className="w-4 h-4 text-blue-500" />
                                 </div>
                                 <div className="mt-2">
-                                    <div className="text-2xl font-black text-slate-900">{analytics?.replied || 0}</div>
+                                    <div className="text-2xl font-semibold text-slate-900">{analytics?.replied || 0}</div>
                                     <p className="text-[9px] text-slate-500 mt-0.5 leading-tight">Leads que responderam</p>
                                 </div>
                             </div>
 
-                            <div className="bg-white border border-slate-200 p-4 rounded-2xl flex flex-col justify-between shadow-sm">
+                            <div className="bg-white border border-slate-200 p-4 rounded-xl flex flex-col justify-between shadow-sm">
                                 <div className="flex items-center justify-between">
-                                    <span className="text-[10px] text-slate-500 font-bold uppercase tracking-wider">Taxa Resposta</span>
+                                    <span className="text-[10px] text-slate-500 font-bold">Taxa Resposta</span>
                                     <TrendingUp className="w-4 h-4 text-primary" />
                                 </div>
                                 <div className="mt-2">
-                                    <div className="text-2xl font-black text-slate-900">{analytics?.recovery_rate || 0}%</div>
+                                    <div className="text-2xl font-semibold text-slate-900">{analytics?.recovery_rate || 0}%</div>
                                     <p className="text-[9px] text-slate-500 mt-0.5 leading-tight">Respostas / Enviados</p>
                                 </div>
                             </div>
 
-                            <div className="bg-white border border-slate-200 p-4 rounded-2xl flex flex-col justify-between shadow-sm">
+                            <div className="bg-white border border-slate-200 p-4 rounded-xl flex flex-col justify-between shadow-sm">
                                 <div className="flex items-center justify-between">
-                                    <span className="text-[10px] text-slate-500 font-bold uppercase tracking-wider">Pendentes</span>
+                                    <span className="text-[10px] text-slate-500 font-bold">Pendentes</span>
                                     <Clock className="w-4 h-4 text-amber-500" />
                                 </div>
                                 <div className="mt-2">
-                                    <div className="text-2xl font-black text-slate-900">{analytics?.pending || 0}</div>
+                                    <div className="text-2xl font-semibold text-slate-900">{analytics?.pending || 0}</div>
                                     <p className="text-[9px] text-slate-500 mt-0.5 leading-tight">Aguardando na fila</p>
                                 </div>
                             </div>
 
-                            <div className="bg-white border border-slate-200 p-4 rounded-2xl flex flex-col justify-between shadow-sm">
+                            <div className="bg-white border border-slate-200 p-4 rounded-xl flex flex-col justify-between shadow-sm">
                                 <div className="flex items-center justify-between">
-                                    <span className="text-[10px] text-slate-500 font-bold uppercase tracking-wider">Prontos</span>
+                                    <span className="text-[10px] text-slate-500 font-bold">Prontos</span>
                                     <PlayCircle className="w-4 h-4 text-purple-500" />
                                 </div>
                                 <div className="mt-2">
-                                    <div className="text-2xl font-black text-slate-900">{analytics?.ready || 0}</div>
+                                    <div className="text-2xl font-semibold text-slate-900">{analytics?.ready || 0}</div>
                                     <p className="text-[9px] text-slate-500 mt-0.5 leading-tight">Gerações aprovadas</p>
                                 </div>
                             </div>
 
-                            <div className="bg-white border border-slate-200 p-4 rounded-2xl flex flex-col justify-between shadow-sm">
+                            <div className="bg-white border border-slate-200 p-4 rounded-xl flex flex-col justify-between shadow-sm">
                                 <div className="flex items-center justify-between">
-                                    <span className="text-[10px] text-slate-500 font-bold uppercase tracking-wider">Falhas</span>
+                                    <span className="text-[10px] text-slate-500 font-bold">Falhas</span>
                                     <Ban className="w-4 h-4 text-rose-500" />
                                 </div>
                                 <div className="mt-2">
-                                    <div className="text-2xl font-black text-slate-900">{analytics?.failed || 0}</div>
+                                    <div className="text-2xl font-semibold text-slate-900">{analytics?.failed || 0}</div>
                                     <p className="text-[9px] text-slate-500 mt-0.5 leading-tight">Falhas no envio/IA</p>
                                 </div>
                             </div>
@@ -720,7 +720,7 @@ export default function FollowUpPage() {
                     )}
 
                     {/* Gráficos Recharts */}
-                    <div className="bg-white border border-slate-200 p-5 rounded-3xl space-y-4 shadow-sm">
+                    <div className="bg-white border border-slate-200 p-5 rounded-xl space-y-4 shadow-sm">
                         <div>
                             <h3 className="text-base font-bold text-slate-900 flex items-center gap-2">
                                 <BarChart3 className="w-5 h-5 text-primary" /> Histórico de Recuperação
@@ -777,33 +777,33 @@ export default function FollowUpPage() {
                             <Loader2 className="w-8 h-8 text-primary animate-spin" />
                         </div>
                     ) : !insightsData || !insightsData.silence_reasons || insightsData.silence_reasons.length === 0 ? (
-                        <div className="bg-zinc-900 border border-border rounded-3xl p-12 text-center flex flex-col items-center">
-                            <Brain className="w-12 h-12 text-zinc-600 mb-3 animate-pulse" />
-                            <h4 className="text-lg font-bold text-white">Ainda não há dados suficientes</h4>
+                        <div className="bg-white border border-border rounded-xl p-12 text-center flex flex-col items-center">
+                            <Brain className="w-12 h-12 text-slate-400 mb-3 animate-pulse" />
+                            <h4 className="text-lg font-bold text-slate-900">Ainda não há dados suficientes</h4>
                             <p className="text-xs text-muted-foreground mt-2 max-w-sm">
                                 Quando o Follow-up disparar as primeiras mensagens e os clientes começarem a responder, os insights de diagnóstico de vendas aparecerão aqui.
                             </p>
                         </div>
                     ) : (
                         <div className="space-y-6">
-                            <div className="relative overflow-hidden bg-gradient-to-r from-zinc-900 to-zinc-900/50 border border-border p-6 rounded-3xl flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
+                            <div className="relative overflow-hidden bg-gradient-to-r from-white to-slate-50 border border-border p-6 rounded-xl flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
                                 <div className="absolute top-0 right-0 w-36 h-36 bg-primary/5 rounded-full blur-2xl pointer-events-none" />
                                 <div className="space-y-2 max-w-2xl">
                                     <div className="flex items-center gap-2">
                                         <Sparkles className="w-5 h-5 text-primary" />
-                                        <span className="text-xs font-bold text-primary uppercase tracking-wider">{insightsData.weekly_summary.title}</span>
+                                        <span className="text-xs font-bold text-primary">{insightsData.weekly_summary.title}</span>
                                     </div>
-                                    <p className="text-sm text-zinc-200 leading-relaxed">
+                                    <p className="text-sm text-slate-700 leading-relaxed">
                                         {insightsData.weekly_summary.text}
                                     </p>
                                 </div>
                             </div>
 
                             {/* Seção de Aprendizado Contínuo (IA Adaptativa) */}
-                            <div className="bg-zinc-900 border border-border rounded-3xl p-6 space-y-6">
+                            <div className="bg-white border border-border rounded-xl p-6 space-y-6">
                                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-border/40 pb-4">
                                     <div className="space-y-0.5">
-                                        <h3 className="text-sm font-bold text-white flex items-center gap-2">
+                                        <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
                                             <Brain className="w-4.5 h-4.5 text-primary" /> Aprendizado Contínuo (IA Adaptativa)
                                         </h3>
                                         <p className="text-[11px] text-muted-foreground">Como o Follow-up está evoluindo com base nos retornos dos seus clientes.</p>
@@ -811,7 +811,7 @@ export default function FollowUpPage() {
                                     <button
                                         onClick={handleRecalculateLearning}
                                         disabled={recalculatingLearning}
-                                        className="px-3.5 py-2 bg-zinc-950 hover:bg-zinc-900 disabled:opacity-50 border border-border rounded-xl text-xs font-semibold text-muted-foreground hover:text-white transition-all flex items-center gap-2 w-fit shrink-0"
+                                        className="px-3.5 py-2 bg-slate-50 hover:bg-white disabled:opacity-50 border border-border rounded-xl text-xs font-semibold text-muted-foreground hover:text-slate-900 transition-all flex items-center gap-2 w-fit shrink-0"
                                     >
                                         {recalculatingLearning ? (
                                             <>
@@ -832,8 +832,8 @@ export default function FollowUpPage() {
                                 ) : !learningProfile ? (
                                     /* Empty State */
                                     <div className="text-center py-6 flex flex-col items-center justify-center space-y-2">
-                                        <Brain className="w-10 h-10 text-zinc-600 animate-pulse" />
-                                        <h4 className="text-xs font-bold text-white">Aprendizado ainda em construção</h4>
+                                        <Brain className="w-10 h-10 text-slate-400 animate-pulse" />
+                                        <h4 className="text-xs font-bold text-slate-900">Aprendizado ainda em construção</h4>
                                         <p className="text-[11px] text-muted-foreground max-w-sm leading-relaxed">
                                             Quando o Follow-up enviar mais mensagens e os clientes começarem a responder, o CodControl identificará automaticamente os melhores horários, estratégias e abordagens.
                                         </p>
@@ -843,37 +843,37 @@ export default function FollowUpPage() {
                                     <div className="space-y-6">
                                         {/* Grid de Métricas de Aprendizado */}
                                         <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-                                            <div className="bg-zinc-950/40 border border-border/40 p-4 rounded-2xl">
-                                                <span className="text-[10px] text-muted-foreground font-bold uppercase tracking-wider">Melhor Tom</span>
-                                                <div className="text-sm font-bold text-white mt-1.5 capitalize">
+                                            <div className="bg-slate-50 border border-border/40 p-4 rounded-xl">
+                                                <span className="text-[10px] text-muted-foreground font-bold">Melhor Tom</span>
+                                                <div className="text-sm font-bold text-slate-900 mt-1.5 capitalize">
                                                     {learningProfile.best_strategy ? STRATEGIES.find((s: any) => s.value === learningProfile.best_strategy)?.label || learningProfile.best_strategy : 'Pendente'}
                                                 </div>
                                             </div>
 
-                                            <div className="bg-zinc-950/40 border border-border/40 p-4 rounded-2xl">
-                                                <span className="text-[10px] text-muted-foreground font-bold uppercase tracking-wider">Melhor Horário</span>
+                                            <div className="bg-slate-50 border border-border/40 p-4 rounded-xl">
+                                                <span className="text-[10px] text-muted-foreground font-bold">Melhor Horário</span>
                                                 <div className="text-sm font-bold text-primary mt-1.5">
                                                     {learningProfile.best_hour !== null ? `${learningProfile.best_hour}h` : 'Pendente'}
                                                 </div>
                                             </div>
 
-                                            <div className="bg-zinc-950/40 border border-border/40 p-4 rounded-2xl">
-                                                <span className="text-[10px] text-muted-foreground font-bold uppercase tracking-wider">Objeção Dominante</span>
-                                                <div className="text-sm font-bold text-white mt-1.5">
+                                            <div className="bg-slate-50 border border-border/40 p-4 rounded-xl">
+                                                <span className="text-[10px] text-muted-foreground font-bold">Objeção Dominante</span>
+                                                <div className="text-sm font-bold text-slate-900 mt-1.5">
                                                     {learningProfile.dominant_silence_reason ? SILENCE_REASONS[learningProfile.dominant_silence_reason] || learningProfile.dominant_silence_reason : 'Pendente'}
                                                 </div>
                                             </div>
 
-                                            <div className="bg-zinc-950/40 border border-border/40 p-4 rounded-2xl">
-                                                <span className="text-[10px] text-muted-foreground font-bold uppercase tracking-wider">Confiança</span>
+                                            <div className="bg-slate-50 border border-border/40 p-4 rounded-xl">
+                                                <span className="text-[10px] text-muted-foreground font-bold">Confiança</span>
                                                 <div className="flex items-center gap-2 mt-1.5">
-                                                    <span className="text-sm font-black text-purple-400">
+                                                    <span className="text-sm font-semibold text-purple-400">
                                                         {learningProfile.confidence_score}%
                                                     </span>
-                                                    <span className={`px-1.5 py-0.5 rounded text-[8px] font-bold uppercase ${
+                                                    <span className={`px-1.5 py-0.5 rounded text-[8px] font-bold ${
                                                         learningProfile.confidence_score >= 80 ? 'bg-emerald-500/20 text-emerald-400' :
                                                         learningProfile.confidence_score >= 40 ? 'bg-amber-500/20 text-amber-300' :
-                                                        'bg-zinc-800 text-zinc-500'
+                                                        'bg-slate-100 text-slate-500'
                                                     }`}>
                                                         {learningProfile.confidence_score >= 80 ? 'Alta' :
                                                          learningProfile.confidence_score >= 40 ? 'Média' : 'Baixa'}
@@ -883,24 +883,24 @@ export default function FollowUpPage() {
                                         </div>
 
                                         {/* Resumo do Aprendizado */}
-                                        <div className="bg-zinc-950/20 border border-border/20 p-4.5 rounded-2xl">
-                                            <span className="text-[10px] text-muted-foreground font-bold uppercase tracking-wider">Resumo da IA</span>
-                                            <p className="text-xs text-zinc-200 leading-relaxed mt-1.5">{learningProfile.learning_summary}</p>
+                                        <div className="bg-slate-50 border border-border/20 p-4.5 rounded-xl">
+                                            <span className="text-[10px] text-muted-foreground font-bold">Resumo da IA</span>
+                                            <p className="text-xs text-slate-700 leading-relaxed mt-1.5">{learningProfile.learning_summary}</p>
                                         </div>
 
                                         {/* Recomendações do Aprendizado */}
                                         {learningProfile.recommendations && learningProfile.recommendations.length > 0 && (
                                             <div className="space-y-3">
-                                                <span className="text-[10px] text-muted-foreground font-bold uppercase tracking-wider">Recomendações da IA Adaptativa</span>
+                                                <span className="text-[10px] text-muted-foreground font-bold">Recomendações da IA Adaptativa</span>
                                                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                                                     {learningProfile.recommendations.map((rec: any, idx: number) => (
-                                                        <div key={idx} className="bg-zinc-950/50 border border-border/40 p-4 rounded-2xl space-y-1.5">
+                                                        <div key={idx} className="bg-slate-50 border border-border/40 p-4 rounded-xl space-y-1.5">
                                                             <div className="flex items-center justify-between">
-                                                                <h4 className="text-xs font-bold text-white">{rec.title}</h4>
-                                                                <span className={`px-1.5 py-0.2 rounded text-[8px] font-bold uppercase ${
+                                                                <h4 className="text-xs font-bold text-slate-900">{rec.title}</h4>
+                                                                <span className={`px-1.5 py-0.2 rounded text-[8px] font-bold ${
                                                                     rec.impact === 'alto' ? 'bg-rose-500/20 text-rose-300' :
                                                                     rec.impact === 'médio' ? 'bg-amber-500/20 text-amber-300' :
-                                                                    'bg-zinc-800 text-zinc-400'
+                                                                    'bg-slate-100 text-slate-500'
                                                                 }`}>
                                                                     Impacto {rec.impact}
                                                                 </span>
@@ -916,9 +916,9 @@ export default function FollowUpPage() {
                             </div>
 
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                                <div className="bg-zinc-900 border border-border p-5 rounded-3xl space-y-4">
+                                <div className="bg-white border border-border p-5 rounded-xl space-y-4">
                                     <div>
-                                        <h3 className="text-sm font-bold text-white flex items-center gap-2">
+                                        <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
                                             <Ban className="w-4.5 h-4.5 text-rose-400" /> Por que eles silenciam?
                                         </h3>
                                         <p className="text-[11px] text-muted-foreground mt-0.5">Distribuição das principais objeções detectadas pela IA.</p>
@@ -926,11 +926,11 @@ export default function FollowUpPage() {
                                     <div className="space-y-3.5">
                                         {insightsData.silence_reasons.map((r: any) => (
                                             <div key={r.reason} className="space-y-1.5">
-                                                <div className="flex justify-between text-xs font-semibold text-zinc-300">
+                                                <div className="flex justify-between text-xs font-semibold text-slate-600">
                                                     <span>{r.label}</span>
                                                     <span className="text-muted-foreground">{r.count} ({r.percentage}%)</span>
                                                 </div>
-                                                <div className="w-full h-2 bg-zinc-950 rounded-full overflow-hidden">
+                                                <div className="w-full h-2 bg-slate-50 rounded-full overflow-hidden">
                                                     <div 
                                                         className="h-full bg-primary rounded-full transition-all duration-500" 
                                                         style={{ width: `${r.percentage}%` }}
@@ -941,18 +941,18 @@ export default function FollowUpPage() {
                                     </div>
                                 </div>
 
-                                <div className="bg-zinc-900 border border-border p-5 rounded-3xl space-y-4">
+                                <div className="bg-white border border-border p-5 rounded-xl space-y-4">
                                     <div>
-                                        <h3 className="text-sm font-bold text-white flex items-center gap-2">
+                                        <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
                                             <TrendingUp className="w-4.5 h-4.5 text-emerald-400" /> Conversão por Tentativa
                                         </h3>
                                         <p className="text-[11px] text-muted-foreground mt-0.5">Qual etapa de follow-up gera maior engajamento?</p>
                                     </div>
                                     <div className="space-y-3.5">
                                         {insightsData.attempt_performance.map((p: any) => (
-                                            <div key={p.attempt_number} className="flex items-center justify-between p-3 bg-zinc-950/40 border border-border/20 rounded-2xl text-xs">
+                                            <div key={p.attempt_number} className="flex items-center justify-between p-3 bg-slate-50 border border-border/20 rounded-xl text-xs">
                                                 <div>
-                                                    <span className="font-bold text-white">Tentativa #{p.attempt_number}</span>
+                                                    <span className="font-bold text-slate-900">Tentativa #{p.attempt_number}</span>
                                                     <p className="text-[10px] text-muted-foreground mt-0.5">{p.sent} disparos realizados</p>
                                                 </div>
                                                 <div className="text-right">
@@ -966,36 +966,36 @@ export default function FollowUpPage() {
                             </div>
 
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                                <div className="bg-zinc-900 border border-border p-5 rounded-3xl flex items-center justify-between">
+                                <div className="bg-white border border-border p-5 rounded-xl flex items-center justify-between">
                                     <div className="space-y-1">
-                                        <span className="text-[11px] text-muted-foreground font-semibold uppercase tracking-wider flex items-center gap-1.5">
-                                            <Clock className="w-4 h-4 text-zinc-400" /> Melhor Horário
+                                        <span className="text-[11px] text-muted-foreground font-semibold flex items-center gap-1.5">
+                                            <Clock className="w-4 h-4 text-slate-500" /> Melhor Horário
                                         </span>
-                                        <div className="text-2xl font-black text-white mt-2">
+                                        <div className="text-2xl font-semibold text-slate-900 mt-2">
                                             {insightsData.best_hours[0]?.hour || 'N/A'}
                                         </div>
                                         <p className="text-[10px] text-muted-foreground">Maior taxa de engajamento no período</p>
                                     </div>
                                     <div className="text-right">
-                                        <span className="text-2xl font-black text-primary">
+                                        <span className="text-2xl font-semibold text-primary">
                                             {insightsData.best_hours[0]?.rate || 0}%
                                         </span>
                                         <p className="text-[10px] text-muted-foreground mt-1">Taxa de retorno</p>
                                     </div>
                                 </div>
 
-                                <div className="bg-zinc-900 border border-border p-5 rounded-3xl flex items-center justify-between">
+                                <div className="bg-white border border-border p-5 rounded-xl flex items-center justify-between">
                                     <div className="space-y-1">
-                                        <span className="text-[11px] text-muted-foreground font-semibold uppercase tracking-wider flex items-center gap-1.5">
-                                            <Calendar className="w-4 h-4 text-zinc-400" /> Melhor Dia
+                                        <span className="text-[11px] text-muted-foreground font-semibold flex items-center gap-1.5">
+                                            <Calendar className="w-4 h-4 text-slate-500" /> Melhor Dia
                                         </span>
-                                        <div className="text-2xl font-black text-white mt-2">
+                                        <div className="text-2xl font-semibold text-slate-900 mt-2">
                                             {insightsData.best_days[0]?.label || 'N/A'}
                                         </div>
                                         <p className="text-[10px] text-muted-foreground">Dia da semana mais produtivo</p>
                                     </div>
                                     <div className="text-right">
-                                        <span className="text-2xl font-black text-primary">
+                                        <span className="text-2xl font-semibold text-primary">
                                             {insightsData.best_days[0]?.rate || 0}%
                                         </span>
                                         <p className="text-[10px] text-muted-foreground mt-1">Taxa de retorno</p>
@@ -1003,23 +1003,23 @@ export default function FollowUpPage() {
                                 </div>
                             </div>
 
-                            <div className="bg-zinc-900 border border-border p-5 rounded-3xl space-y-4">
+                            <div className="bg-white border border-border p-5 rounded-xl space-y-4">
                                 <div>
-                                    <h3 className="text-sm font-bold text-white flex items-center gap-2">
+                                    <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
                                         <Lightbulb className="w-5 h-5 text-yellow-400" /> Recomendações de Melhoria
                                     </h3>
                                     <p className="text-[11px] text-muted-foreground mt-0.5">Ações sugeridas com base nas estatísticas de inatividade e silêncio.</p>
                                 </div>
                                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                                     {insightsData.recommendations.map((rec: any, idx: number) => (
-                                        <div key={idx} className="bg-zinc-950/50 border border-border/40 p-4.5 rounded-2xl space-y-2.5 flex flex-col justify-between">
+                                        <div key={idx} className="bg-slate-50 border border-border/40 p-4.5 rounded-xl space-y-2.5 flex flex-col justify-between">
                                             <div className="space-y-1.5">
                                                 <div className="flex items-center justify-between">
-                                                    <h4 className="text-xs font-bold text-white">{rec.title}</h4>
-                                                    <span className={`px-2 py-0.5 rounded text-[9px] font-bold uppercase ${
+                                                    <h4 className="text-xs font-bold text-slate-900">{rec.title}</h4>
+                                                    <span className={`px-2 py-0.5 rounded text-[9px] font-bold ${
                                                         rec.impact === 'alto' ? 'bg-rose-500/20 text-rose-300' :
                                                         rec.impact === 'médio' ? 'bg-amber-500/20 text-amber-300' :
-                                                        'bg-zinc-800 text-zinc-400'
+                                                        'bg-slate-100 text-slate-500'
                                                     }`}>
                                                         Impacto {rec.impact}
                                                     </span>
@@ -1032,10 +1032,10 @@ export default function FollowUpPage() {
                             </div>
 
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                                <div className="bg-zinc-900 border border-border p-5 rounded-3xl space-y-4">
+                                <div className="bg-white border border-border p-5 rounded-xl space-y-4">
                                     <div className="flex items-center justify-between">
                                         <div>
-                                            <h3 className="text-sm font-bold text-white flex items-center gap-2">
+                                            <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
                                                 <Flame className="w-4.5 h-4.5 text-orange-500" /> Leads Quentes
                                             </h3>
                                             <p className="text-[11px] text-muted-foreground mt-0.5">Clientes com maior chance de recuperação.</p>
@@ -1049,18 +1049,18 @@ export default function FollowUpPage() {
                                             insightsData.hot_leads.map((l: any, idx: number) => (
                                                 <div key={idx} className="py-3 flex items-center justify-between gap-4">
                                                     <div className="space-y-0.5">
-                                                        <span className="text-xs font-bold text-white">{l.contact_name}</span>
+                                                        <span className="text-xs font-bold text-slate-900">{l.contact_name}</span>
                                                         <p className="text-[10px] text-muted-foreground font-mono">{l.phone}</p>
-                                                        <p className="text-[9px] text-zinc-500 italic mt-0.5">{l.hot_reason}</p>
+                                                        <p className="text-[9px] text-slate-500 italic mt-0.5">{l.hot_reason}</p>
                                                     </div>
                                                     <div className="flex items-center gap-3">
                                                         <div className="text-right">
-                                                            <span className="text-xs font-black text-orange-400">{l.hot_score} pts</span>
+                                                            <span className="text-xs font-semibold text-orange-400">{l.hot_score} pts</span>
                                                             <p className="text-[9px] text-muted-foreground mt-0.5">Score</p>
                                                         </div>
                                                         <Link 
                                                             href={`/dashboard/chat?id=${l.conversation_id}`}
-                                                            className="p-1.5 hover:bg-zinc-800 rounded-lg text-muted-foreground hover:text-white transition-all"
+                                                            className="p-1.5 hover:bg-slate-100 rounded-lg text-muted-foreground hover:text-slate-900 transition-all"
                                                             title="Ver conversa no chat"
                                                         >
                                                             <ArrowRight className="w-4.5 h-4.5" />
@@ -1072,10 +1072,10 @@ export default function FollowUpPage() {
                                     </div>
                                 </div>
 
-                                <div className="bg-zinc-900 border border-border p-5 rounded-3xl space-y-4">
+                                <div className="bg-white border border-border p-5 rounded-xl space-y-4">
                                     <div className="flex items-center justify-between">
                                         <div>
-                                            <h3 className="text-sm font-bold text-white flex items-center gap-2">
+                                            <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
                                                 <Snowflake className="w-4.5 h-4.5 text-blue-400" /> Quase Perdidos (Frios)
                                             </h3>
                                             <p className="text-[11px] text-muted-foreground mt-0.5">Clientes esfriando e com baixa taxa de retorno.</p>
@@ -1089,18 +1089,18 @@ export default function FollowUpPage() {
                                             insightsData.cold_leads.map((l: any, idx: number) => (
                                                 <div key={idx} className="py-3 flex items-center justify-between gap-4">
                                                     <div className="space-y-0.5">
-                                                        <span className="text-xs font-bold text-white">{l.contact_name}</span>
+                                                        <span className="text-xs font-bold text-slate-900">{l.contact_name}</span>
                                                         <p className="text-[10px] text-muted-foreground font-mono">{l.phone}</p>
-                                                        <p className="text-[9px] text-zinc-500 italic mt-0.5">{l.cold_reason}</p>
+                                                        <p className="text-[9px] text-slate-500 italic mt-0.5">{l.cold_reason}</p>
                                                     </div>
                                                     <div className="flex items-center gap-3">
                                                         <div className="text-right">
-                                                            <span className="text-xs font-black text-blue-400">{l.cold_score} pts</span>
+                                                            <span className="text-xs font-semibold text-blue-400">{l.cold_score} pts</span>
                                                             <p className="text-[9px] text-muted-foreground mt-0.5">Frieza</p>
                                                         </div>
                                                         <Link 
                                                             href={`/dashboard/chat?id=${l.conversation_id}`}
-                                                            className="p-1.5 hover:bg-zinc-800 rounded-lg text-muted-foreground hover:text-white transition-all"
+                                                            className="p-1.5 hover:bg-slate-100 rounded-lg text-muted-foreground hover:text-slate-900 transition-all"
                                                             title="Ver conversa no chat"
                                                         >
                                                             <ArrowRight className="w-4.5 h-4.5" />
@@ -1120,9 +1120,9 @@ export default function FollowUpPage() {
             {/* 3. ABA: SIMULADOR */}
             {activeTab === 'simulator' && (
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-6 animate-fade-in">
-                    <div className="md:col-span-1 bg-zinc-900 border border-border p-5 rounded-3xl space-y-4 h-fit">
+                    <div className="md:col-span-1 bg-white border border-border p-5 rounded-xl space-y-4 h-fit">
                         <div>
-                            <h3 className="text-sm font-bold text-white flex items-center gap-2">
+                            <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
                                 <Search className="w-4.5 h-4.5 text-primary" /> Selecionar Conversa
                             </h3>
                             <p className="text-[11px] text-muted-foreground mt-0.5">Pesquise por contatos ativos para simular a IA.</p>
@@ -1134,9 +1134,9 @@ export default function FollowUpPage() {
                                 placeholder="Buscar cliente..."
                                 value={searchQuery}
                                 onChange={(e) => setSearchQuery(e.target.value)}
-                                className="w-full bg-zinc-950 border border-border rounded-xl pl-9 pr-4 py-2.5 text-xs text-white focus:outline-none focus:ring-2 focus:ring-primary/50"
+                                className="w-full bg-slate-50 border border-border rounded-xl pl-9 pr-4 py-2.5 text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-primary/50"
                             />
-                            <Search className="w-4 h-4 text-zinc-500 absolute left-3 top-3" />
+                            <Search className="w-4 h-4 text-slate-500 absolute left-3 top-3" />
                         </div>
 
                         <div className="space-y-1.5 max-h-[300px] overflow-y-auto pr-1">
@@ -1156,16 +1156,16 @@ export default function FollowUpPage() {
                                                 setSelectedConv(c)
                                                 setSimulationResult(null)
                                             }}
-                                            className={`w-full text-left p-3 rounded-2xl border transition-all flex flex-col gap-1 ${
+                                            className={`w-full text-left p-3 rounded-xl border transition-all flex flex-col gap-1 ${
                                                 isSelected 
-                                                    ? 'bg-primary/10 border-primary/40 text-white' 
-                                                    : 'bg-zinc-950/40 border-border/40 text-zinc-300 hover:bg-zinc-950 hover:border-border'
+                                                    ? 'bg-primary/10 border-primary/40 text-slate-900' 
+                                                    : 'bg-slate-50 border-border/40 text-slate-600 hover:bg-slate-50 hover:border-border'
                                             }`}
                                         >
                                             <span className="text-xs font-bold truncate">{c.contacts?.name || 'Sem Nome'}</span>
                                             <span className="text-[10px] text-muted-foreground font-mono">{c.contacts?.phone || 'Sem Telefone'}</span>
                                             {c.contacts?.ai_tag && (
-                                                <span className="mt-1 text-[9px] px-1.5 py-0.5 bg-zinc-800 text-zinc-400 rounded w-fit font-medium">
+                                                <span className="mt-1 text-[9px] px-1.5 py-0.5 bg-slate-100 text-slate-500 rounded w-fit font-medium">
                                                     {c.contacts.ai_tag}
                                                 </span>
                                             )}
@@ -1176,15 +1176,15 @@ export default function FollowUpPage() {
                         </div>
 
                         {selectedConv && (
-                            <div className="bg-zinc-950/60 border border-border/40 p-4.5 rounded-2xl space-y-3 animate-fade-in text-xs">
-                                <div className="font-bold text-white border-b border-border/40 pb-2 flex items-center justify-between">
+                            <div className="bg-slate-50 border border-border/40 p-4.5 rounded-xl space-y-3 animate-fade-in text-xs">
+                                <div className="font-bold text-slate-900 border-b border-border/40 pb-2 flex items-center justify-between">
                                     <span>Dados do Lead</span>
-                                    <span className="text-[9px] px-2 py-0.5 bg-zinc-800 text-zinc-400 rounded-full font-medium">CRM</span>
+                                    <span className="text-[9px] px-2 py-0.5 bg-slate-100 text-slate-500 rounded-full font-medium">CRM</span>
                                 </div>
                                 <div className="space-y-2">
                                     <div className="flex justify-between">
                                         <span className="text-muted-foreground">Nome:</span>
-                                        <span className="font-semibold text-white">{selectedConv.contacts?.name}</span>
+                                        <span className="font-semibold text-slate-900">{selectedConv.contacts?.name}</span>
                                     </div>
                                     <div className="flex justify-between">
                                         <span className="text-muted-foreground">Status:</span>
@@ -1192,12 +1192,12 @@ export default function FollowUpPage() {
                                     </div>
                                     <div className="flex justify-between">
                                         <span className="text-muted-foreground">Parado há:</span>
-                                        <span className="font-medium text-white">{getDaysIdle(selectedConv.last_message_at)}</span>
+                                        <span className="font-medium text-slate-900">{getDaysIdle(selectedConv.last_message_at)}</span>
                                     </div>
                                     {selectedConv.contacts?.notes && (
                                         <div className="space-y-1">
                                             <span className="text-muted-foreground">Observações:</span>
-                                            <p className="text-[10px] text-zinc-400 bg-zinc-900/50 p-2 rounded-lg leading-relaxed">{selectedConv.contacts.notes}</p>
+                                            <p className="text-[10px] text-slate-500 bg-white p-2 rounded-lg leading-relaxed">{selectedConv.contacts.notes}</p>
                                         </div>
                                     )}
                                 </div>
@@ -1223,27 +1223,27 @@ export default function FollowUpPage() {
 
                     <div className="md:col-span-2 space-y-6">
                         {!selectedConv ? (
-                            <div className="bg-zinc-900 border border-border rounded-3xl p-12 text-center flex flex-col items-center justify-center h-full min-h-[300px]">
-                                <Eye className="w-12 h-12 text-zinc-600 mb-3" />
-                                <h4 className="text-sm font-bold text-white">Selecione uma conversa</h4>
+                            <div className="bg-white border border-border rounded-xl p-12 text-center flex flex-col items-center justify-center h-full min-h-[300px]">
+                                <Eye className="w-12 h-12 text-slate-400 mb-3" />
+                                <h4 className="text-sm font-bold text-slate-900">Selecione uma conversa</h4>
                                 <p className="text-xs text-muted-foreground mt-1 max-w-xs">
                                     Selecione um contato na lista lateral para simular qual abordagem inteligente a IA do CRM enviaria.
                                 </p>
                             </div>
                         ) : simulating ? (
-                            <div className="bg-zinc-900 border border-border rounded-3xl p-12 text-center flex flex-col items-center justify-center h-full min-h-[300px] space-y-4">
+                            <div className="bg-white border border-border rounded-xl p-12 text-center flex flex-col items-center justify-center h-full min-h-[300px] space-y-4">
                                 <Loader2 className="w-12 h-12 text-primary animate-spin" />
-                                <h4 className="text-sm font-bold text-white">Analisando o histórico...</h4>
+                                <h4 className="text-sm font-bold text-slate-900">Analisando o histórico...</h4>
                                 <p className="text-xs text-muted-foreground max-w-xs leading-relaxed">
                                     A IA está mapeando os gatilhos da conversa, detectando a objeção de silêncio e redigindo a melhor abordagem consultiva.
                                 </p>
                             </div>
                         ) : simulationResult ? (
                             <div className="space-y-6 animate-fade-in">
-                                <div className="bg-zinc-900 border border-border rounded-3xl p-6 space-y-5">
+                                <div className="bg-white border border-border rounded-xl p-6 space-y-5">
                                     <div className="flex items-center justify-between border-b border-border/40 pb-4">
                                         <div className="flex items-center gap-2">
-                                            <span className="px-2.5 py-0.5 bg-primary/20 text-primary border border-primary/30 text-[9px] font-bold uppercase rounded-md tracking-wider">
+                                            <span className="px-2.5 py-0.5 bg-primary/20 text-primary border border-primary/30 text-[9px] font-bold rounded-md tracking-wider">
                                                 Simulação
                                             </span>
                                             <span className="text-[10px] text-muted-foreground flex items-center gap-1">
@@ -1253,7 +1253,7 @@ export default function FollowUpPage() {
                                         <div className="flex items-center gap-2">
                                             <button
                                                 onClick={handleSimulate}
-                                                className="p-2 hover:bg-zinc-800 rounded-xl text-muted-foreground hover:text-white transition-all flex items-center gap-1 text-xs font-semibold"
+                                                className="p-2 hover:bg-slate-100 rounded-xl text-muted-foreground hover:text-slate-900 transition-all flex items-center gap-1 text-xs font-semibold"
                                                 title="Gerar novamente"
                                             >
                                                 <RefreshCw className="w-4 h-4" /> Gerar Novamente
@@ -1263,7 +1263,7 @@ export default function FollowUpPage() {
                                                     setSelectedConv(null)
                                                     setSimulationResult(null)
                                                 }}
-                                                className="p-2 hover:bg-zinc-800/40 rounded-xl text-rose-400/80 hover:text-rose-400 transition-all"
+                                                className="p-2 hover:bg-slate-100 rounded-xl text-rose-400/80 hover:text-rose-400 transition-all"
                                                 title="Limpar simulação"
                                             >
                                                 <Trash2 className="w-4 h-4" />
@@ -1272,12 +1272,12 @@ export default function FollowUpPage() {
                                     </div>
 
                                     <div className="space-y-2">
-                                        <span className="text-[11px] text-muted-foreground font-semibold uppercase tracking-wider">Mensagem Proposta</span>
-                                        <div className="bg-zinc-950 border border-border/60 p-5 rounded-2xl text-xs text-zinc-100 leading-relaxed relative font-medium">
+                                        <span className="text-[11px] text-muted-foreground font-semibold">Mensagem Proposta</span>
+                                        <div className="bg-slate-50 border border-border/60 p-5 rounded-xl text-xs text-slate-800 leading-relaxed relative font-medium">
                                             {simulationResult.generated_message}
                                             <button
                                                 onClick={handleCopyMessage}
-                                                className="absolute bottom-3 right-3 p-1.5 bg-zinc-900 hover:bg-zinc-800 border border-border rounded-lg text-muted-foreground hover:text-white transition-all"
+                                                className="absolute bottom-3 right-3 p-1.5 bg-white hover:bg-slate-100 border border-border rounded-lg text-muted-foreground hover:text-slate-900 transition-all"
                                                 title="Copiar mensagem"
                                             >
                                                 <Copy className="w-3.5 h-3.5" />
@@ -1286,46 +1286,46 @@ export default function FollowUpPage() {
                                     </div>
 
                                     <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-                                        <div className="bg-zinc-950/40 border border-border/40 p-4 rounded-2xl">
-                                            <span className="text-[10px] text-muted-foreground font-bold uppercase tracking-wider">Objeção / Silêncio</span>
-                                            <div className="text-sm font-bold text-white mt-1.5">
+                                        <div className="bg-slate-50 border border-border/40 p-4 rounded-xl">
+                                            <span className="text-[10px] text-muted-foreground font-bold">Objeção / Silêncio</span>
+                                            <div className="text-sm font-bold text-slate-900 mt-1.5">
                                                 {SILENCE_REASONS[simulationResult.silence_reason] || 'Objeção Geral'}
                                             </div>
                                         </div>
 
-                                        <div className="bg-zinc-950/40 border border-border/40 p-4 rounded-2xl">
-                                            <span className="text-[10px] text-muted-foreground font-bold uppercase tracking-wider">Estratégia</span>
+                                        <div className="bg-slate-50 border border-border/40 p-4 rounded-xl">
+                                            <span className="text-[10px] text-muted-foreground font-bold">Estratégia</span>
                                             <div className="text-sm font-bold text-primary mt-1.5 capitalize">
                                                 {simulationResult.strategy_used}
                                             </div>
                                         </div>
 
-                                        <div className="bg-zinc-950/40 border border-border/40 p-4 rounded-2xl">
-                                            <span className="text-[10px] text-muted-foreground font-bold uppercase tracking-wider">Lead Score</span>
-                                            <div className="text-sm font-black text-orange-400 mt-1.5">
+                                        <div className="bg-slate-50 border border-border/40 p-4 rounded-xl">
+                                            <span className="text-[10px] text-muted-foreground font-bold">Lead Score</span>
+                                            <div className="text-sm font-semibold text-orange-400 mt-1.5">
                                                 {simulationResult.lead_score} pts
                                             </div>
                                         </div>
 
-                                        <div className="bg-zinc-950/40 border border-border/40 p-4 rounded-2xl">
-                                            <span className="text-[10px] text-muted-foreground font-bold uppercase tracking-wider">Confiança IA</span>
-                                            <div className="text-sm font-black text-purple-400 mt-1.5">
+                                        <div className="bg-slate-50 border border-border/40 p-4 rounded-xl">
+                                            <span className="text-[10px] text-muted-foreground font-bold">Confiança IA</span>
+                                            <div className="text-sm font-semibold text-purple-400 mt-1.5">
                                                 {simulationResult.confidence}%
                                             </div>
                                         </div>
                                     </div>
                                 </div>
 
-                                <div className="bg-zinc-900 border border-border rounded-3xl p-6 space-y-4">
+                                <div className="bg-white border border-border rounded-xl p-6 space-y-4">
                                     <div>
-                                        <h3 className="text-xs font-bold text-white uppercase tracking-wider flex items-center gap-1.5">
+                                        <h3 className="text-xs font-bold text-slate-900 flex items-center gap-1.5">
                                             <Brain className="w-4.5 h-4.5 text-primary" /> Raciocínio Lógico da IA
                                         </h3>
                                         <p className="text-[11px] text-muted-foreground mt-0.5">Explicações e gatilhos detectados no histórico da conversa.</p>
                                     </div>
-                                    <ul className="space-y-2.5 text-xs text-zinc-300">
+                                    <ul className="space-y-2.5 text-xs text-slate-600">
                                         {simulationResult.reasoning.map((item: string, idx: number) => (
-                                            <li key={idx} className="flex items-start gap-2.5 bg-zinc-950/20 p-2.5 rounded-xl border border-border/20">
+                                            <li key={idx} className="flex items-start gap-2.5 bg-slate-50 p-2.5 rounded-xl border border-border/20">
                                                 <span className="text-primary font-bold mt-0.5">•</span>
                                                 <span className="leading-normal">{item}</span>
                                             </li>
@@ -1334,9 +1334,9 @@ export default function FollowUpPage() {
                                 </div>
                             </div>
                         ) : (
-                            <div className="bg-zinc-900 border border-border rounded-3xl p-12 text-center flex flex-col items-center justify-center h-full min-h-[300px]">
+                            <div className="bg-white border border-border rounded-xl p-12 text-center flex flex-col items-center justify-center h-full min-h-[300px]">
                                 <Sparkles className="w-12 h-12 text-primary/40 mb-3 animate-pulse" />
-                                <h4 className="text-sm font-bold text-white">Pronto para simulação</h4>
+                                <h4 className="text-sm font-bold text-slate-900">Pronto para simulação</h4>
                                 <p className="text-xs text-muted-foreground mt-1 max-w-xs">
                                     Clique no botão <strong>Simular Follow-up</strong> no painel lateral para rodar a análise de IA.
                                 </p>
@@ -1353,52 +1353,52 @@ export default function FollowUpPage() {
                     {loadingOperations && !operations ? (
                         <div className="grid grid-cols-2 md:grid-cols-7 gap-4 animate-pulse">
                             {[1, 2, 3, 4, 5, 6, 7].map(n => (
-                                <div key={n} className="bg-zinc-900 border border-border/40 h-24 rounded-2xl" />
+                                <div key={n} className="bg-white border border-border/40 h-24 rounded-xl" />
                             ))}
                         </div>
                     ) : (
                         <div className="grid grid-cols-2 md:grid-cols-7 gap-4">
-                            <div className="bg-zinc-900 border border-border p-4 rounded-2xl flex flex-col justify-between">
-                                <span className="text-[9px] text-muted-foreground font-bold uppercase tracking-wider">Na Fila</span>
-                                <div className="text-xl font-black text-white mt-1">{operations?.queue?.pending || 0}</div>
+                            <div className="bg-white border border-border p-4 rounded-xl flex flex-col justify-between">
+                                <span className="text-[9px] text-muted-foreground font-bold">Na Fila</span>
+                                <div className="text-xl font-semibold text-slate-900 mt-1">{operations?.queue?.pending || 0}</div>
                                 <p className="text-[8px] text-muted-foreground mt-0.5">Aguardando disparo</p>
                             </div>
 
-                            <div className="bg-zinc-900 border border-border p-4 rounded-2xl flex flex-col justify-between">
-                                <span className="text-[9px] text-muted-foreground font-bold uppercase tracking-wider">Processando</span>
-                                <div className="text-xl font-black text-blue-400 mt-1">{operations?.queue?.processing || 0}</div>
+                            <div className="bg-white border border-border p-4 rounded-xl flex flex-col justify-between">
+                                <span className="text-[9px] text-muted-foreground font-bold">Processando</span>
+                                <div className="text-xl font-semibold text-blue-400 mt-1">{operations?.queue?.processing || 0}</div>
                                 <p className="text-[8px] text-muted-foreground mt-0.5">IA analisando</p>
                             </div>
 
-                            <div className="bg-zinc-900 border border-border p-4 rounded-2xl flex flex-col justify-between">
-                                <span className="text-[9px] text-muted-foreground font-bold uppercase tracking-wider">Prontas</span>
-                                <div className="text-xl font-black text-yellow-400 mt-1">{operations?.queue?.ready || 0}</div>
+                            <div className="bg-white border border-border p-4 rounded-xl flex flex-col justify-between">
+                                <span className="text-[9px] text-muted-foreground font-bold">Prontas</span>
+                                <div className="text-xl font-semibold text-yellow-400 mt-1">{operations?.queue?.ready || 0}</div>
                                 <p className="text-[8px] text-muted-foreground mt-0.5">Aprovadas p/ envio</p>
                             </div>
 
-                            <div className="bg-zinc-900 border border-border p-4 rounded-2xl flex flex-col justify-between">
-                                <span className="text-[9px] text-muted-foreground font-bold uppercase tracking-wider">Enviadas</span>
-                                <div className="text-xl font-black text-emerald-400 mt-1">{operations?.queue?.sent || 0}</div>
+                            <div className="bg-white border border-border p-4 rounded-xl flex flex-col justify-between">
+                                <span className="text-[9px] text-muted-foreground font-bold">Enviadas</span>
+                                <div className="text-xl font-semibold text-emerald-400 mt-1">{operations?.queue?.sent || 0}</div>
                                 <p className="text-[8px] text-muted-foreground mt-0.5">Sucesso no disparo</p>
                             </div>
 
-                            <div className="bg-zinc-900 border border-border p-4 rounded-2xl flex flex-col justify-between">
-                                <span className="text-[9px] text-muted-foreground font-bold uppercase tracking-wider">Falhas</span>
-                                <div className="text-xl font-black text-rose-400 mt-1">{operations?.queue?.failed || 0}</div>
+                            <div className="bg-white border border-border p-4 rounded-xl flex flex-col justify-between">
+                                <span className="text-[9px] text-muted-foreground font-bold">Falhas</span>
+                                <div className="text-xl font-semibold text-rose-400 mt-1">{operations?.queue?.failed || 0}</div>
                                 <p className="text-[8px] text-muted-foreground mt-0.5">Erros de API/IA</p>
                             </div>
 
-                            <div className="bg-zinc-900 border border-border p-4 rounded-2xl flex flex-col justify-between">
-                                <span className="text-[9px] text-muted-foreground font-bold uppercase tracking-wider">Tempo Médio</span>
-                                <div className="text-xl font-black text-purple-400 mt-1">
+                            <div className="bg-white border border-border p-4 rounded-xl flex flex-col justify-between">
+                                <span className="text-[9px] text-muted-foreground font-bold">Tempo Médio</span>
+                                <div className="text-xl font-semibold text-purple-400 mt-1">
                                     {operations ? `${(operations.latencies.total_ms / 1000).toFixed(1)}s` : '---'}
                                 </div>
                                 <p className="text-[8px] text-muted-foreground mt-0.5">Tempo total de ponta</p>
                             </div>
 
-                            <div className="bg-zinc-900 border border-border p-4 rounded-2xl flex flex-col justify-between relative overflow-hidden">
-                                <span className="text-[9px] text-muted-foreground font-bold uppercase tracking-wider">Health Score</span>
-                                <div className="text-xl font-black text-primary mt-1">{operations?.health_score?.score || 0}%</div>
+                            <div className="bg-white border border-border p-4 rounded-xl flex flex-col justify-between relative overflow-hidden">
+                                <span className="text-[9px] text-muted-foreground font-bold">Health Score</span>
+                                <div className="text-xl font-semibold text-primary mt-1">{operations?.health_score?.score || 0}%</div>
                                 <p className="text-[8px] text-muted-foreground mt-0.5">{operations?.health_score?.rating || 'Offline'}</p>
                             </div>
                         </div>
@@ -1407,9 +1407,9 @@ export default function FollowUpPage() {
                     {/* Workers e Latência */}
                     <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
                         {/* Workers */}
-                        <div className="md:col-span-2 bg-zinc-900 border border-border p-5 rounded-3xl space-y-4">
+                        <div className="md:col-span-2 bg-white border border-border p-5 rounded-xl space-y-4">
                             <div>
-                                <h3 className="text-xs font-bold text-white uppercase tracking-wider flex items-center gap-1.5">
+                                <h3 className="text-xs font-bold text-slate-900 flex items-center gap-1.5">
                                     <Activity className="w-4.5 h-4.5 text-primary" /> Status dos Workers
                                 </h3>
                                 <p className="text-[11px] text-muted-foreground mt-0.5">Diagnóstico em tempo real dos serviços em execução.</p>
@@ -1417,86 +1417,86 @@ export default function FollowUpPage() {
 
                             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                                 {/* Worker: Scheduler */}
-                                <div className="bg-zinc-950/40 border border-border/40 p-4 rounded-2xl space-y-2.5">
+                                <div className="bg-slate-50 border border-border/40 p-4 rounded-xl space-y-2.5">
                                     <div className="flex items-center justify-between">
-                                        <span className="text-xs font-bold text-white">Scheduler</span>
-                                        <span className={`px-2 py-0.5 rounded text-[9px] font-bold uppercase ${
+                                        <span className="text-xs font-bold text-slate-900">Scheduler</span>
+                                        <span className={`px-2 py-0.5 rounded text-[9px] font-bold ${
                                             operations?.workers?.scheduler?.status === 'running' ? 'bg-blue-500/20 text-blue-400 animate-pulse' :
-                                            operations?.workers?.scheduler?.status === 'idle' ? 'bg-zinc-800 text-zinc-400' :
+                                            operations?.workers?.scheduler?.status === 'idle' ? 'bg-slate-100 text-slate-500' :
                                             'bg-rose-500/20 text-rose-400'
                                         }`}>
                                             {operations?.workers?.scheduler?.status || 'offline'}
                                         </span>
                                     </div>
                                     <div className="text-[10px] space-y-1 text-muted-foreground">
-                                        <div>Tempo médio: <strong className="text-zinc-200">320ms</strong></div>
-                                        <div>Eventos: <strong className="text-zinc-200">{operations?.workers?.scheduler?.items_processed || 0}</strong></div>
+                                        <div>Tempo médio: <strong className="text-slate-700">320ms</strong></div>
+                                        <div>Eventos: <strong className="text-slate-700">{operations?.workers?.scheduler?.items_processed || 0}</strong></div>
                                     </div>
                                 </div>
 
                                 {/* Worker: Processor */}
-                                <div className="bg-zinc-950/40 border border-border/40 p-4 rounded-2xl space-y-2.5">
+                                <div className="bg-slate-50 border border-border/40 p-4 rounded-xl space-y-2.5">
                                     <div className="flex items-center justify-between">
-                                        <span className="text-xs font-bold text-white">Processor</span>
-                                        <span className={`px-2 py-0.5 rounded text-[9px] font-bold uppercase ${
+                                        <span className="text-xs font-bold text-slate-900">Processor</span>
+                                        <span className={`px-2 py-0.5 rounded text-[9px] font-bold ${
                                             operations?.workers?.processor?.status === 'running' ? 'bg-blue-500/20 text-blue-400 animate-pulse' :
-                                            operations?.workers?.processor?.status === 'idle' ? 'bg-zinc-800 text-zinc-400' :
+                                            operations?.workers?.processor?.status === 'idle' ? 'bg-slate-100 text-slate-500' :
                                             'bg-rose-500/20 text-rose-400'
                                         }`}>
                                             {operations?.workers?.processor?.status || 'offline'}
                                         </span>
                                     </div>
                                     <div className="text-[10px] space-y-1 text-muted-foreground">
-                                        <div>Tempo médio: <strong className="text-zinc-200">2.1s</strong></div>
-                                        <div>Eventos: <strong className="text-zinc-200">{operations?.workers?.processor?.items_processed || 0}</strong></div>
+                                        <div>Tempo médio: <strong className="text-slate-700">2.1s</strong></div>
+                                        <div>Eventos: <strong className="text-slate-700">{operations?.workers?.processor?.items_processed || 0}</strong></div>
                                     </div>
                                 </div>
 
                                 {/* Worker: Sender */}
-                                <div className="bg-zinc-950/40 border border-border/40 p-4 rounded-2xl space-y-2.5">
+                                <div className="bg-slate-50 border border-border/40 p-4 rounded-xl space-y-2.5">
                                     <div className="flex items-center justify-between">
-                                        <span className="text-xs font-bold text-white">Sender</span>
-                                        <span className={`px-2 py-0.5 rounded text-[9px] font-bold uppercase ${
+                                        <span className="text-xs font-bold text-slate-900">Sender</span>
+                                        <span className={`px-2 py-0.5 rounded text-[9px] font-bold ${
                                             operations?.workers?.sender?.status === 'running' ? 'bg-blue-500/20 text-blue-400 animate-pulse' :
-                                            operations?.workers?.sender?.status === 'idle' ? 'bg-zinc-800 text-zinc-400' :
+                                            operations?.workers?.sender?.status === 'idle' ? 'bg-slate-100 text-slate-500' :
                                             'bg-rose-500/20 text-rose-400'
                                         }`}>
                                             {operations?.workers?.sender?.status || 'offline'}
                                         </span>
                                     </div>
                                     <div className="text-[10px] space-y-1 text-muted-foreground">
-                                        <div>Tempo médio: <strong className="text-zinc-200">480ms</strong></div>
-                                        <div>Eventos: <strong className="text-zinc-200">{operations?.workers?.sender?.items_processed || 0}</strong></div>
+                                        <div>Tempo médio: <strong className="text-slate-700">480ms</strong></div>
+                                        <div>Eventos: <strong className="text-slate-700">{operations?.workers?.sender?.items_processed || 0}</strong></div>
                                     </div>
                                 </div>
                             </div>
                         </div>
 
                         {/* Latência de Pipeline */}
-                        <div className="bg-zinc-900 border border-border p-5 rounded-3xl space-y-4">
+                        <div className="bg-white border border-border p-5 rounded-xl space-y-4">
                             <div>
-                                <h3 className="text-xs font-bold text-white uppercase tracking-wider">Latência do Fluxo</h3>
+                                <h3 className="text-xs font-bold text-slate-900">Latência do Fluxo</h3>
                                 <p className="text-[11px] text-muted-foreground mt-0.5">Tempo médio gasto por fase no processamento.</p>
                             </div>
                             <div className="space-y-3 text-xs">
                                 <div className="flex justify-between">
                                     <span className="text-muted-foreground">Agendamento</span>
-                                    <span className="font-semibold text-white">320 ms</span>
+                                    <span className="font-semibold text-slate-900">320 ms</span>
                                 </div>
                                 <div className="flex justify-between">
                                     <span className="text-muted-foreground">Processamento IA</span>
-                                    <span className="font-semibold text-white">
+                                    <span className="font-semibold text-slate-900">
                                         {operations ? `${(operations.latencies.ia_ms / 1000).toFixed(1)}s` : '2.1s'}
                                     </span>
                                 </div>
                                 <div className="flex justify-between">
                                     <span className="text-muted-foreground">Envio</span>
-                                    <span className="font-semibold text-white">
+                                    <span className="font-semibold text-slate-900">
                                         {operations ? `${operations.latencies.sender_ms}ms` : '480ms'}
                                     </span>
                                 </div>
                                 <div className="flex justify-between border-t border-border/40 pt-2.5 font-bold">
-                                    <span className="text-white">Tempo Total</span>
+                                    <span className="text-slate-900">Tempo Total</span>
                                     <span className="text-primary">
                                         {operations ? `${(operations.latencies.total_ms / 1000).toFixed(1)}s` : '2.9s'}
                                     </span>
@@ -1507,29 +1507,29 @@ export default function FollowUpPage() {
 
                     {/* Alertas Operacionais */}
                     {operations?.alerts && operations.alerts.length > 0 && (
-                        <div className="bg-zinc-900 border border-border p-5 rounded-3xl space-y-4">
+                        <div className="bg-white border border-border p-5 rounded-xl space-y-4">
                             <div>
-                                <h3 className="text-xs font-bold text-white uppercase tracking-wider flex items-center gap-1.5">
+                                <h3 className="text-xs font-bold text-slate-900 flex items-center gap-1.5">
                                     <ShieldIcon className="w-4.5 h-4.5 text-rose-400" /> Alertas Operacionais
                                 </h3>
                                 <p className="text-[11px] text-muted-foreground mt-0.5">Pendências críticas e desvios de performance identificados.</p>
                             </div>
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                                 {operations.alerts.map((alert: any, idx: number) => (
-                                    <div key={idx} className="bg-zinc-950/50 border border-border/40 p-4 rounded-2xl flex gap-3">
+                                    <div key={idx} className="bg-slate-50 border border-border/40 p-4 rounded-xl flex gap-3">
                                         <AlertTriangle className={`w-5 h-5 shrink-0 mt-0.5 ${
                                             alert.severity === 'alto' ? 'text-rose-500' : 'text-amber-500'
                                         }`} />
                                         <div className="space-y-1 text-xs">
-                                            <div className="font-bold text-white flex items-center gap-2">
+                                            <div className="font-bold text-slate-900 flex items-center gap-2">
                                                 <span>Alerta de Sistema</span>
-                                                <span className={`px-1.5 py-0.2 rounded text-[8px] font-bold uppercase ${
+                                                <span className={`px-1.5 py-0.2 rounded text-[8px] font-bold ${
                                                     alert.severity === 'alto' ? 'bg-rose-500/20 text-rose-300' : 'bg-amber-500/20 text-amber-300'
                                                 }`}>
                                                     {alert.severity}
                                                 </span>
                                             </div>
-                                            <p className="text-zinc-300 leading-relaxed">{alert.description}</p>
+                                            <p className="text-slate-600 leading-relaxed">{alert.description}</p>
                                             <p className="text-[10px] text-muted-foreground italic"><strong className="text-primary">Ação: </strong>{alert.action_recommended}</p>
                                         </div>
                                     </div>
@@ -1539,17 +1539,17 @@ export default function FollowUpPage() {
                     )}
 
                     {/* Live Feed */}
-                    <div className="bg-zinc-900 border border-border rounded-3xl p-6 overflow-hidden">
+                    <div className="bg-white border border-border rounded-xl p-6 overflow-hidden">
                         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-border/40 pb-4">
                             <div>
-                                <h3 className="text-base font-bold text-white flex items-center gap-2">
+                                <h3 className="text-base font-bold text-slate-900 flex items-center gap-2">
                                     <Activity className="w-5 h-5 text-primary" /> Fila de Operações (Live Feed)
                                 </h3>
                                 <p className="text-xs text-muted-foreground mt-0.5">Acompanhamento e rastreio de até 100 eventos da fila.</p>
                             </div>
                             <button
                                 onClick={handleExportCSV}
-                                className="px-4 py-2 bg-zinc-950 hover:bg-zinc-900 border border-border rounded-xl text-xs font-semibold text-muted-foreground hover:text-white transition-all flex items-center gap-2 w-fit shrink-0"
+                                className="px-4 py-2 bg-slate-50 hover:bg-white border border-border rounded-xl text-xs font-semibold text-muted-foreground hover:text-slate-900 transition-all flex items-center gap-2 w-fit shrink-0"
                             >
                                 <Download className="w-4 h-4" /> Exportar CSV
                             </button>
@@ -1562,13 +1562,13 @@ export default function FollowUpPage() {
                                 placeholder="Filtrar por nome, tel, msg..."
                                 value={feedSearch}
                                 onChange={(e) => setFeedSearch(e.target.value)}
-                                className="w-full bg-zinc-950 border border-border rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:ring-2 focus:ring-primary/50"
+                                className="w-full bg-slate-50 border border-border rounded-xl px-3 py-2 text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-primary/50"
                             />
 
                             <select
                                 value={feedStatusFilter}
                                 onChange={(e) => setFeedStatusFilter(e.target.value)}
-                                className="bg-zinc-950 border border-border rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:ring-2 focus:ring-primary/50"
+                                className="bg-slate-50 border border-border rounded-xl px-3 py-2 text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-primary/50"
                             >
                                 <option value="all">Todos os Status</option>
                                 <option value="pending">Aguardando</option>
@@ -1582,7 +1582,7 @@ export default function FollowUpPage() {
                             <select
                                 value={feedAttemptFilter}
                                 onChange={(e) => setFeedAttemptFilter(e.target.value)}
-                                className="bg-zinc-950 border border-border rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:ring-2 focus:ring-primary/50"
+                                className="bg-slate-50 border border-border rounded-xl px-3 py-2 text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-primary/50"
                             >
                                 <option value="all">Todas as Tentativas</option>
                                 <option value="1">Tentativa #1</option>
@@ -1593,7 +1593,7 @@ export default function FollowUpPage() {
                             <select
                                 value={feedSilenceFilter}
                                 onChange={(e) => setFeedSilenceFilter(e.target.value)}
-                                className="bg-zinc-950 border border-border rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:ring-2 focus:ring-primary/50"
+                                className="bg-slate-50 border border-border rounded-xl px-3 py-2 text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-primary/50"
                             >
                                 <option value="all">Todos os Silêncios</option>
                                 {Object.entries(SILENCE_REASONS).map(([k, v]) => (
@@ -1623,7 +1623,7 @@ export default function FollowUpPage() {
                                     </thead>
                                     <tbody className="divide-y divide-border/20 text-xs">
                                         {filteredLiveFeed.map((item: any) => {
-                                            const badge = STATUS_BADGES[item.status] || { label: item.status, color: 'bg-zinc-800 text-zinc-400' }
+                                            const badge = STATUS_BADGES[item.status] || { label: item.status, color: 'bg-slate-100 text-slate-500' }
                                             return (
                                                 <tr 
                                                     key={item.id} 
@@ -1631,9 +1631,9 @@ export default function FollowUpPage() {
                                                         setSelectedAttempt(item)
                                                         setIsDrawerOpen(true)
                                                     }}
-                                                    className="text-zinc-300 hover:bg-zinc-950/40 cursor-pointer transition-colors"
+                                                    className="text-slate-600 hover:bg-slate-50 cursor-pointer transition-colors"
                                                 >
-                                                    <td className="py-3 pr-4 font-semibold text-white">{item.contact_name}</td>
+                                                    <td className="py-3 pr-4 font-semibold text-slate-900">{item.contact_name}</td>
                                                     <td className="py-3 pr-4 text-muted-foreground font-mono">{item.phone}</td>
                                                     <td className="py-3 pr-4 text-center font-bold">#{item.attempt_number}</td>
                                                     <td className="py-3 pr-4">
@@ -1649,11 +1649,11 @@ export default function FollowUpPage() {
                                                     </td>
                                                     <td className="py-3 pr-4 capitalize text-muted-foreground">{item.worker}</td>
                                                     <td className="py-3 pr-4 text-muted-foreground font-mono">{item.tempo_gasto}</td>
-                                                    <td className="py-3 max-w-xs truncate text-zinc-400">
+                                                    <td className="py-3 max-w-xs truncate text-slate-500">
                                                         {item.mensagem_resumida || (
                                                             item.error_message ? (
                                                                 <span className="text-rose-400 italic">Erro: {item.error_message.slice(0, 40)}...</span>
-                                                            ) : <span className="text-zinc-600 italic">Nenhum texto</span>
+                                                            ) : <span className="text-slate-400 italic">Nenhum texto</span>
                                                         )}
                                                     </td>
                                                 </tr>
@@ -1669,7 +1669,7 @@ export default function FollowUpPage() {
 
             {/* 5. ABA: CONFIGURAÇÕES */}
             {activeTab === 'settings' && (
-                <div className="bg-zinc-900 border border-border rounded-3xl p-6 md:p-8 space-y-8 animate-fade-in">
+                <div className="bg-white border border-border rounded-xl p-6 md:p-8 space-y-8 animate-fade-in">
                     {/* Alerta de Desativação */}
                     {!settings.enabled && (
                         <div className="bg-amber-500/10 border border-amber-500/30 p-4 rounded-xl flex items-start gap-3">
@@ -1686,7 +1686,7 @@ export default function FollowUpPage() {
                     {/* Section 1: Activation */}
                     <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-6 border-b border-border">
                         <div>
-                            <h3 className="text-lg font-bold text-white flex items-center gap-2">
+                            <h3 className="text-lg font-bold text-slate-900 flex items-center gap-2">
                                 <PlayCircle className="w-5 h-5 text-primary" /> Ativar Follow-up Automático
                             </h3>
                             <p className="text-xs text-muted-foreground mt-1">
@@ -1695,7 +1695,7 @@ export default function FollowUpPage() {
                         </div>
                         <button
                             onClick={() => setSettings({ ...settings, enabled: !settings.enabled })}
-                            className={`relative inline-flex h-7 w-12 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${settings.enabled ? 'bg-primary' : 'bg-zinc-700'}`}
+                            className={`relative inline-flex h-7 w-12 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${settings.enabled ? 'bg-primary' : 'bg-slate-200'}`}
                         >
                             <span
                                 className={`pointer-events-none inline-block h-6 w-6 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${settings.enabled ? 'translate-x-5' : 'translate-x-0'}`}
@@ -1706,13 +1706,13 @@ export default function FollowUpPage() {
                     {/* Section 2: Core Rules */}
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-6 pb-6 border-b border-border">
                         <div className="space-y-2">
-                            <label className="block text-sm font-semibold text-white flex items-center gap-1.5">
-                                <Clock className="w-4 h-4 text-zinc-400" /> Tempo sem resposta
+                            <label className="block text-sm font-semibold text-slate-900 flex items-center gap-1.5">
+                                <Clock className="w-4 h-4 text-slate-500" /> Tempo sem resposta
                             </label>
                             <select
                                 value={customDelayActive ? -1 : settings.delay_minutes}
                                 onChange={(e) => handleDelayChange(Number(e.target.value))}
-                                className="w-full bg-zinc-950 border border-border rounded-xl px-4 py-3 text-white focus:outline-none focus:ring-2 focus:ring-primary/50 text-sm"
+                                className="w-full bg-slate-50 border border-border rounded-xl px-4 py-3 text-slate-900 focus:outline-none focus:ring-2 focus:ring-primary/50 text-sm"
                             >
                                 {DELAY_OPTIONS.map(o => (
                                     <option key={o.value} value={o.value}>{o.label}</option>
@@ -1727,7 +1727,7 @@ export default function FollowUpPage() {
                                         onChange={(e) => setCustomDelayInput(e.target.value)}
                                         placeholder="Minutos"
                                         min="5"
-                                        className="flex-1 bg-zinc-950 border border-border rounded-xl px-4 py-2 text-white focus:outline-none focus:ring-2 focus:ring-primary/50 text-sm"
+                                        className="flex-1 bg-slate-50 border border-border rounded-xl px-4 py-2 text-slate-900 focus:outline-none focus:ring-2 focus:ring-primary/50 text-sm"
                                     />
                                     <span className="text-xs text-muted-foreground">minutos (mín. 5)</span>
                                 </div>
@@ -1735,13 +1735,13 @@ export default function FollowUpPage() {
                         </div>
 
                         <div className="space-y-2">
-                            <label className="block text-sm font-semibold text-white flex items-center gap-1.5">
-                                <Sliders className="w-4 h-4 text-zinc-400" /> Máximo de tentativas
+                            <label className="block text-sm font-semibold text-slate-900 flex items-center gap-1.5">
+                                <Sliders className="w-4 h-4 text-slate-500" /> Máximo de tentativas
                             </label>
                             <select
                                 value={settings.max_attempts}
                                 onChange={(e) => setSettings({ ...settings, max_attempts: Number(e.target.value) })}
-                                className="w-full bg-zinc-950 border border-border rounded-xl px-4 py-3 text-white focus:outline-none focus:ring-2 focus:ring-primary/50 text-sm"
+                                className="w-full bg-slate-50 border border-border rounded-xl px-4 py-3 text-slate-900 focus:outline-none focus:ring-2 focus:ring-primary/50 text-sm"
                             >
                                 {[1, 2, 3, 4, 5].map(v => (
                                     <option key={v} value={v}>{v} {v === 1 ? 'tentativa' : 'tentativas'}</option>
@@ -1753,28 +1753,28 @@ export default function FollowUpPage() {
                     {/* Section 3: Time Constraints */}
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-6 pb-6 border-b border-border">
                         <div className="space-y-2">
-                            <label className="block text-sm font-semibold text-white">Horário permitido de envio</label>
+                            <label className="block text-sm font-semibold text-slate-900">Horário permitido de envio</label>
                             <p className="text-xs text-muted-foreground">Evite acordar clientes fora do horário comercial.</p>
                             <div className="flex items-center gap-2">
                                 <input
                                     type="time"
                                     value={settings.allowed_start_time}
                                     onChange={(e) => setSettings({ ...settings, allowed_start_time: e.target.value })}
-                                    className="flex-1 bg-zinc-950 border border-border rounded-xl px-4 py-2 text-white focus:outline-none focus:ring-2 focus:ring-primary/50 text-sm"
+                                    className="flex-1 bg-slate-50 border border-border rounded-xl px-4 py-2 text-slate-900 focus:outline-none focus:ring-2 focus:ring-primary/50 text-sm"
                                 />
                                 <span className="text-muted-foreground text-sm">às</span>
                                 <input
                                     type="time"
                                     value={settings.allowed_end_time}
                                     onChange={(e) => setSettings({ ...settings, allowed_end_time: e.target.value })}
-                                    className="flex-1 bg-zinc-950 border border-border rounded-xl px-4 py-2 text-white focus:outline-none focus:ring-2 focus:ring-primary/50 text-sm"
+                                    className="flex-1 bg-slate-50 border border-border rounded-xl px-4 py-2 text-slate-900 focus:outline-none focus:ring-2 focus:ring-primary/50 text-sm"
                                 />
                             </div>
                         </div>
 
                         <div className="space-y-2">
-                            <label className="block text-sm font-semibold text-white flex items-center gap-1.5">
-                                <Calendar className="w-4 h-4 text-zinc-400" /> Dias permitidos
+                            <label className="block text-sm font-semibold text-slate-900 flex items-center gap-1.5">
+                                <Calendar className="w-4 h-4 text-slate-500" /> Dias permitidos
                             </label>
                             <div className="flex flex-wrap gap-2">
                                 {DAYS_OF_WEEK.map(d => {
@@ -1784,7 +1784,7 @@ export default function FollowUpPage() {
                                             key={d.value}
                                             type="button"
                                             onClick={() => toggleDay(d.value)}
-                                            className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${active ? 'bg-primary/20 text-primary border border-primary/40' : 'bg-zinc-950 border border-border text-muted-foreground'}`}
+                                            className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${active ? 'bg-primary/20 text-primary border border-primary/40' : 'bg-slate-50 border border-border text-muted-foreground'}`}
                                         >
                                             {d.label}
                                         </button>
@@ -1797,7 +1797,7 @@ export default function FollowUpPage() {
                     {/* Section 4: Target Statuses */}
                     <div className="space-y-3 pb-6 border-b border-border">
                         <div>
-                            <h4 className="text-sm font-bold text-white">Status permitidos do CRM</h4>
+                            <h4 className="text-sm font-bold text-slate-900">Status permitidos do CRM</h4>
                             <p className="text-xs text-muted-foreground mt-0.5">
                                 Selecione quais status ou tags do CRM receberão o follow-up automático. Se nenhum for selecionado, todos serão elegíveis.
                             </p>
@@ -1810,7 +1810,7 @@ export default function FollowUpPage() {
                                         key={s.value}
                                         type="button"
                                         onClick={() => toggleStatus(s.value)}
-                                        className={`px-3 py-2 rounded-xl text-left text-xs font-medium border transition-all ${active ? 'bg-primary/10 border-primary/40 text-primary' : 'bg-zinc-950 border-border text-muted-foreground hover:text-white'}`}
+                                        className={`px-3 py-2 rounded-xl text-left text-xs font-medium border transition-all ${active ? 'bg-primary/10 border-primary/40 text-primary' : 'bg-slate-50 border-border text-muted-foreground hover:text-slate-900'}`}
                                     >
                                         {s.label}
                                     </button>
@@ -1822,11 +1822,11 @@ export default function FollowUpPage() {
                     {/* Section 5: Strategy & Objective */}
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-6 pb-6 border-b border-border">
                         <div className="space-y-2">
-                            <label className="block text-sm font-semibold text-white">Abordagem / Tom de voz</label>
+                            <label className="block text-sm font-semibold text-slate-900">Abordagem / Tom de voz</label>
                             <select
                                 value={settings.strategy}
                                 onChange={(e) => setSettings({ ...settings, strategy: e.target.value })}
-                                className="w-full bg-zinc-950 border border-border rounded-xl px-4 py-3 text-white focus:outline-none focus:ring-2 focus:ring-primary/50 text-sm"
+                                className="w-full bg-slate-50 border border-border rounded-xl px-4 py-3 text-slate-900 focus:outline-none focus:ring-2 focus:ring-primary/50 text-sm"
                             >
                                 {STRATEGIES.map(s => (
                                     <option key={s.value} value={s.value}>{s.label}</option>
@@ -1838,11 +1838,11 @@ export default function FollowUpPage() {
                         </div>
 
                         <div className="space-y-2">
-                            <label className="block text-sm font-semibold text-white">Objetivo do follow-up</label>
+                            <label className="block text-sm font-semibold text-slate-900">Objetivo do follow-up</label>
                             <select
                                 value={settings.objective}
                                 onChange={(e) => setSettings({ ...settings, objective: e.target.value })}
-                                className="w-full bg-zinc-950 border border-border rounded-xl px-4 py-3 text-white focus:outline-none focus:ring-2 focus:ring-primary/50 text-sm"
+                                className="w-full bg-slate-50 border border-border rounded-xl px-4 py-3 text-slate-900 focus:outline-none focus:ring-2 focus:ring-primary/50 text-sm"
                             >
                                 {OBJECTIVES.map(o => (
                                     <option key={o.value} value={o.value}>{o.label}</option>
@@ -1853,8 +1853,8 @@ export default function FollowUpPage() {
 
                     {/* Section 6: Custom Prompt */}
                     <div className="space-y-2 pb-6 border-b border-border">
-                        <label className="block text-sm font-semibold text-white flex items-center gap-1.5">
-                            <Settings2 className="w-4 h-4 text-zinc-400" /> Instrução de Prompt Personalizada (Opcional)
+                        <label className="block text-sm font-semibold text-slate-900 flex items-center gap-1.5">
+                            <Settings2 className="w-4 h-4 text-slate-500" /> Instrução de Prompt Personalizada (Opcional)
                         </label>
                         <textarea
                             value={settings.custom_prompt}
@@ -1862,7 +1862,7 @@ export default function FollowUpPage() {
                             placeholder="Exemplo: Analise a conversa, entenda por que o cliente parou de responder e envie uma mensagem curta, humana e natural. Nunca seja insistente."
                             maxLength={3000}
                             rows={4}
-                            className="w-full bg-zinc-950 border border-border rounded-2xl px-4 py-3 text-white focus:outline-none focus:ring-2 focus:ring-primary/50 text-sm placeholder:text-muted-foreground/40"
+                            className="w-full bg-slate-50 border border-border rounded-xl px-4 py-3 text-slate-900 focus:outline-none focus:ring-2 focus:ring-primary/50 text-sm placeholder:text-muted-foreground/40"
                         />
                         <div className="flex justify-between text-[10px] text-muted-foreground">
                             <span>Forneça diretrizes adicionais sobre o que a IA deve falar ou focar.</span>
@@ -1873,8 +1873,8 @@ export default function FollowUpPage() {
                     {/* Section 7: Stop triggers */}
                     <div className="space-y-4">
                         <div>
-                            <h4 className="text-sm font-bold text-white flex items-center gap-1.5">
-                                <ShieldAlert className="w-4 h-4 text-zinc-400" /> Regras de Interrupção
+                            <h4 className="text-sm font-bold text-slate-900 flex items-center gap-1.5">
+                                <ShieldAlert className="w-4 h-4 text-slate-500" /> Regras de Interrupção
                             </h4>
                             <p className="text-xs text-muted-foreground mt-0.5">
                                 O follow-up será interrompido automaticamente quando alguma das condições abaixo for atendida.
@@ -1884,9 +1884,9 @@ export default function FollowUpPage() {
                             <button
                                 type="button"
                                 onClick={() => setSettings({ ...settings, stop_on_reply: !settings.stop_on_reply })}
-                                className={`flex items-center gap-3 p-3.5 rounded-xl border text-left text-xs transition-all ${settings.stop_on_reply ? 'bg-primary/5 border-primary/30 text-white' : 'bg-zinc-950 border-border text-muted-foreground'}`}
+                                className={`flex items-center gap-3 p-3.5 rounded-xl border text-left text-xs transition-all ${settings.stop_on_reply ? 'bg-primary/5 border-primary/30 text-slate-900' : 'bg-slate-50 border-border text-muted-foreground'}`}
                             >
-                                <CheckCircle2 className={`w-4 h-4 shrink-0 ${settings.stop_on_reply ? 'text-primary' : 'text-zinc-600'}`} />
+                                <CheckCircle2 className={`w-4 h-4 shrink-0 ${settings.stop_on_reply ? 'text-primary' : 'text-slate-400'}`} />
                                 <div>
                                     <div className="font-semibold">Parar ao receber resposta do cliente</div>
                                     <div className="text-[10px] text-muted-foreground mt-0.5">Evita enviar mensagens após o cliente responder.</div>
@@ -1896,9 +1896,9 @@ export default function FollowUpPage() {
                             <button
                                 type="button"
                                 onClick={() => setSettings({ ...settings, stop_on_human_takeover: !settings.stop_on_human_takeover })}
-                                className={`flex items-center gap-3 p-3.5 rounded-xl border text-left text-xs transition-all ${settings.stop_on_human_takeover ? 'bg-primary/5 border-primary/30 text-white' : 'bg-zinc-950 border-border text-muted-foreground'}`}
+                                className={`flex items-center gap-3 p-3.5 rounded-xl border text-left text-xs transition-all ${settings.stop_on_human_takeover ? 'bg-primary/5 border-primary/30 text-slate-900' : 'bg-slate-50 border-border text-muted-foreground'}`}
                             >
-                                <CheckCircle2 className={`w-4.5 h-4.5 shrink-0 ${settings.stop_on_human_takeover ? 'text-primary' : 'text-zinc-600'}`} />
+                                <CheckCircle2 className={`w-4.5 h-4.5 shrink-0 ${settings.stop_on_human_takeover ? 'text-primary' : 'text-slate-400'}`} />
                                 <div>
                                     <div className="font-semibold">Parar quando humano assumir</div>
                                     <div className="text-[10px] text-muted-foreground mt-0.5">Interrompe se um atendente interagir no chat.</div>
@@ -1908,9 +1908,9 @@ export default function FollowUpPage() {
                             <button
                                 type="button"
                                 onClick={() => setSettings({ ...settings, stop_on_sale: !settings.stop_on_sale })}
-                                className={`flex items-center gap-3 p-3.5 rounded-xl border text-left text-xs transition-all ${settings.stop_on_sale ? 'bg-primary/5 border-primary/30 text-white' : 'bg-zinc-950 border-border text-muted-foreground'}`}
+                                className={`flex items-center gap-3 p-3.5 rounded-xl border text-left text-xs transition-all ${settings.stop_on_sale ? 'bg-primary/5 border-primary/30 text-slate-900' : 'bg-slate-50 border-border text-muted-foreground'}`}
                             >
-                                <CheckCircle2 className={`w-4.5 h-4.5 shrink-0 ${settings.stop_on_sale ? 'text-primary' : 'text-zinc-600'}`} />
+                                <CheckCircle2 className={`w-4.5 h-4.5 shrink-0 ${settings.stop_on_sale ? 'text-primary' : 'text-slate-400'}`} />
                                 <div>
                                     <div className="font-semibold">Parar quando venda for registrada</div>
                                     <div className="text-[10px] text-muted-foreground mt-0.5">Interrompe se o lead fechar a compra.</div>
@@ -1920,9 +1920,9 @@ export default function FollowUpPage() {
                             <button
                                 type="button"
                                 onClick={() => setSettings({ ...settings, stop_on_status_change: !settings.stop_on_status_change })}
-                                className={`flex items-center gap-3 p-3.5 rounded-xl border text-left text-xs transition-all ${settings.stop_on_status_change ? 'bg-primary/5 border-primary/30 text-white' : 'bg-zinc-950 border-border text-muted-foreground'}`}
+                                className={`flex items-center gap-3 p-3.5 rounded-xl border text-left text-xs transition-all ${settings.stop_on_status_change ? 'bg-primary/5 border-primary/30 text-slate-900' : 'bg-slate-50 border-border text-muted-foreground'}`}
                             >
-                                <CheckCircle2 className={`w-4.5 h-4.5 shrink-0 ${settings.stop_on_status_change ? 'text-primary' : 'text-zinc-600'}`} />
+                                <CheckCircle2 className={`w-4.5 h-4.5 shrink-0 ${settings.stop_on_status_change ? 'text-primary' : 'text-slate-400'}`} />
                                 <div>
                                     <div className="font-semibold">Parar quando status/funil mudar</div>
                                     <div className="text-[10px] text-muted-foreground mt-0.5">Cancela se o lead mudar de estágio no funil.</div>
@@ -1932,10 +1932,10 @@ export default function FollowUpPage() {
                     </div>
 
                     {/* Bottom Actions */}
-                    <div className="flex items-center justify-between bg-zinc-950 border border-border/60 p-4 rounded-2xl mt-6">
+                    <div className="flex items-center justify-between bg-slate-50 border border-border/60 p-4 rounded-xl mt-6">
                         <button
                             onClick={handleRestoreDefaults}
-                            className="px-4 py-2.5 bg-zinc-900 hover:bg-zinc-800 border border-border rounded-xl text-xs font-semibold text-muted-foreground hover:text-white transition-all flex items-center gap-2"
+                            className="px-4 py-2.5 bg-white hover:bg-slate-100 border border-border rounded-xl text-xs font-semibold text-muted-foreground hover:text-slate-900 transition-all flex items-center gap-2"
                         >
                             <RotateCcw className="w-4.5 h-4.5" /> Restaurar Padrão
                         </button>
@@ -1961,9 +1961,9 @@ export default function FollowUpPage() {
 
             {/* 6. ABA: HISTÓRICO */}
             {activeTab === 'history' && (
-                <div className="bg-zinc-900 border border-border rounded-3xl p-6 overflow-hidden animate-fade-in">
+                <div className="bg-white border border-border rounded-xl p-6 overflow-hidden animate-fade-in">
                     <div>
-                        <h3 className="text-base font-bold text-white flex items-center gap-2">
+                        <h3 className="text-base font-bold text-slate-900 flex items-center gap-2">
                             <FileText className="w-5 h-5 text-primary" /> Histórico de Disparos
                         </h3>
                         <p className="text-xs text-muted-foreground mt-0.5">Lista detalhada das últimas 50 tentativas de follow-up processadas.</p>
@@ -1976,8 +1976,8 @@ export default function FollowUpPage() {
                             </div>
                         ) : history.length === 0 ? (
                             <div className="flex flex-col items-center justify-center text-center py-12">
-                                <AlertTriangle className="w-12 h-12 text-zinc-700 mb-3" />
-                                <h4 className="text-base font-bold text-white">Nenhum follow-up ainda</h4>
+                                <AlertTriangle className="w-12 h-12 text-slate-400 mb-3" />
+                                <h4 className="text-base font-bold text-slate-900">Nenhum follow-up ainda</h4>
                                 <p className="text-xs text-muted-foreground mt-1 max-w-sm">
                                     Quando suas conversas paradas forem processadas pela automação, o histórico completo aparecerá listado aqui.
                                 </p>
@@ -1998,10 +1998,10 @@ export default function FollowUpPage() {
                                 </thead>
                                 <tbody className="divide-y divide-border/20 text-xs">
                                     {history.map((h) => {
-                                        const badge = STATUS_BADGES[h.status] || { label: h.status, color: 'bg-zinc-800 text-zinc-400' }
+                                        const badge = STATUS_BADGES[h.status] || { label: h.status, color: 'bg-slate-100 text-slate-500' }
                                         return (
-                                            <tr key={h.id} className="text-zinc-300 hover:bg-zinc-950/20 transition-colors">
-                                                <td className="py-3.5 pr-4 font-semibold text-white">{h.contact_name}</td>
+                                            <tr key={h.id} className="text-slate-600 hover:bg-slate-50 transition-colors">
+                                                <td className="py-3.5 pr-4 font-semibold text-slate-900">{h.contact_name}</td>
                                                 <td className="py-3.5 pr-4 text-muted-foreground font-mono">{h.phone}</td>
                                                 <td className="py-3.5 pr-4 text-center font-bold">#{h.attempt_number}</td>
                                                 <td className="py-3.5 pr-4 font-medium text-primary">
@@ -2012,13 +2012,13 @@ export default function FollowUpPage() {
                                                         {badge.label}
                                                     </span>
                                                 </td>
-                                                <td className="py-3.5 pr-4 max-w-xs truncate text-zinc-400" title={h.generated_message}>
-                                                    {h.generated_message || <span className="text-zinc-600 italic">Nenhuma mensagem gerada</span>}
+                                                <td className="py-3.5 pr-4 max-w-xs truncate text-slate-500" title={h.generated_message}>
+                                                    {h.generated_message || <span className="text-slate-400 italic">Nenhuma mensagem gerada</span>}
                                                 </td>
                                                 <td className="py-3.5 pr-4 text-muted-foreground">
                                                     {new Date(h.created_at).toLocaleDateString('pt-BR')} {new Date(h.created_at).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}
                                                 </td>
-                                                <td className="py-3.5 text-right font-bold text-white">{h.result}</td>
+                                                <td className="py-3.5 text-right font-bold text-slate-900">{h.result}</td>
                                             </tr>
                                         )
                                     })}
@@ -2031,9 +2031,9 @@ export default function FollowUpPage() {
 
             {/* DRAWER LATERAL DE DETALHES (Fase 8) */}
             {isDrawerOpen && selectedAttempt && (
-                <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex justify-end animate-fade-in">
+                <div className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-xs flex justify-end animate-fade-in">
                     <div 
-                        className="w-full max-w-lg bg-zinc-900 border-l border-border h-full p-6 flex flex-col justify-between overflow-y-auto relative animate-slide-left shadow-2xl"
+                        className="w-full max-w-lg bg-white border-l border-border h-full p-6 flex flex-col justify-between overflow-y-auto relative animate-slide-left shadow-2xl"
                     >
                         {/* Botão de Fechar */}
                         <button 
@@ -2041,7 +2041,7 @@ export default function FollowUpPage() {
                                 setIsDrawerOpen(false)
                                 setSelectedAttempt(null)
                             }}
-                            className="absolute top-5 right-5 p-2 hover:bg-zinc-800 rounded-xl text-muted-foreground hover:text-white transition-all"
+                            className="absolute top-5 right-5 p-2 hover:bg-slate-100 rounded-xl text-muted-foreground hover:text-slate-900 transition-all"
                         >
                             <X className="w-5 h-5" />
                         </button>
@@ -2050,16 +2050,16 @@ export default function FollowUpPage() {
                         <div className="space-y-6">
                             {/* Título */}
                             <div className="space-y-1">
-                                <span className="text-[10px] text-muted-foreground font-bold uppercase tracking-wider">Detalhamento Operacional</span>
-                                <h3 className="text-lg font-black text-white">{selectedAttempt.contact_name}</h3>
+                                <span className="text-[10px] text-muted-foreground font-bold">Detalhamento Operacional</span>
+                                <h3 className="text-lg font-semibold text-slate-900">{selectedAttempt.contact_name}</h3>
                                 <p className="text-xs text-muted-foreground font-mono">{selectedAttempt.phone}</p>
                             </div>
 
                             {/* Informações Gerais */}
-                            <div className="bg-zinc-950/50 border border-border/40 p-4.5 rounded-2xl space-y-3 text-xs">
+                            <div className="bg-slate-50 border border-border/40 p-4.5 rounded-xl space-y-3 text-xs">
                                 <div className="flex justify-between">
                                     <span className="text-muted-foreground">Tentativa:</span>
-                                    <span className="font-bold text-white">#{selectedAttempt.attempt_number}</span>
+                                    <span className="font-bold text-slate-900">#{selectedAttempt.attempt_number}</span>
                                 </div>
                                 <div className="flex justify-between">
                                     <span className="text-muted-foreground">Status Atual:</span>
@@ -2067,25 +2067,25 @@ export default function FollowUpPage() {
                                 </div>
                                 <div className="flex justify-between">
                                     <span className="text-muted-foreground">Objeção Detectada:</span>
-                                    <span className="font-semibold text-white">
+                                    <span className="font-semibold text-slate-900">
                                         {selectedAttempt.silence_reason ? SILENCE_REASONS[selectedAttempt.silence_reason] || selectedAttempt.silence_reason : '---'}
                                     </span>
                                 </div>
                                 <div className="flex justify-between">
                                     <span className="text-muted-foreground">Fase / Worker:</span>
-                                    <span className="font-medium text-white capitalize">{selectedAttempt.worker}</span>
+                                    <span className="font-medium text-slate-900 capitalize">{selectedAttempt.worker}</span>
                                 </div>
                                 <div className="flex justify-between">
                                     <span className="text-muted-foreground">Tempo de Execução:</span>
-                                    <span className="font-mono text-white">{selectedAttempt.tempo_gasto}</span>
+                                    <span className="font-mono text-slate-900">{selectedAttempt.tempo_gasto}</span>
                                 </div>
                             </div>
 
                             {/* Mensagem Gerada */}
                             {selectedAttempt.mensagem_resumida && (
                                 <div className="space-y-2">
-                                    <span className="text-[11px] text-muted-foreground font-semibold uppercase tracking-wider">Texto do Follow-up</span>
-                                    <div className="bg-zinc-950 border border-border/60 p-4 rounded-xl text-xs text-zinc-200 leading-relaxed font-medium">
+                                    <span className="text-[11px] text-muted-foreground font-semibold">Texto do Follow-up</span>
+                                    <div className="bg-slate-50 border border-border/60 p-4 rounded-xl text-xs text-slate-700 leading-relaxed font-medium">
                                         {selectedAttempt.mensagem_resumida}
                                     </div>
                                 </div>
@@ -2094,7 +2094,7 @@ export default function FollowUpPage() {
                             {/* Erros Operacionais (se houver) */}
                             {selectedAttempt.error_message && (
                                 <div className="space-y-2">
-                                    <span className="text-[11px] text-muted-foreground font-semibold uppercase tracking-wider text-rose-400">Mensagem de Erro</span>
+                                    <span className="text-[11px] text-muted-foreground font-semibold text-rose-400">Mensagem de Erro</span>
                                     <div className="bg-rose-500/5 border border-rose-500/20 p-4 rounded-xl text-xs text-rose-300 leading-relaxed font-mono">
                                         {selectedAttempt.error_message}
                                     </div>
@@ -2103,11 +2103,11 @@ export default function FollowUpPage() {
 
                             {/* Timeline Operacional */}
                             <div className="space-y-4">
-                                <span className="text-[11px] text-muted-foreground font-semibold uppercase tracking-wider">Linha do Tempo (Rastreio)</span>
+                                <span className="text-[11px] text-muted-foreground font-semibold">Linha do Tempo (Rastreio)</span>
                                 <div className="relative border-l border-border/60 pl-5.5 ml-1.5 space-y-4 text-xs">
                                     <div className="relative">
-                                        <span className="absolute -left-7.5 top-0.5 w-3 h-3 rounded-full bg-zinc-500" />
-                                        <div className="font-bold text-white">Fila de Agendamento</div>
+                                        <span className="absolute -left-7.5 top-0.5 w-3 h-3 rounded-full bg-slate-300" />
+                                        <div className="font-bold text-slate-900">Fila de Agendamento</div>
                                         <div className="text-[10px] text-muted-foreground mt-0.5">
                                             Identificado como inativo e adicionado à fila às {new Date(selectedAttempt.horario).toLocaleTimeString('pt-BR')}
                                         </div>
@@ -2116,7 +2116,7 @@ export default function FollowUpPage() {
                                     {(selectedAttempt.status === 'processing' || selectedAttempt.status === 'ready' || selectedAttempt.status === 'sent' || selectedAttempt.status === 'failed') && (
                                         <div className="relative">
                                             <span className="absolute -left-7.5 top-0.5 w-3 h-3 rounded-full bg-blue-500" />
-                                            <div className="font-bold text-white">Processamento IA Iniciado</div>
+                                            <div className="font-bold text-slate-900">Processamento IA Iniciado</div>
                                             <div className="text-[10px] text-muted-foreground mt-0.5">Análise e tomada de decisão ativada em background</div>
                                         </div>
                                     )}
@@ -2124,7 +2124,7 @@ export default function FollowUpPage() {
                                     {(selectedAttempt.status === 'ready' || selectedAttempt.status === 'sent') && (
                                         <div className="relative">
                                             <span className="absolute -left-7.5 top-0.5 w-3 h-3 rounded-full bg-yellow-500" />
-                                            <div className="font-bold text-white">Mensagem Gerada e Aprovada</div>
+                                            <div className="font-bold text-slate-900">Mensagem Gerada e Aprovada</div>
                                             <div className="text-[10px] text-muted-foreground mt-0.5">Texto de abordagem montado e disponível no status ready</div>
                                         </div>
                                     )}
@@ -2132,7 +2132,7 @@ export default function FollowUpPage() {
                                     {selectedAttempt.status === 'sent' && (
                                         <div className="relative">
                                             <span className="absolute -left-7.5 top-0.5 w-3 h-3 rounded-full bg-emerald-500" />
-                                            <div className="font-bold text-white">Disparado com Sucesso</div>
+                                            <div className="font-bold text-slate-900">Disparado com Sucesso</div>
                                             <div className="text-[10px] text-emerald-400 mt-0.5">
                                                 Enviado via Evolution API. Vinculado ao chat e integrado no painel do operador.
                                             </div>

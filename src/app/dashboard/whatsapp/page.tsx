@@ -6,6 +6,7 @@ import { toast } from 'sonner'
 import { Smartphone, Plus, QrCode, Trash2, RefreshCw, CheckCircle2, Loader2, Wifi, WifiOff, X } from 'lucide-react'
 import { generateInstanceName, cn } from '@/lib/utils'
 import Image from 'next/image'
+import { PageShell, PageHeader, EmptyState, buttonClass } from '@/components/ui/page'
 
 interface Instance {
     id: string
@@ -176,62 +177,51 @@ export default function WhatsAppPage() {
     }
 
     return (
-        <div className="p-6 space-y-6">
-            {/* Header */}
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                <div>
-                    <div className="flex items-center gap-2 mb-1">
-                        <span className="px-2.5 py-0.5 bg-teal-50 border border-teal-200/80 rounded-md text-[10px] font-extrabold text-teal-700 uppercase tracking-wider">
-                            Conexões WhatsApp
-                        </span>
-                    </div>
-                    <h1 className="text-3xl font-extrabold text-slate-900 tracking-tight">WhatsApp</h1>
-                    <p className="text-slate-500 text-sm font-medium mt-1">Gerencie suas conexões de WhatsApp e número oficial Meta Cloud API.</p>
-                </div>
-                <div className="flex gap-2">
+        <PageShell>
+            <PageHeader
+                title="WhatsApp"
+                description="Seus números conectados: pelo QR Code do celular ou pela API Oficial da Meta."
+                actions={<>
                     <button
                         onClick={resyncWebhooks}
-                        title="Reaplica a configuração do webhook (com o segredo de segurança) nas suas conexões"
-                        className="border border-slate-200 text-slate-700 hover:bg-slate-100 font-bold px-4 py-2.5 rounded-xl transition-all flex items-center gap-2 text-sm justify-center"
+                        title="Reaplica a configuração de recebimento de mensagens (com o segredo de segurança) nas suas conexões"
+                        className={buttonClass.secondary}
                     >
                         <RefreshCw className="w-4 h-4" />
-                        Ressincronizar webhook
+                        Reconfigurar recebimento
                     </button>
-                    <button
-                        onClick={() => setShowCreate(true)}
-                        className="bg-teal-500 hover:bg-teal-600 text-white font-extrabold px-5 py-2.5 rounded-xl transition-all shadow-sm flex items-center gap-2 text-sm justify-center"
-                    >
+                    <button onClick={() => setShowCreate(true)} className={buttonClass.primary}>
                         <Plus className="w-4 h-4" />
                         Nova conexão
                     </button>
-                </div>
-            </div>
+                </>}
+            />
 
             {/* Modal Criar Instância */}
             {showCreate && (
                 <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-                    <div className="bg-white border border-slate-200 rounded-2xl p-6 w-full max-w-md shadow-xl animate-slide-up">
+                    <div className="bg-white border border-slate-200 rounded-xl p-6 w-full max-w-md shadow-xl animate-slide-up">
                         <div className="flex items-center justify-between mb-4">
-                            <h2 className="text-lg font-extrabold text-slate-900">Nova Conexão WhatsApp</h2>
+                            <h2 className="text-lg font-semibold text-slate-900">Nova conexão WhatsApp</h2>
                             <button onClick={() => setShowCreate(false)} className="text-slate-400 hover:text-slate-600"><X className="w-5 h-5" /></button>
                         </div>
 
                         <div className="space-y-4">
                             {/* Seleção do Tipo de Conexão */}
-                            <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider">Tipo de Conexão</label>
+                            <label className="block text-[13px] font-medium text-slate-700">Tipo de conexão</label>
                             <div className="grid grid-cols-2 gap-3">
                                 <button
                                     onClick={() => setConnectionType('evolution')}
                                     className={cn(
                                         "flex flex-col items-center gap-2 p-3.5 rounded-xl border transition-all text-center",
                                         connectionType === 'evolution' 
-                                            ? "bg-teal-50 border-teal-500 text-teal-800 font-bold shadow-sm" 
+                                            ? "bg-emerald-50 border-emerald-500 text-emerald-800 font-medium" 
                                             : "bg-slate-50 border-slate-200 text-slate-600 hover:border-slate-300"
                                     )}
                                 >
-                                    <QrCode className="w-5 h-5 text-teal-600" />
+                                    <QrCode className="w-5 h-5 text-emerald-600" />
                                     <div className="flex flex-col">
-                                        <span className="text-xs font-bold">QR Code</span>
+                                        <span className="text-xs font-medium">QR Code</span>
                                         <span className="text-[10px] text-slate-500">Conexão via Celular</span>
                                     </div>
                                 </button>
@@ -240,13 +230,13 @@ export default function WhatsAppPage() {
                                     className={cn(
                                         "flex flex-col items-center gap-2 p-3.5 rounded-xl border transition-all text-center",
                                         connectionType === 'meta' 
-                                            ? "bg-emerald-50 border-emerald-500 text-emerald-800 font-bold shadow-sm" 
+                                            ? "bg-emerald-50 border-emerald-500 text-emerald-800 font-medium" 
                                             : "bg-slate-50 border-slate-200 text-slate-600 hover:border-slate-300"
                                     )}
                                 >
                                     <CheckCircle2 className="w-5 h-5 text-emerald-600" />
                                     <div className="flex flex-col">
-                                        <span className="text-xs font-bold">API Oficial</span>
+                                        <span className="text-xs font-medium">API Oficial</span>
                                         <span className="text-[10px] text-slate-500">Meta Business</span>
                                     </div>
                                 </button>
@@ -254,18 +244,18 @@ export default function WhatsAppPage() {
 
                             {connectionType === 'evolution' ? (
                                 <div className="space-y-3">
-                                    <label className="block text-xs font-bold text-slate-700">Nome da Instância</label>
+                                    <label className="block text-[13px] font-medium text-slate-700">Nome da conexão</label>
                                     <input
                                         value={displayName}
                                         onChange={(e) => setDisplayName(e.target.value)}
                                         placeholder="Ex: Atendimento, Vendas..."
-                                        className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-teal-500/50 focus:border-teal-500 text-sm font-medium"
+                                        className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 text-sm font-medium"
                                         onKeyDown={(e) => e.key === 'Enter' && createInstance()}
                                     />
-                                    <div className="bg-teal-50/60 border border-teal-200/80 rounded-xl p-3 text-xs text-teal-900">
-                                        <p className="text-teal-800 font-bold mb-1">Passo a passo:</p>
-                                        <ol className="list-decimal list-inside space-y-0.5 text-teal-700 font-medium">
-                                            <li>Crie a instância e aguarde o QR</li>
+                                    <div className="bg-emerald-50/60 border border-emerald-200/80 rounded-xl p-3 text-xs text-emerald-900">
+                                        <p className="text-emerald-800 font-medium mb-1">Passo a passo:</p>
+                                        <ol className="list-decimal list-inside space-y-0.5 text-emerald-700 font-medium">
+                                            <li>Crie a conexão e espere o QR Code</li>
                                             <li>Escaneie com seu celular físico</li>
                                             <li>Pronto! IA ativa no seu número</li>
                                         </ol>
@@ -273,7 +263,7 @@ export default function WhatsAppPage() {
                                 </div>
                             ) : (
                                 <div className="bg-emerald-50/60 border border-emerald-200/80 rounded-xl p-3 text-xs text-emerald-900">
-                                    <p className="text-emerald-800 font-bold mb-1">Vantagens da API Oficial:</p>
+                                    <p className="text-emerald-800 font-medium mb-1">Vantagens da API Oficial:</p>
                                     <ul className="list-disc list-inside space-y-0.5 text-emerald-700 font-medium">
                                         <li>Conexão 100% estável (sem queda)</li>
                                         <li>Permitido pela Meta (Oficial)</li>
@@ -284,17 +274,17 @@ export default function WhatsAppPage() {
                             )}
 
                             <div className="flex gap-3 pt-2">
-                                <button onClick={() => setShowCreate(false)} className="flex-1 border border-slate-200 text-slate-700 font-bold py-2.5 rounded-xl hover:bg-slate-100 transition-colors text-sm">Cancelar</button>
+                                <button onClick={() => setShowCreate(false)} className="flex-1 border border-slate-200 text-slate-700 font-medium h-10 rounded-lg hover:bg-slate-100 transition-colors text-sm">Cancelar</button>
                                 <button 
                                     onClick={createInstance} 
                                     disabled={creating} 
                                     className={cn(
-                                        "flex-1 font-extrabold py-2.5 rounded-xl transition-all flex items-center justify-center gap-2 text-sm disabled:opacity-60 text-white shadow-sm",
-                                        connectionType === 'meta' ? "bg-emerald-600 hover:bg-emerald-700" : "bg-teal-500 hover:bg-teal-600"
+                                        "flex-1 font-semibold h-10 rounded-lg transition-all flex items-center justify-center gap-2 text-sm disabled:opacity-60 text-white",
+                                        connectionType === 'meta' ? "bg-emerald-600 hover:bg-emerald-700" : "bg-emerald-600 hover:bg-emerald-700"
                                     )}
                                 >
                                     {creating && <Loader2 className="w-4 h-4 animate-spin" />}
-                                    {connectionType === 'meta' ? 'Ir para Configuração' : (creating ? 'Criando...' : 'Criar e conectar')}
+                                    {connectionType === 'meta' ? 'Ir para a configuração' : (creating ? 'Criando...' : 'Criar e conectar')}
                                 </button>
                             </div>
                         </div>
@@ -305,13 +295,13 @@ export default function WhatsAppPage() {
             {/* QR Modal */}
             {qrModal && (
                 <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-                    <div className="bg-white border border-slate-200 rounded-2xl p-6 w-full max-w-sm text-center shadow-xl animate-slide-up">
+                    <div className="bg-white border border-slate-200 rounded-xl p-6 w-full max-w-sm text-center shadow-xl animate-slide-up">
                         <div className="flex items-center justify-between mb-3">
-                            <h2 className="text-lg font-extrabold text-slate-900">Escaneie o QR Code</h2>
+                            <h2 className="text-lg font-semibold text-slate-900">Escaneie o QR Code</h2>
                             <button onClick={() => setQrModal(null)} className="text-slate-400 hover:text-slate-600"><X className="w-5 h-5" /></button>
                         </div>
                         <p className="text-slate-500 text-xs font-medium mb-4">Abra o WhatsApp → Aparelhos Conectados → Conectar Aparelho</p>
-                        <div className="bg-slate-50 p-3 rounded-2xl border border-slate-200 inline-block mb-4">
+                        <div className="bg-slate-50 p-3 rounded-xl border border-slate-200 inline-block mb-4">
                             {qrModal.qr.startsWith('data:image') ? (
                                 <img src={qrModal.qr} alt="QR Code" className="w-56 h-56 rounded-lg" />
                             ) : (
@@ -321,7 +311,7 @@ export default function WhatsAppPage() {
                         <div className="flex gap-3">
                             <button
                                 onClick={() => showQrCode(qrModal.instance)}
-                                className="flex-1 border border-slate-200 text-slate-700 font-bold py-2.5 rounded-xl hover:bg-slate-100 transition-colors text-sm flex items-center justify-center gap-1.5"
+                                className="flex-1 border border-slate-200 text-slate-700 font-medium h-10 rounded-lg hover:bg-slate-100 transition-colors text-sm flex items-center justify-center gap-1.5"
                             >
                                 <RefreshCw className="w-4 h-4" />Atualizar QR
                             </button>
@@ -330,7 +320,7 @@ export default function WhatsAppPage() {
                                     const inst = instances.find(i => i.instance_name === qrModal.instance)
                                     if (inst) await checkStatus(qrModal.instance, inst.id)
                                 }}
-                                className="flex-1 bg-teal-500 text-white font-extrabold py-2.5 rounded-xl hover:bg-teal-600 transition-all text-sm flex items-center justify-center gap-1.5 shadow-sm"
+                                className="flex-1 bg-emerald-600 text-white font-semibold h-10 rounded-lg hover:bg-emerald-700 transition-all text-sm flex items-center justify-center gap-1.5"
                             >
                                 <CheckCircle2 className="w-4 h-4" />Conectado!
                             </button>
@@ -342,17 +332,12 @@ export default function WhatsAppPage() {
             {/* Instances List */}
             {loading ? (
                 <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-4">
-                    {[1, 2, 3].map(i => <div key={i} className="h-48 rounded-2xl bg-slate-200/60 animate-pulse" />)}
+                    {[1, 2, 3].map(i => <div key={i} className="h-48 rounded-xl bg-slate-200/60 animate-pulse" />)}
                 </div>
             ) : instances.length === 0 ? (
-                <div className="bg-white border border-slate-200/80 rounded-2xl p-12 text-center shadow-sm">
-                    <Smartphone className="w-16 h-16 text-slate-300 mx-auto mb-4" />
-                    <h3 className="text-slate-900 font-extrabold text-lg mb-2">Nenhum WhatsApp conectado</h3>
-                    <p className="text-slate-500 text-sm mb-6 max-w-sm mx-auto font-medium">Conecte seu WhatsApp para começar a automatizar o atendimento com IA.</p>
-                    <button onClick={() => setShowCreate(true)} className="bg-teal-500 text-white font-extrabold px-6 py-3 rounded-xl hover:bg-teal-600 transition-all shadow-sm flex items-center gap-2 mx-auto">
-                        <Plus className="w-4 h-4" />Conectar WhatsApp
-                    </button>
-                </div>
+                <EmptyState icon={<Smartphone className="w-[22px] h-[22px]" />} title="Nenhum WhatsApp conectado">
+                    Conecte seu WhatsApp no botão Nova conexão para a IA começar a atender.
+                </EmptyState>
             ) : (
                 <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-4">
                     {instances.map((inst) => {
@@ -362,23 +347,23 @@ export default function WhatsAppPage() {
                             : (statusConfig[inst.status] || statusConfig.disconnected)
                         
                         return (
-                            <div key={inst.id} className="bg-white border border-slate-200/80 rounded-2xl p-5 hover:shadow-md transition-all flex flex-col justify-between">
+                            <div key={inst.id} className="bg-white border border-slate-200 rounded-xl p-5 shadow-[0_1px_2px_rgba(16,24,40,0.04)] hover:border-emerald-300 transition-colors flex flex-col justify-between">
                                 <div>
                                     {/* Header */}
                                     <div className="flex items-start justify-between mb-4">
                                         <div className="flex items-center gap-3">
                                             <div className={cn(
-                                                "w-11 h-11 rounded-xl flex items-center justify-center font-black text-sm text-white shadow-sm",
-                                                isMeta ? "bg-emerald-600" : "bg-teal-500"
+                                                "w-10 h-10 rounded-lg flex items-center justify-center font-semibold text-sm text-white shrink-0",
+                                                isMeta ? "bg-emerald-600" : "bg-slate-700"
                                             )}>
                                                 {(inst.display_name || inst.instance_name).slice(0, 2).toUpperCase()}
                                             </div>
                                             <div>
-                                                <div className="font-extrabold text-slate-900 text-sm">{inst.display_name || inst.instance_name}</div>
+                                                <div className="font-semibold text-slate-900 text-sm">{inst.display_name || inst.instance_name}</div>
                                                 <div className="text-xs text-slate-500 font-medium">{inst.phone_number || (isMeta ? 'WhatsApp Business' : 'Sem número')}</div>
                                             </div>
                                         </div>
-                                        <div className={cn("px-2.5 py-0.5 rounded-full text-xs font-extrabold border flex items-center gap-1.5", inst.status === 'connected' || isMeta ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-slate-100 text-slate-600 border-slate-200')}>
+                                        <div className={cn("px-2 py-0.5 rounded-md text-xs font-medium border flex items-center gap-1.5 shrink-0", inst.status === 'connected' || isMeta ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-slate-100 text-slate-600 border-slate-200')}>
                                             <div className={cn("w-2 h-2 rounded-full", inst.status === 'connected' || isMeta ? 'bg-emerald-500' : 'bg-slate-400')} />
                                             {isMeta ? 'API Oficial' : (inst.status === 'connected' ? 'Conectado' : 'Desconectado')}
                                         </div>
@@ -386,13 +371,13 @@ export default function WhatsAppPage() {
 
                                     {/* Stats */}
                                     <div className="grid grid-cols-2 gap-2 mb-4">
-                                        <div className="bg-slate-50 rounded-xl p-3 text-center border border-slate-200/60">
-                                            <div className="text-xl font-extrabold text-slate-900">{inst.messages_received}</div>
-                                            <div className="text-[11px] text-slate-500 font-bold">Recebidas</div>
+                                        <div className="bg-slate-50 rounded-lg p-3 text-center">
+                                            <div className="text-xl font-semibold text-slate-900">{inst.messages_received}</div>
+                                            <div className="text-[11px] text-slate-500 font-medium">Recebidas</div>
                                         </div>
-                                        <div className="bg-slate-50 rounded-xl p-3 text-center border border-slate-200/60">
-                                            <div className="text-xl font-extrabold text-emerald-600">{inst.messages_sent}</div>
-                                            <div className="text-[11px] text-slate-500 font-bold">Enviadas</div>
+                                        <div className="bg-slate-50 rounded-lg p-3 text-center">
+                                            <div className="text-xl font-semibold text-emerald-600">{inst.messages_sent}</div>
+                                            <div className="text-[11px] text-slate-500 font-medium">Enviadas</div>
                                         </div>
                                     </div>
 
@@ -400,13 +385,13 @@ export default function WhatsAppPage() {
                                     {!isMeta && (
                                         <div className="flex items-center gap-1.5 mb-4">
                                             <div className={cn("w-2 h-2 rounded-full", inst.webhook_configured ? 'bg-emerald-500' : 'bg-slate-300')} />
-                                            <span className="text-xs text-slate-500 font-medium">{inst.webhook_configured ? 'Webhook configurado' : 'Webhook não configurado'}</span>
+                                            <span className="text-xs text-slate-500 font-medium">{inst.webhook_configured ? 'Recebimento de mensagens configurado' : 'Recebimento de mensagens não configurado'}</span>
                                         </div>
                                     )}
                                     {isMeta && (
                                         <div className="flex items-center gap-1.5 mb-4">
                                             <div className="w-2 h-2 rounded-full bg-emerald-500" />
-                                            <span className="text-xs text-emerald-700 font-bold">Conexão Oficial Estável</span>
+                                            <span className="text-xs text-emerald-700 font-medium">Conexão oficial da Meta</span>
                                         </div>
                                     )}
                                 </div>
@@ -416,7 +401,7 @@ export default function WhatsAppPage() {
                                     {!isMeta && inst.status !== 'connected' && (
                                         <button
                                             onClick={() => showQrCode(inst.instance_name)}
-                                            className="flex-1 bg-teal-500 text-white font-extrabold py-2 rounded-xl text-xs hover:bg-teal-600 transition-all flex items-center justify-center gap-1.5 shadow-sm"
+                                            className="flex-1 bg-emerald-600 text-white font-semibold h-9 rounded-lg text-xs hover:bg-emerald-700 transition-all flex items-center justify-center gap-1.5"
                                         >
                                             <QrCode className="w-3.5 h-3.5" />QR Code
                                         </button>
@@ -424,7 +409,7 @@ export default function WhatsAppPage() {
                                     {isMeta ? (
                                         <button
                                             onClick={() => window.location.href = '/dashboard/admin/meta-api'}
-                                            className="flex-1 border border-slate-200 text-slate-700 font-bold py-2 rounded-xl text-xs hover:bg-slate-100 transition-colors flex items-center justify-center gap-1.5"
+                                            className="flex-1 border border-slate-200 text-slate-700 font-medium h-9 rounded-lg text-xs hover:bg-slate-100 transition-colors flex items-center justify-center gap-1.5"
                                         >
                                             <RefreshCw className="w-3.5 h-3.5" />
                                             Configurar
@@ -433,7 +418,7 @@ export default function WhatsAppPage() {
                                         <button
                                             onClick={() => checkStatus(inst.instance_name, inst.id)}
                                             disabled={checkingStatus === inst.id}
-                                            className="flex-1 border border-slate-200 text-slate-700 font-bold py-2 rounded-xl text-xs hover:bg-slate-100 transition-colors flex items-center justify-center gap-1.5 disabled:opacity-60"
+                                            className="flex-1 border border-slate-200 text-slate-700 font-medium h-9 rounded-lg text-xs hover:bg-slate-100 transition-colors flex items-center justify-center gap-1.5 disabled:opacity-60"
                                         >
                                             {checkingStatus === inst.id ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <RefreshCw className="w-3.5 h-3.5" />}
                                             Status
@@ -442,7 +427,7 @@ export default function WhatsAppPage() {
                                     <button
                                         onClick={() => deleteInstance(inst.instance_name, inst.id)}
                                         className="p-2 border border-slate-200 text-slate-400 hover:text-rose-600 hover:border-rose-200 hover:bg-rose-50 rounded-xl transition-colors"
-                                        title="Excluir instância"
+                                        title="Excluir conexão"
                                     >
                                         <Trash2 className="w-3.5 h-3.5" />
                                     </button>
@@ -452,6 +437,6 @@ export default function WhatsAppPage() {
                     })}
                 </div>
             )}
-        </div>
+        </PageShell>
     )
 }
