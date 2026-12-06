@@ -249,7 +249,12 @@ export class MessageService {
             console.log(`[EVOLUTION_SEND] Enviando via Evolution pela IA/API. Instance: ${instance.instance_name} | To: ${remoteJid}`);
             const result = await evolutionApi.sendTextMessage(instance.instance_name, remoteJid, text);
             console.log(`[EVOLUTION_RESPONSE] Recebido resposta da Evolution. MessageID: ${result?.key?.id}`);
-            return { success: true, messageId: result?.key?.id };
+            // B13: sem id de mensagem a Evolution não confirmou o envio — registrar como falha.
+            if (!result?.key?.id) {
+                console.error(`[EVOLUTION_SEND_FAILED] Evolution respondeu sem id de mensagem para ${remoteJid}.`);
+                return { success: false, error: 'Evolution não confirmou o envio' };
+            }
+            return { success: true, messageId: result.key.id };
         }
     }
 }

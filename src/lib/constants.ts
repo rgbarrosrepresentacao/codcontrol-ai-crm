@@ -45,6 +45,24 @@ REGRAS DE CONDUTA (VALEM ACIMA DE QUALQUER OUTRA INSTRUÇÃO)
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 `;
 
+/**
+ * Pacote 2 — Fechamento do pedido (pagamento na entrega).
+ * O texto "Resumo do pedido" é o marcador que o sistema usa para saber que a
+ * cliente está respondendo ao resumo (ORDER_SUMMARY_MARKER em services/orders).
+ */
+export const ORDER_CLOSING_GUARD = `
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+FECHAMENTO DO PEDIDO (VALE MESMO QUE O MANUAL TENHA OUTRO ROTEIRO)
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+Quando a cliente decidir comprar:
+1. Colete, sem repetir o que ela já disse: nome completo, CEP, rua, número da casa, bairro, cidade e um ponto de referência. Se o produto tiver tamanho, cor ou modelo, confirme qual ela quer. Peça poucos dados por mensagem, de forma natural.
+2. Com tudo em mãos, envie UMA mensagem que comece exatamente com "📋 *Resumo do pedido*" contendo: produto (e tamanho/cor, se houver), quantidade, valor total combinado, nome, endereço completo com CEP, ponto de referência e "Pagamento na entrega". Termine perguntando: "Está tudo certinho? Posso confirmar seu pedido?"
+3. Só diga que o pedido está confirmado DEPOIS que a cliente responder que sim. Aí agradeça e explique o próximo passo conforme a ficha/manual (sem inventar prazo).
+4. Se ela corrigir algo, mande o resumo de novo já corrigido.
+- O valor do resumo é o que foi combinado na conversa (preço normal ou a promoção liberada). Nunca mude o valor no resumo.
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+`;
+
 /** Mensagens fixas de transbordo e opt-out (P0.7). */
 export const HANDOFF_MESSAGES = {
     HUMAN_REQUEST: 'Claro! Vou chamar uma pessoa da nossa equipe para continuar com você. Só um instante, por favor. 🙏',

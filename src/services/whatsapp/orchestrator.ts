@@ -13,6 +13,8 @@ import { generateSpeech } from '@/lib/openai-tts';
 import { buildDedupKeys, getRawText, PROTECTED_TAGS, buildDateTimeContext, isOptOut, isHumanRequest, extractAdContext, findRawAdPayload, formatOriginSource } from '@/services/whatsapp/rules';
 import { HANDOFF_MESSAGES } from '@/lib/constants';
 import { ProductService } from '@/services/whatsapp/products';
+import { normalizeOrderData, missingOrderFields, isOrderReady, isOrderSummary, detectPromo, formatSaleNotification } from '@/services/orders/order-data';
+import { OrderService, ORDERS_PAGE_URL } from '@/services/orders/orders';
 
 // ── Utilitário: limpa texto antes de converter em áudio ────────────────────
 function cleanTextForAudio(text: string): string {
@@ -409,12 +411,14 @@ async function handleWebhookLogic(body: any, correlationId: string, isRetry: boo
             }
         }
 
+        let sheetProductId: string | null = null;
         if (campaignId) {
             const { data: campData } = await supabase.from('campaigns').select('system_prompt').eq('id', campaignId).maybeSingle();
             if (campData) campaignPrompt = campData.system_prompt;
 
             // P0.3: ficha oficial do produto (só quando existe e está ativa para a IA).
             const { sheet, productId } = await ProductService.getSheetForCampaign(profile.id, campaignId);
+            sheetProductId = productId || null;
             if (sheet) {
                 campaignPrompt = `${sheet}\n\nMANUAL DA CAMPANHA:\n${campaignPrompt || ''}`;
                 console.log(`[PRODUCT_SHEET] [${correlationIdFinal}] Ficha ${productId} aplicada (campanha ${campaignId}).`);
@@ -894,15 +898,9 @@ async function handleWebhookLogic(body: any, correlationId: string, isRetry: boo
                             // Atualização condicional: nunca sobrescreve uma decisão humana/explícita
                             // (HUMANO, PEDIDO_FECHADO, OPT_OUT, ATENCAO) tomada enquanto a IA respondia.
                             const protectedList = `(${PROTECTED_TAGS.join(',')})`;
-                            if (newTag === 'COMPRADOR') {
-                                const { data: became } = await supabase
-                                    .from('contacts')
-                                    .update({ ai_tag: 'COMPRADOR' })
-                                    .eq('id', contact.id)
-                                    .or(`ai_tag.is.null,ai_tag.not.in.(COMPRADOR,${PROTECTED_TAGS.join(',')})`)
-                                    .select('id');
-                                becameBuyer = !!became && became.length > 0;
-                            } else {
+                            // Pacote 2: COMPRADOR só é gravado depois da trava do pedido (passo 3),
+                            // que exige dados completos e o "sim" da cliente ao resumo.
+                            if (newTag !== 'COMPRADOR') {
                                 await supabase
                                     .from('contacts')
                                     .update({ ai_tag: newTag })
@@ -934,32 +932,75 @@ async function handleWebhookLogic(body: any, correlationId: string, isRetry: boo
                     }
                 }
 
-                // 3. Notificação de Venda e Fechamento (Background)
-                // B1: dispara uma única vez, na transição para COMPRADOR. Antes, toda nova
-                // mensagem de um comprador repetia o aviso ao dono e a despedida ao cliente.
-                if (becameBuyer && profile.sale_notifications_enabled && profile.notification_whatsapp) {
+                // 3. Trava do pedido + venda (Pacote 2)
+                // A venda só existe quando os dados de entrega estão completos E a cliente
+                // respondeu "sim" ao "Resumo do pedido". Candidatos: o classificador disse
+                // COMPRADOR, ou a cliente está respondendo a um resumo (o classificador pode
+                // ter pulado esta mensagem pelo limite de frequência).
+                const lastAssistantMsg = [...formattedHistory].reverse().find(m => m.role === 'assistant')?.content || '';
+                const answeringSummary = isOrderSummary(lastAssistantMsg);
+                const saleCandidate = (newTag === 'COMPRADOR' || answeringSummary) && contact.ai_tag !== 'COMPRADOR';
+
+                if (saleCandidate) {
                     try {
-                        const orderData = await AIService.extractOrderData([...formattedHistory, { role: 'assistant', content: reply }], profile.openai_api_key);
-                        if (orderData) {
-                            await NotificationService.sendSaleNotification(instanceName, orderData, phone, profile.notification_whatsapp);
-                            const closingMsg = await AIService.generateClosingMessage(formattedHistory, aiConfig, profile.openai_api_key);
-                            const closingResult = await MessageService.send(instance.id, remoteJid, closingMsg);
-                            // B10: a despedida entra no histórico para a IA saber que já se despediu.
-                            await supabase.from('messages').insert({
-                                user_id: profile.id,
-                                conversation_id: conversationId,
-                                instance_id: instance.id,
-                                contact_id: contact.id,
-                                from_me: true,
-                                content: closingMsg,
-                                type: 'text',
-                                status: closingResult?.success ? 'sent' : 'failed',
-                                ai_generated: true,
-                                message_id: closingResult?.messageId
+                        const rawOrder = await AIService.extractOrderData([...formattedHistory, { role: 'assistant', content: reply }], profile.openai_api_key);
+                        const order = normalizeOrderData(rawOrder);
+                        const missing = missingOrderFields(order);
+
+                        if (order && isOrderReady(order)) {
+                            // B1: transição atômica — só uma mensagem consegue virar comprador.
+                            const { data: became } = await supabase
+                                .from('contacts')
+                                .update({ ai_tag: 'COMPRADOR' })
+                                .eq('id', contact.id)
+                                .or(`ai_tag.is.null,ai_tag.not.in.(COMPRADOR,${PROTECTED_TAGS.join(',')})`)
+                                .select('id');
+                            becameBuyer = !!became && became.length > 0;
+                        } else {
+                            console.log(`[ORDER_GATE] [${correlationId}] Ainda não é venda | confirmou=${order?.cliente_confirmou ?? false} | faltando=${missing.join(', ') || 'nada'}`);
+                            if (newTag === 'COMPRADOR') {
+                                // Lead quente: a IA continua coletando dados / confirmando o resumo.
+                                await supabase
+                                    .from('contacts')
+                                    .update({ ai_tag: 'QUENTE' })
+                                    .eq('id', contact.id)
+                                    .or(`ai_tag.is.null,ai_tag.not.in.(COMPRADOR,${PROTECTED_TAGS.join(',')})`);
+                            }
+                        }
+
+                        if (becameBuyer && order) {
+                            let usedPromo = order.usou_promocao;
+                            if (sheetProductId) {
+                                const { data: prod } = await supabase.from('products').select('regular_price, promo_price').eq('id', sheetProductId).maybeSingle();
+                                usedPromo = detectPromo(order, prod?.promo_price !== null && prod?.promo_price !== undefined ? Number(prod.promo_price) : null, prod?.regular_price !== null && prod?.regular_price !== undefined ? Number(prod.regular_price) : null);
+                            }
+
+                            const saved = await OrderService.create({
+                                userId: profile.id,
+                                contactId: contact.id,
+                                conversationId: conversationId || null,
+                                campaignId: campaignId || null,
+                                productId: sheetProductId,
+                                customerPhone: phone,
+                                order,
+                                usedPromo,
                             });
+                            console.log(`[ORDER_CREATED] [${correlationId}] Pedido ${saved?.id || 'NÃO GRAVADO'}${saved?.duplicated ? ' (já existia)' : ''} | valor=${order.valor_total ?? '?'} | promo=${usedPromo}`);
+
+                            if (saved && !saved.duplicated) {
+                                if (profile.sale_notifications_enabled && profile.notification_whatsapp) {
+                                    const text = formatSaleNotification(order, phone, usedPromo, ORDERS_PAGE_URL);
+                                    const sent = await NotificationService.sendSaleNotification(instanceName, text, profile.notification_whatsapp);
+                                    await OrderService.setNotificationStatus(saved.id, sent ? 'enviado' : 'falhou');
+                                } else {
+                                    await OrderService.setNotificationStatus(saved.id, 'desligado');
+                                }
+                            }
+                            // A resposta da IA ao "sim" já confirma o pedido para a cliente
+                            // (ORDER_CLOSING_GUARD), então não há mais uma despedida separada.
                         }
                     } catch (saleErr: any) {
-                        console.error(`[AI_SECONDARY_FAILED] [${correlationId}] Processamento de venda/fechamento falhou:`, saleErr.message || saleErr);
+                        console.error(`[AI_SECONDARY_FAILED] [${correlationId}] Processamento de venda/pedido falhou:`, saleErr.message || saleErr);
                     }
                 }
             } catch (err: any) {

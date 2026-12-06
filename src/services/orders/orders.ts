@@ -1,0 +1,78 @@
+/**
+ * Pacote 2 — Grava o pedido confirmado. Sem integração automática com a Logzz:
+ * o dono lança o pedido lá e marca o status na tela Pedidos.
+ */
+import { getSupabaseAdmin } from '@/lib/supabase-admin';
+import type { OrderData } from './order-data';
+
+export const ORDERS_PAGE_URL = `${process.env.NEXT_PUBLIC_APP_URL || 'https://codcontrolpro.bond'}/dashboard/pedidos`;
+
+export type NotificationStatus = 'pendente' | 'enviado' | 'falhou' | 'desligado';
+
+interface CreateOrderInput {
+    userId: string;
+    contactId: string;
+    conversationId: string | null;
+    campaignId: string | null;
+    productId: string | null;
+    customerPhone: string;
+    order: OrderData;
+    usedPromo: boolean;
+}
+
+export class OrderService {
+    /**
+     * Cria o pedido "a lançar". Se já existe um pendente para o contato
+     * (índice único), devolve o existente em vez de duplicar.
+     */
+    static async create(input: CreateOrderInput): Promise<{ id: string; duplicated: boolean } | null> {
+        const supabase = getSupabaseAdmin();
+        const o = input.order;
+        const { data, error } = await supabase.from('orders').insert({
+            user_id: input.userId,
+            contact_id: input.contactId,
+            conversation_id: input.conversationId,
+            campaign_id: input.campaignId,
+            product_id: input.productId,
+            product_name: o.produto,
+            variation: o.variacao,
+            quantity: o.quantidade,
+            total_price: o.valor_total,
+            used_promo: input.usedPromo,
+            customer_name: o.nome,
+            customer_phone: input.customerPhone,
+            cpf: o.cpf,
+            cep: o.cep,
+            street: o.rua,
+            number: o.numero,
+            complement: o.complemento,
+            neighborhood: o.bairro,
+            city: o.cidade,
+            state: o.estado,
+            reference: o.ponto_referencia,
+            delivery_preference: o.preferencia_entrega,
+            notes: o.observacoes,
+            raw_data: o,
+        }).select('id').single();
+
+        if (!error && data) return { id: data.id, duplicated: false };
+
+        if (error?.code === '23505') {
+            const { data: existing } = await supabase
+                .from('orders')
+                .select('id')
+                .eq('contact_id', input.contactId)
+                .eq('status', 'lancar')
+                .maybeSingle();
+            if (existing) return { id: existing.id, duplicated: true };
+        }
+        console.error('[ORDERS] Falha ao gravar pedido:', error?.message || error);
+        return null;
+    }
+
+    static async setNotificationStatus(orderId: string, status: NotificationStatus): Promise<void> {
+        const supabase = getSupabaseAdmin();
+        const { error } = await supabase.from('orders').update({ notification_status: status }).eq('id', orderId);
+        if (error) console.error('[ORDERS] Falha ao atualizar status do aviso:', error.message);
+    }
+}

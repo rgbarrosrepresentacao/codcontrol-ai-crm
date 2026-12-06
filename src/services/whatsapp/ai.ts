@@ -1,4 +1,4 @@
-import { LANGUAGE_GUARD, CONDUCT_GUARD } from '@/lib/constants';
+import { LANGUAGE_GUARD, CONDUCT_GUARD, ORDER_CLOSING_GUARD } from '@/lib/constants';
 import { sanitizeClassifierTag } from '@/services/whatsapp/rules';
 
 export type AiTag = 'NOVO_LEAD' | 'EM_ATENDIMENTO' | 'QUALIFICADO' | 'INTERESSADO' | 'PROPOSTA_ENVIADA' | 'AGUARDANDO_RESPOSTA' | 'FECHADO' | 'PERDIDO' | 'FRIO' | 'MORNO' | 'QUENTE' | 'COMPRADOR' | 'LEAD_QUALIFICADO';
@@ -37,12 +37,17 @@ export class AIService {
                     messages: [
                         {
                             role: 'system',
-                            content: `Você é um extrator de dados de pedidos. Sua tarefa é extrair os dados do cliente para preencher um formulário de entrega.
+                            content: `Você é um extrator de dados de pedidos (venda com pagamento na entrega). Leia a conversa e preencha o formulário.
+                            Retorne APENAS um JSON com estas chaves (use null quando o dado não aparecer; nunca invente):
+                            nome, cpf, cep, rua, numero, complemento, bairro, cidade, estado, ponto_referencia,
+                            produto, variacao (tamanho/cor/modelo), quantidade (número inteiro, padrão 1),
+                            valor_total (número em reais, o valor FINAL combinado na conversa para o pedido inteiro),
+                            usou_promocao (true se o valor final foi um preço promocional/condição especial liberada),
+                            preferencia_entrega (dia/horário que o cliente pediu, se pediu), observacoes,
+                            cliente_confirmou (true SOMENTE se a IA enviou uma mensagem com "Resumo do pedido" e, DEPOIS dela, o cliente concordou — "sim", "pode", "isso", "confirmo", "tá certo" — sem pedir correção. Caso contrário, false).
                             REGRAS:
-                            - Extraia: Nome Completo, CPF, CEP, Rua, Número, Bairro, Cidade, Estado.
-                            - Deduza o Estado (ex: SP) pela Cidade se necessário.
-                            - Identifique qual Produto o cliente quer.
-                            - Retorne APENAS um JSON puro.`
+                            - Se o cliente corrigiu algum dado, use o valor corrigido mais recente.
+                            - Deduza o estado (ex: SP) pela cidade se necessário.`
                         },
                         { role: 'user', content: `Extraia os dados desta conversa:\n\n${conversationText}` }
                     ],
@@ -172,6 +177,8 @@ Você é ${aiConfig.bot_name}.
 ${LANGUAGE_GUARD}
 
 ${CONDUCT_GUARD}
+
+${ORDER_CLOSING_GUARD}
 
 - Mantenha o tom de voz e a personalidade definidos abaixo.
 

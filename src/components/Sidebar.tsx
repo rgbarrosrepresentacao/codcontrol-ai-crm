@@ -8,7 +8,7 @@ import {
     Bot, LayoutDashboard, Smartphone, Brain, Users,
     Settings, LogOut, ChevronRight, Shield, X, Menu, CreditCard, MessageCircle, MessageSquare,
     Filter, Truck, PlayCircle, BookOpen, Megaphone, Phone, Rocket, MessageCircleCode, Building2,
-    BarChart3, Clock, Package
+    BarChart3, Clock, Package, ShoppingBag
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { canUseMetaAPI } from '@/lib/plan-features'
@@ -19,6 +19,7 @@ const navItems = [
     { href: '/dashboard/ia', label: 'Inteligência Artificial', icon: Brain },
     { href: '/dashboard/ia/campanhas', label: 'Múltiplos Produtos', icon: Megaphone },
     { href: '/dashboard/produtos', label: 'Produtos', icon: Package },
+    { href: '/dashboard/pedidos', label: 'Pedidos', icon: ShoppingBag },
     { href: '/dashboard/crm', label: 'CRM', icon: Users },
     { href: '/dashboard/chat', label: 'Chat ao Vivo', icon: MessageSquare },
     { href: '/dashboard/funis', label: 'Funis de Venda', icon: Filter },

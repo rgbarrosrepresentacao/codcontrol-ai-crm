@@ -20,39 +20,20 @@ export class NotificationService {
     }
 
     /**
-     * Envia alerta de venda para o dono da loja
+     * Envia o aviso de venda (texto já montado por formatSaleNotification) ao dono.
+     * Nunca lança erro; devolve se o envio deu certo.
      */
-    static async sendSaleNotification(
-        instanceName: string,
-        orderData: any,
-        customerPhone: string,
-        ownerPhone: string
-    ) {
+    static async sendSaleNotification(instanceName: string, message: string, ownerPhone: string): Promise<boolean> {
         try {
-            const remoteJid = toWhatsAppJid(ownerPhone);
-
-            const message = `
-🎯 *NOVA VENDA DETECTADA!* 🎯
-
-📦 *Produto:* ${orderData.produto || 'Não identificado'}
-👤 *Cliente:* ${orderData.nome || 'Não informado'}
-📱 *WhatsApp:* ${customerPhone}
-
-📍 *Endereço:*
-${orderData.rua || ''}, ${orderData.numero || ''}
-${orderData.bairro || ''}
-${orderData.cidade || ''}/${orderData.estado || ''}
-CEP: ${orderData.cep || ''}
-CPF: ${orderData.cpf || ''}
-
-🚀 *A IA já encerrou o atendimento.*
-`;
-
-            await evolutionApi.sendTextMessage(instanceName, remoteJid, message);
-            console.log(`[Notification] ✅ Alerta de venda enviado para ${ownerPhone}`);
+            const result = await evolutionApi.sendTextMessage(instanceName, toWhatsAppJid(ownerPhone), message);
+            if (!result?.key?.id) {
+                console.error('[Notification] ❌ Evolution não confirmou o envio do aviso de venda.');
+                return false;
+            }
+            console.log('[Notification] ✅ Aviso de venda enviado ao dono.');
             return true;
         } catch (err) {
-            console.error('[Notification] ❌ Erro ao enviar alerta de venda:', err);
+            console.error('[Notification] ❌ Erro ao enviar aviso de venda:', err);
             return false;
         }
     }
