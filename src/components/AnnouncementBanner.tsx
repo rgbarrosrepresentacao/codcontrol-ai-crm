@@ -53,7 +53,7 @@ export function AnnouncementBanner() {
     }, [])
 
     return (
-        <div className="fixed top-4 right-4 md:top-6 md:right-8 z-[100]" ref={popoverRef}>
+        <div className="fixed top-2.5 right-16 md:top-6 md:right-8 z-[100]" ref={popoverRef}>
             {/* Sininho Botão */}
             <button 
                 onClick={() => {
