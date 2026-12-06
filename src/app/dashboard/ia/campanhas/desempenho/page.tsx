@@ -2,15 +2,32 @@
 
 import { useState, useEffect } from 'react';
 import { supabase } from '@/lib/supabase';
-import { 
-    BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, 
-    PieChart, Pie, Cell, LineChart, Line 
-} from 'recharts';
-import { 
-    Target, Brain, Zap, AlertTriangle, TrendingUp, Search, 
-    ArrowLeft, Calendar, Info, CheckCircle2, XCircle, HelpCircle 
+import { Tooltip, ResponsiveContainer, PieChart, Pie, Cell } from 'recharts';
+import {
+    Target, Brain, Zap, AlertTriangle, TrendingUp, Search,
+    ArrowLeft, Calendar, Info, CheckCircle2, XCircle, HelpCircle, type LucideIcon
 } from 'lucide-react';
 import Link from 'next/link';
+import { PageShell, PageHeader, EmptyState, cardClass } from '@/components/ui/page';
+import { cn } from '@/lib/utils';
+
+const fmtTime = (d: string) => new Date(d).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Sao_Paulo' });
+const fmtDateTime = (d: string) => new Date(d).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', timeZone: 'America/Sao_Paulo' });
+
+function Stat({ icon: Icon, tone, label, value, badge }: { icon: LucideIcon; tone: string; label: string; value: number; badge?: string }) {
+    return (
+        <div className={cn(cardClass, 'p-5')}>
+            <div className="flex items-center justify-between mb-4">
+                <div className={cn('w-8 h-8 rounded-lg ring-1 flex items-center justify-center', tone)}>
+                    <Icon size={16} />
+                </div>
+                {badge && <span className="text-xs font-medium text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-md">{badge}</span>}
+            </div>
+            <p className="text-[13px] font-medium text-slate-600">{label}</p>
+            <p className="text-2xl font-semibold text-slate-900 tracking-tight tabular-nums mt-1">{value}</p>
+        </div>
+    );
+}
 
 export default function CampaignPerformancePage() {
     const [loading, setLoading] = useState(true);
@@ -34,7 +51,8 @@ export default function CampaignPerformancePage() {
             const { data: { user } } = await supabase.auth.getUser();
             if (!user) return;
 
-            // Busca logs dos últimos 7 dias
+            // Busca as classificações dos últimos 7 dias
+            const since = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
             const { data: logsData } = await supabase
                 .from('campaign_intelligence_logs')
                 .select(`
@@ -42,6 +60,7 @@ export default function CampaignPerformancePage() {
                     campaigns (name)
                 `)
                 .eq('user_id', user.id)
+                .gte('created_at', since)
                 .order('created_at', { ascending: false })
                 .limit(500);
 
@@ -75,7 +94,7 @@ export default function CampaignPerformancePage() {
         // Agrupa por campanha
         const distribution: any = {};
         data.forEach(l => {
-            const name = l.campaigns?.name || 'Não Identificado';
+            const name = l.campaigns?.name || 'Sem campanha';
             distribution[name] = (distribution[name] || 0) + 1;
         });
 
@@ -90,88 +109,52 @@ export default function CampaignPerformancePage() {
     if (loading) {
         return (
             <div className="flex items-center justify-center min-h-[400px]">
-                <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-emerald-500"></div>
+                <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-emerald-600"></div>
             </div>
         );
     }
 
     return (
-        <div className="p-6 space-y-8 animate-in fade-in duration-500">
-            {/* Header */}
-            <div className="flex flex-col gap-2">
-                <Link href="/dashboard/ia/campanhas" className="flex items-center gap-2 text-zinc-400 hover:text-white transition-colors w-fit">
-                    <ArrowLeft size={16} />
-                    <span>Voltar para Campanhas</span>
+        <PageShell>
+            <div className="space-y-3">
+                <Link href="/dashboard/ia/campanhas" className="inline-flex items-center gap-1.5 text-sm text-slate-500 hover:text-slate-900 transition-colors">
+                    <ArrowLeft size={15} />
+                    Voltar para Campanhas
                 </Link>
-                <div className="flex items-center justify-between">
-                    <div>
-                        <h1 className="text-3xl font-bold text-white tracking-tight">Desempenho da Inteligência</h1>
-                        <p className="text-zinc-400">Analise como o Motor de Intenção V2 está classificando seus leads.</p>
-                    </div>
-                    <div className="bg-zinc-900/50 border border-zinc-800 p-2 rounded-lg flex items-center gap-2">
-                        <Calendar size={18} className="text-zinc-500" />
-                        <span className="text-sm font-medium">Últimos 7 dias</span>
-                    </div>
-                </div>
-            </div>
-
-            {/* Stats Cards */}
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-                <div className="bg-zinc-900/40 border border-zinc-800 p-5 rounded-2xl">
-                    <div className="flex items-center justify-between mb-4">
-                        <div className="p-2 bg-emerald-500/10 rounded-lg">
-                            <Target size={20} className="text-emerald-500" />
-                        </div>
-                        <span className="text-xs font-medium text-emerald-500 bg-emerald-500/10 px-2 py-0.5 rounded-full">
-                            Precisão: {stats.successRate}%
+                <PageHeader
+                    title="Desempenho das campanhas"
+                    description="Como a IA está escolhendo a campanha certa para cada cliente que chega."
+                    actions={
+                        <span className="inline-flex items-center gap-2 h-9 px-3 rounded-lg border border-slate-200 bg-white text-sm text-slate-600">
+                            <Calendar size={15} className="text-slate-400" />
+                            Últimos 7 dias
                         </span>
-                    </div>
-                    <p className="text-zinc-400 text-sm font-medium">Total de Classificações</p>
-                    <h3 className="text-2xl font-bold text-white">{stats.total}</h3>
-                </div>
-
-                <div className="bg-zinc-900/40 border border-zinc-800 p-5 rounded-2xl">
-                    <div className="flex items-center justify-between mb-4">
-                        <div className="p-2 bg-blue-500/10 rounded-lg">
-                            <Zap size={20} className="text-blue-500" />
-                        </div>
-                    </div>
-                    <p className="text-zinc-400 text-sm font-medium">Confiança Alta (&gt;85%)</p>
-                    <h3 className="text-2xl font-bold text-white">{stats.highConfidence}</h3>
-                </div>
-
-                <div className="bg-zinc-900/40 border border-zinc-800 p-5 rounded-2xl">
-                    <div className="flex items-center justify-between mb-4">
-                        <div className="p-2 bg-amber-500/10 rounded-lg">
-                            <AlertTriangle size={20} className="text-amber-500" />
-                        </div>
-                    </div>
-                    <p className="text-zinc-400 text-sm font-medium">Ambíguos (60-85%)</p>
-                    <h3 className="text-2xl font-bold text-white">{stats.mediumConfidence}</h3>
-                </div>
-
-                <div className="bg-zinc-900/40 border border-zinc-800 p-5 rounded-2xl">
-                    <div className="flex items-center justify-between mb-4">
-                        <div className="p-2 bg-zinc-500/10 rounded-lg">
-                            <TrendingUp size={20} className="text-zinc-400" />
-                        </div>
-                    </div>
-                    <p className="text-zinc-400 text-sm font-medium">Lead Origem Detectada</p>
-                    <h3 className="text-2xl font-bold text-white">
-                        {logs.filter(l => l.origin_source).length}
-                    </h3>
-                </div>
+                    }
+                />
             </div>
 
-            {/* Charts Section */}
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                <div className="bg-zinc-900/40 border border-zinc-800 p-6 rounded-2xl">
-                    <h3 className="text-lg font-bold text-white mb-6 flex items-center gap-2">
-                        <Brain size={20} className="text-emerald-500" />
-                        Distribuição por Produto
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                <Stat icon={Target} tone="bg-emerald-50 text-emerald-600 ring-emerald-100" label="Mensagens classificadas" value={stats.total}
+                    badge={stats.total > 0 ? `${stats.successRate}% com certeza alta` : undefined} />
+                <Stat icon={Zap} tone="bg-sky-50 text-sky-600 ring-sky-100" label="Certeza alta (85% ou mais)" value={stats.highConfidence} />
+                <Stat icon={AlertTriangle} tone="bg-amber-50 text-amber-600 ring-amber-100" label="Em dúvida (60% a 84%)" value={stats.mediumConfidence} />
+                <Stat icon={TrendingUp} tone="bg-slate-50 text-slate-500 ring-slate-100" label="Com origem identificada" value={logs.filter(l => l.origin_source).length} />
+            </div>
+
+            {logs.length === 0 ? (
+                <EmptyState icon={<Brain size={22} />} title="Nenhuma classificação nos últimos 7 dias">
+                    Quando clientes mandarem mensagem, a IA mostra aqui qual campanha escolheu e por quê.
+                </EmptyState>
+            ) : (
+            <>
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                <div className={cn(cardClass, 'p-5')}>
+                    <h3 className="text-[15px] font-semibold text-slate-900 mb-4 flex items-center gap-2">
+                        <Brain size={17} className="text-emerald-600" />
+                        Clientes por campanha
                     </h3>
-                    <div className="h-[300px] w-full">
-                        <ResponsiveContainer width="100%" height="100%">
+                    <div className="h-[260px] w-full">
+                        <ResponsiveContainer width="100%" height="100%" initialDimension={{ width: 320, height: 260 }}>
                             <PieChart>
                                 <Pie
                                     data={campaignDistribution}
@@ -179,123 +162,123 @@ export default function CampaignPerformancePage() {
                                     cy="50%"
                                     innerRadius={60}
                                     outerRadius={100}
-                                    paddingAngle={5}
+                                    paddingAngle={campaignDistribution.length > 1 ? 3 : 0}
                                     dataKey="value"
+                                    stroke="#fff"
                                 >
                                     {campaignDistribution.map((entry, index) => (
                                         <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
                                     ))}
                                 </Pie>
-                                <Tooltip 
-                                    contentStyle={{ backgroundColor: '#18181b', border: '1px solid #3f3f46', borderRadius: '8px' }}
-                                    itemStyle={{ color: '#fff' }}
+                                <Tooltip
+                                    contentStyle={{ backgroundColor: '#fff', border: '1px solid #e2e8f0', borderRadius: '8px', fontSize: 12 }}
+                                    itemStyle={{ color: '#0f172a' }}
                                 />
                             </PieChart>
                         </ResponsiveContainer>
                     </div>
-                    <div className="mt-4 flex flex-wrap gap-4 justify-center">
+                    <div className="mt-3 flex flex-wrap gap-x-4 gap-y-2 justify-center">
                         {campaignDistribution.map((entry, index) => (
                             <div key={index} className="flex items-center gap-2">
-                                <div className="w-3 h-3 rounded-full" style={{ backgroundColor: COLORS[index % COLORS.length] }}></div>
-                                <span className="text-xs text-zinc-400">{entry.name}</span>
+                                <div className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: COLORS[index % COLORS.length] }}></div>
+                                <span className="text-xs text-slate-600">{entry.name} <span className="text-slate-400">({entry.value})</span></span>
                             </div>
                         ))}
                     </div>
                 </div>
 
-                <div className="bg-zinc-900/40 border border-zinc-800 p-6 rounded-2xl">
-                    <h3 className="text-lg font-bold text-white mb-6 flex items-center gap-2">
-                        <Info size={20} className="text-blue-500" />
-                        Motivos de Classificação
+                <div className={cn(cardClass, 'p-5')}>
+                    <h3 className="text-[15px] font-semibold text-slate-900 mb-4 flex items-center gap-2">
+                        <Info size={17} className="text-sky-600" />
+                        Por que a IA escolheu
                     </h3>
-                    <div className="space-y-4 max-h-[350px] overflow-y-auto pr-2 custom-scrollbar">
+                    <div className="space-y-3 max-h-[330px] overflow-y-auto pr-1">
                         {logs.slice(0, 10).map((log, index) => (
-                            <div key={index} className="p-3 bg-zinc-950/50 border border-zinc-800 rounded-xl">
-                                <div className="flex items-center justify-between mb-1">
-                                    <span className="text-xs font-bold text-emerald-500">{log.campaigns?.name || 'N/A'}</span>
-                                    <span className="text-[10px] text-zinc-500">{new Date(log.created_at).toLocaleTimeString()}</span>
+                            <div key={index} className="p-3 bg-slate-50 rounded-lg">
+                                <div className="flex items-center justify-between gap-2 mb-1">
+                                    <span className="text-xs font-medium text-emerald-700 truncate">{log.campaigns?.name || 'Sem campanha'}</span>
+                                    <span className="text-xs text-slate-400 shrink-0">{fmtTime(log.created_at)}</span>
                                 </div>
-                                <p className="text-xs text-zinc-300 italic">"{log.message}"</p>
+                                <p className="text-[13px] text-slate-800 italic">&ldquo;{log.message}&rdquo;</p>
                                 <div className="mt-2 flex items-center gap-2">
-                                    <div className="flex-1 h-1.5 bg-zinc-800 rounded-full overflow-hidden">
-                                        <div 
-                                            className="h-full bg-emerald-500 rounded-full" 
+                                    <div className="flex-1 h-1.5 bg-slate-200 rounded-full overflow-hidden">
+                                        <div
+                                            className="h-full bg-emerald-500 rounded-full"
                                             style={{ width: `${log.confidence_score}%` }}
                                         ></div>
                                     </div>
-                                    <span className="text-[10px] font-bold text-zinc-400">{log.confidence_score}%</span>
+                                    <span className="text-xs font-medium text-slate-600 tabular-nums">{log.confidence_score}%</span>
                                 </div>
-                                <p className="mt-1 text-[10px] text-zinc-500">{log.reason}</p>
+                                {log.reason && <p className="mt-1.5 text-xs text-slate-500">{log.reason}</p>}
                             </div>
                         ))}
                     </div>
                 </div>
             </div>
 
-            {/* Detailed Table */}
-            <div className="bg-zinc-900/40 border border-zinc-800 rounded-2xl overflow-hidden">
-                <div className="p-6 border-b border-zinc-800">
-                    <h3 className="text-lg font-bold text-white flex items-center gap-2">
-                        <Search size={20} className="text-zinc-400" />
-                        Log de Decisões Cirúrgico
+            <div className={cn(cardClass, 'overflow-hidden')}>
+                <div className="px-5 py-4 border-b border-slate-100">
+                    <h3 className="text-[15px] font-semibold text-slate-900 flex items-center gap-2">
+                        <Search size={17} className="text-slate-400" />
+                        Histórico de decisões
                     </h3>
                 </div>
                 <div className="overflow-x-auto">
-                    <table className="w-full text-left border-collapse">
+                    <table className="w-full text-left border-collapse min-w-[720px]">
                         <thead>
-                            <tr className="bg-zinc-950/30 text-zinc-500 text-xs font-bold uppercase tracking-wider">
-                                <th className="px-6 py-4">Status</th>
-                                <th className="px-6 py-4">Mensagem</th>
-                                <th className="px-6 py-4">Campanha</th>
-                                <th className="px-6 py-4">Score</th>
-                                <th className="px-6 py-4">Origem</th>
-                                <th className="px-6 py-4">Data/Hora</th>
+                            <tr className="bg-slate-50 text-slate-500 text-xs font-medium">
+                                <th className="px-5 py-3">Situação</th>
+                                <th className="px-5 py-3">Mensagem</th>
+                                <th className="px-5 py-3">Campanha</th>
+                                <th className="px-5 py-3">Certeza</th>
+                                <th className="px-5 py-3">Origem</th>
+                                <th className="px-5 py-3">Data e hora</th>
                             </tr>
                         </thead>
-                        <tbody className="divide-y divide-zinc-800">
+                        <tbody className="divide-y divide-slate-100">
                             {logs.slice(0, 20).map((log, index) => (
-                                <tr key={index} className="hover:bg-zinc-900/30 transition-colors group">
-                                    <td className="px-6 py-4">
+                                <tr key={index} className="hover:bg-slate-50/60 transition-colors group">
+                                    <td className="px-5 py-3">
                                         {log.confidence_score >= 85 ? (
-                                            <div className="flex items-center gap-1.5 text-emerald-500">
+                                            <div className="flex items-center gap-1.5 text-emerald-700">
                                                 <CheckCircle2 size={14} />
-                                                <span className="text-[10px] font-bold">ATIVA</span>
+                                                <span className="text-xs font-medium">Escolhida</span>
                                             </div>
                                         ) : log.confidence_score >= 60 ? (
-                                            <div className="flex items-center gap-1.5 text-amber-500">
+                                            <div className="flex items-center gap-1.5 text-amber-600">
                                                 <HelpCircle size={14} />
-                                                <span className="text-[10px] font-bold">CONFIRMAR</span>
+                                                <span className="text-xs font-medium">Confirmar</span>
                                             </div>
                                         ) : (
-                                            <div className="flex items-center gap-1.5 text-zinc-500">
+                                            <div className="flex items-center gap-1.5 text-slate-500">
                                                 <XCircle size={14} />
-                                                <span className="text-[10px] font-bold">NEUTRO</span>
+                                                <span className="text-xs font-medium">Neutra</span>
                                             </div>
                                         )}
                                     </td>
-                                    <td className="px-6 py-4">
-                                        <p className="text-sm text-zinc-300 max-w-[300px] truncate group-hover:whitespace-normal group-hover:overflow-visible group-hover:max-w-none transition-all">
+                                    <td className="px-5 py-3">
+                                        <p className="text-sm text-slate-700 max-w-[300px] truncate group-hover:whitespace-normal group-hover:overflow-visible group-hover:max-w-none">
                                             {log.message}
                                         </p>
                                     </td>
-                                    <td className="px-6 py-4 text-sm text-white font-medium">
-                                        {log.campaigns?.name || '---'}
+                                    <td className="px-5 py-3 text-sm text-slate-900 font-medium">
+                                        {log.campaigns?.name || '—'}
                                     </td>
-                                    <td className="px-6 py-4">
-                                        <span className={`text-sm font-bold ${
-                                            log.confidence_score >= 85 ? 'text-emerald-500' : 
-                                            log.confidence_score >= 60 ? 'text-amber-500' : 'text-zinc-500'
+                                    <td className="px-5 py-3">
+                                        <span className={`text-sm font-medium tabular-nums ${
+                                            log.confidence_score >= 85 ? 'text-emerald-700' :
+                                            log.confidence_score >= 60 ? 'text-amber-600' : 'text-slate-500'
                                         }`}>
                                             {log.confidence_score}%
                                         </span>
                                     </td>
-                                    <td className="px-6 py-4">
-                                        <span className="text-xs text-zinc-400 bg-zinc-800/50 px-2 py-1 rounded">
+                                    <td className="px-5 py-3">
+                                        <span className="text-xs text-slate-600 bg-slate-100 px-2 py-0.5 rounded-md">
                                             {log.origin_source || 'Direto'}
                                         </span>
                                     </td>
-                                    <td className="px-6 py-4 text-xs text-zinc-500">
-                                        {new Date(log.created_at).toLocaleString()}
+                                    <td className="px-5 py-3 text-xs text-slate-500 whitespace-nowrap">
+                                        {fmtDateTime(log.created_at)}
                                     </td>
                                 </tr>
                             ))}
@@ -303,6 +286,8 @@ export default function CampaignPerformancePage() {
                     </table>
                 </div>
             </div>
-        </div>
+            </>
+            )}
+        </PageShell>
     );
 }
