@@ -5,36 +5,90 @@ import { useState } from 'react'
 import { toast } from 'sonner'
 import { supabase } from '@/lib/supabase'
 import {
-    Bot, LayoutDashboard, Smartphone, Brain, Users,
-    Settings, LogOut, ChevronRight, Shield, X, Menu, CreditCard, MessageCircle, MessageSquare,
-    Filter, PlayCircle, BookOpen, Megaphone, Phone, Rocket, MessageCircleCode, Building2,
-    BarChart3, Clock, Package, ShoppingBag
+    Bot, LayoutDashboard, Smartphone, Brain, Users, Settings, LogOut, Shield, X, Menu,
+    CreditCard, LifeBuoy, MessageSquare, Filter, PlayCircle, BookOpen, Megaphone, Phone,
+    Rocket, MessageCircleCode, Building2, BarChart3, Clock, Package, ShoppingBag,
+    PanelLeftClose, PanelLeftOpen, type LucideIcon,
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { canUseMetaAPI } from '@/lib/plan-features'
 
-const navItems = [
-    { href: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
-    { href: '/dashboard/whatsapp', label: 'WhatsApp', icon: Smartphone },
-    { href: '/dashboard/ia', label: 'Inteligência Artificial', icon: Brain },
-    { href: '/dashboard/ia/campanhas', label: 'Múltiplos Produtos', icon: Megaphone },
-    { href: '/dashboard/produtos', label: 'Produtos', icon: Package },
-    { href: '/dashboard/pedidos', label: 'Pedidos', icon: ShoppingBag },
-    { href: '/dashboard/crm', label: 'CRM', icon: Users },
-    { href: '/dashboard/chat', label: 'Chat ao Vivo', icon: MessageSquare },
-    { href: '/dashboard/funis', label: 'Funis de Venda', icon: Filter },
-    { href: '/dashboard/follow-up', label: 'Follow-up', icon: Clock },
-    { href: '/dashboard/pixel', label: 'Pixel & Conversões', icon: BarChart3 },
-    { href: '/dashboard/conhecimento', label: 'Conhecimento da IA', icon: BookOpen },
-    { href: '/dashboard/planos', label: 'Planos', icon: CreditCard },
-    { href: '/dashboard/tutoriais', label: 'Área de Membros', icon: PlayCircle },
-    { href: '/dashboard/configuracoes', label: 'Configurações', icon: Settings },
-]
+interface NavItem { href: string; label: string; icon: LucideIcon; external?: boolean }
+interface NavGroup { title?: string; items: NavItem[] }
 
-const adminItems = [
-    { href: '/dashboard/admin', label: 'Painel Admin', icon: Shield },
-    { href: '/dashboard/admin/ligacao-ia', label: 'Ligação Automática IA', icon: Phone },
-]
+const SUPPORT_URL = 'https://wa.me/5598985086010?text=Ol%C3%A1!%20Preciso%20de%20suporte%20com%20o%20CodControl%20AI%20CRM.'
+
+function buildGroups(isAdmin: boolean, metaAllowed: boolean): NavGroup[] {
+    const groups: NavGroup[] = [
+        { items: [{ href: '/dashboard', label: 'Dashboard', icon: LayoutDashboard }] },
+        {
+            title: 'Vendas',
+            items: [
+                { href: '/dashboard/pedidos', label: 'Pedidos', icon: ShoppingBag },
+                { href: '/dashboard/chat', label: 'Chat ao Vivo', icon: MessageSquare },
+                { href: '/dashboard/crm', label: 'CRM', icon: Users },
+            ],
+        },
+        {
+            title: 'Inteligência Artificial',
+            items: [
+                { href: '/dashboard/ia', label: 'Atendente IA', icon: Brain },
+                { href: '/dashboard/produtos', label: 'Produtos', icon: Package },
+                { href: '/dashboard/ia/campanhas', label: 'Campanhas', icon: Megaphone },
+                { href: '/dashboard/conhecimento', label: 'Conhecimento', icon: BookOpen },
+            ],
+        },
+        {
+            title: 'Canais',
+            items: [
+                { href: '/dashboard/whatsapp', label: 'WhatsApp', icon: Smartphone },
+                ...(metaAllowed ? [
+                    { href: '/dashboard/admin/meta-api', label: 'API Oficial', icon: MessageCircleCode },
+                    { href: '/dashboard/central-meta', label: 'Central Meta', icon: Building2 },
+                ] : []),
+            ],
+        },
+        {
+            title: 'Marketing',
+            items: [
+                { href: '/dashboard/pixel', label: 'Pixel & Conversões', icon: BarChart3 },
+                { href: '/dashboard/funis', label: 'Funis de Venda', icon: Filter },
+                { href: '/dashboard/follow-up', label: 'Follow-up', icon: Clock },
+            ],
+        },
+        {
+            title: 'Conta',
+            items: [
+                { href: '/dashboard/configuracoes', label: 'Configurações', icon: Settings },
+                { href: '/dashboard/planos', label: 'Planos', icon: CreditCard },
+                { href: '/dashboard/tutoriais', label: 'Área de Membros', icon: PlayCircle },
+                { href: SUPPORT_URL, label: 'Suporte', icon: LifeBuoy, external: true },
+            ],
+        },
+    ]
+    if (isAdmin) {
+        groups.push({
+            title: 'Administração',
+            items: [
+                { href: '/dashboard/admin', label: 'Painel Admin', icon: Shield },
+                { href: '/dashboard/admin/ligacao-ia', label: 'Ligação Automática IA', icon: Phone },
+                { href: '/dashboard/blast', label: 'Disparo Inteligente', icon: Rocket },
+            ],
+        })
+    }
+    return groups
+}
+
+/** Item ativo = o endereço mais específico que bate (ex.: /ia/campanhas não acende /ia junto). */
+function activeHref(pathname: string, groups: NavGroup[]): string | null {
+    let best: string | null = null
+    for (const g of groups) for (const i of g.items) {
+        if (i.external) continue
+        const match = i.href === '/dashboard' ? pathname === '/dashboard' : (pathname === i.href || pathname.startsWith(i.href + '/'))
+        if (match && (!best || i.href.length > best.length)) best = i.href
+    }
+    return best
+}
 
 interface SidebarProps {
     isAdmin?: boolean
@@ -46,7 +100,121 @@ interface SidebarProps {
     subscriptionStatus?: string | null
 }
 
-export function Sidebar({ isAdmin, userName, userEmail, planName, planSlug, trialEndsAt, subscriptionStatus }: SidebarProps) {
+function SidebarLogo({ compact }: { compact?: boolean }) {
+    return (
+        <Link href="/dashboard" className="flex items-center gap-2.5 min-w-0">
+            <div className="w-8 h-8 rounded-lg bg-emerald-600 flex items-center justify-center shrink-0">
+                <Bot className="w-[18px] h-[18px] text-white" />
+            </div>
+            {!compact && (
+                <div className="leading-tight min-w-0">
+                    <div className="font-semibold text-[15px] text-slate-900 tracking-tight">CodControl</div>
+                    <div className="text-[11px] text-slate-500">AI CRM</div>
+                </div>
+            )}
+        </Link>
+    )
+}
+
+interface BodyProps {
+    compact: boolean
+    groups: NavGroup[]
+    current: string | null
+    onToggle: () => void
+    onNavigate: () => void
+    onLogout: () => void
+    userName?: string
+    userEmail?: string
+    planName?: string
+    isAdmin?: boolean
+}
+
+function SidebarBody({ compact, groups, current, onToggle, onNavigate, onLogout, userName, userEmail, planName, isAdmin }: BodyProps) {
+    const initials = (userName || 'U').split(' ').map(p => p[0]).join('').slice(0, 2).toUpperCase()
+    return (
+        <div className="flex flex-col h-full bg-white">
+            <div className={cn('h-16 px-4 flex items-center justify-between border-b border-slate-100', compact && 'justify-center px-2')}>
+                <SidebarLogo compact={compact} />
+                {!compact && (
+                    <button
+                        onClick={onToggle}
+                        className="hidden md:flex w-7 h-7 items-center justify-center rounded-md text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors"
+                        title="Recolher menu"
+                    >
+                        <PanelLeftClose className="w-4 h-4" />
+                    </button>
+                )}
+            </div>
+
+            <nav className="flex-1 overflow-y-auto px-3 py-3 space-y-4">
+                {compact && (
+                    <button
+                        onClick={onToggle}
+                        className="w-full flex justify-center py-2 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100"
+                        title="Expandir menu"
+                    >
+                        <PanelLeftOpen className="w-4 h-4" />
+                    </button>
+                )}
+                {groups.map((g, gi) => (
+                    <div key={g.title || gi}>
+                        {g.title && !compact && (
+                            <div className="px-2.5 mb-1 text-[11px] font-medium text-slate-400">{g.title}</div>
+                        )}
+                        {g.title && compact && <div className="mx-2 mb-2 border-t border-slate-100" />}
+                        <div className="space-y-0.5">
+                            {g.items.map(item => {
+                                const active = item.href === current
+                                const cls = cn(
+                                    'group relative flex items-center gap-2.5 h-9 px-2.5 rounded-lg text-[13px] font-medium transition-colors',
+                                    active ? 'bg-emerald-50 text-emerald-700' : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100',
+                                    compact && 'justify-center px-0',
+                                )
+                                const inner = (
+                                    <>
+                                        {active && <span className="absolute left-0 top-2 bottom-2 w-[3px] rounded-r bg-emerald-600" />}
+                                        <item.icon className={cn('w-[18px] h-[18px] shrink-0', active ? 'text-emerald-600' : 'text-slate-400 group-hover:text-slate-600')} />
+                                        {!compact && <span className="truncate">{item.label}</span>}
+                                    </>
+                                )
+                                return item.external ? (
+                                    <a key={item.href} href={item.href} target="_blank" rel="noopener noreferrer" title={compact ? item.label : undefined} className={cls}>{inner}</a>
+                                ) : (
+                                    <Link key={item.href} href={item.href} onClick={onNavigate} title={compact ? item.label : undefined} className={cls}>{inner}</Link>
+                                )
+                            })}
+                        </div>
+                    </div>
+                ))}
+            </nav>
+
+            <div className={cn('border-t border-slate-100 p-3', compact && 'px-2')}>
+                <div className={cn('flex items-center gap-2.5', compact && 'flex-col')}>
+                    <div className="w-9 h-9 rounded-full bg-emerald-100 text-emerald-700 flex items-center justify-center text-xs font-semibold shrink-0" title={compact ? userName : undefined}>
+                        {initials}
+                    </div>
+                    {!compact && (
+                        <div className="flex-1 min-w-0">
+                            <div className="text-[13px] font-medium text-slate-900 truncate">{userName || 'Usuário'}</div>
+                            <div className="text-[11px] text-slate-500 truncate">
+                                {isAdmin ? userEmail : `Plano ${planName || 'Básico'}`}
+                            </div>
+                        </div>
+                    )}
+                    <button
+                        onClick={onLogout}
+                        title="Sair"
+                        className="w-8 h-8 flex items-center justify-center rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors shrink-0"
+                    >
+                        <LogOut className="w-4 h-4" />
+                    </button>
+                </div>
+            </div>
+        </div>
+    )
+}
+
+export function Sidebar({ isAdmin, userName, userEmail, planName, planSlug }: SidebarProps) {
     const pathname = usePathname()
     const router = useRouter()
     const [mobileOpen, setMobileOpen] = useState(false)
@@ -59,244 +227,51 @@ export function Sidebar({ isAdmin, userName, userEmail, planName, planSlug, tria
         router.refresh()
     }
 
-    const SidebarContent = () => (
-        <div className="flex flex-col h-full bg-[#101828] text-slate-200">
-            {/* Logo Header */}
-            <div className={cn("p-5 border-b border-slate-800 flex items-center justify-between transition-all", collapsed && "p-3 justify-center")}>
-                <Link href="/dashboard" className="flex items-center gap-3 overflow-hidden">
-                    <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-teal-400 to-teal-600 flex items-center justify-center shadow-md shadow-teal-500/20 flex-shrink-0">
-                        <Bot className="w-5 h-5 text-slate-950 font-black" />
-                    </div>
-                    {!collapsed && (
-                        <div>
-                            <div className="font-extrabold text-base text-white leading-tight tracking-tight">CodControl</div>
-                            <div className="text-xs text-teal-400 font-semibold tracking-wider uppercase text-[10px]">AI CRM</div>
-                        </div>
-                    )}
-                </Link>
-                <button
-                    onClick={() => setCollapsed(!collapsed)}
-                    className="hidden md:flex items-center justify-center w-6 h-6 rounded-md bg-slate-800 text-slate-400 hover:text-white hover:bg-slate-700 transition-colors"
-                    title={collapsed ? "Expandir menu" : "Recolher menu"}
-                >
-                    <ChevronRight className={cn("w-4 h-4 transition-transform duration-200", !collapsed && "rotate-180")} />
-                </button>
-            </div>
-
-            {/* User Profile Info Card */}
-            {!collapsed ? (
-                <div className="p-4 border-b border-slate-800/80">
-                    <div className="p-3 bg-slate-900/90 rounded-xl border border-slate-800/90 shadow-sm flex items-center gap-3">
-                        <div className="w-9 h-9 rounded-lg bg-teal-500/20 border border-teal-500/30 flex items-center justify-center text-teal-400 font-bold text-sm flex-shrink-0">
-                            {userName?.slice(0, 2).toUpperCase() || 'U'}
-                        </div>
-                        <div className="flex-1 min-w-0">
-                            <div className="text-xs font-bold text-slate-100 truncate">{userName || 'Usuário'}</div>
-                            <div className="text-[11px] text-slate-400 truncate">{userEmail || ''}</div>
-                        </div>
-                    </div>
-                    {planName && (
-                        <div className="mt-2 px-2.5 py-1 bg-teal-500/10 border border-teal-500/20 rounded-lg flex items-center justify-between">
-                            <span className="text-[11px] text-teal-300 font-medium">Plano Atual</span>
-                            <span className="text-[11px] text-teal-400 font-extrabold uppercase">{planName}</span>
-                        </div>
-                    )}
-                </div>
-            ) : (
-                <div className="p-3 border-b border-slate-800 flex justify-center">
-                    <div className="w-9 h-9 rounded-lg bg-teal-500/20 border border-teal-500/30 flex items-center justify-center text-teal-400 font-bold text-sm" title={userName}>
-                        {userName?.slice(0, 2).toUpperCase() || 'U'}
-                    </div>
-                </div>
-            )}
-
-            {/* Navigation Menu */}
-            <nav className="flex-1 p-3 space-y-1 overflow-y-auto custom-scrollbar">
-                {!collapsed && (
-                    <div className="text-[10px] text-slate-400 font-bold uppercase tracking-wider mb-2 px-2">Menu Principal</div>
-                )}
-                {navItems.map((item) => {
-                    const active = pathname === item.href || (item.href !== '/dashboard' && pathname.startsWith(item.href))
-                    return (
-                        <Link
-                            key={item.href}
-                            href={item.href}
-                            onClick={() => setMobileOpen(false)}
-                            title={collapsed ? item.label : undefined}
-                            className={cn(
-                                'flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-semibold transition-all duration-150',
-                                active 
-                                    ? 'bg-teal-500 text-slate-950 font-bold shadow-md shadow-teal-500/20' 
-                                    : 'text-slate-300 hover:text-white hover:bg-slate-800/60',
-                                collapsed && 'justify-center px-0'
-                            )}
-                        >
-                            <item.icon className={cn("w-4 h-4 flex-shrink-0", active ? "text-slate-950" : "text-slate-400")} />
-                            {!collapsed && <span>{item.label}</span>}
-                            {!collapsed && active && <ChevronRight className="w-3 h-3 ml-auto text-slate-950 opacity-70" />}
-                        </Link>
-                    )
-                })}
-
-                {/* Suporte WhatsApp */}
-                <div className="mt-3 pt-3 border-t border-slate-800">
-                    <a
-                        href="https://wa.me/5598985086010?text=Ol%C3%A1!%20Preciso%20de%20suporte%20com%20o%20CodControl%20AI%20CRM."
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        title={collapsed ? "Suporte" : undefined}
-                        className={cn(
-                            "flex items-center gap-3 px-3 py-2.5 text-xs font-semibold text-emerald-400 hover:text-emerald-300 hover:bg-emerald-500/10 rounded-xl transition-all",
-                            collapsed && "justify-center px-0"
-                        )}
-                    >
-                        <MessageCircle className="w-4 h-4 flex-shrink-0 text-emerald-400" />
-                        {!collapsed && <span>Suporte Técnico</span>}
-                    </a>
-                </div>
-
-                {isAdmin && (
-                    <>
-                        <div className="mt-4 pt-3 border-t border-slate-800">
-                            {!collapsed && (
-                                <div className="text-[10px] text-slate-400 font-bold uppercase tracking-wider mb-2 px-2">Administração</div>
-                            )}
-                            {adminItems.map((item) => {
-                                const active = pathname.startsWith(item.href)
-                                return (
-                                    <Link
-                                        key={item.href}
-                                        href={item.href}
-                                        onClick={() => setMobileOpen(false)}
-                                        title={collapsed ? item.label : undefined}
-                                        className={cn(
-                                            'flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-semibold transition-all duration-150 mb-1',
-                                            active 
-                                                ? 'bg-teal-500 text-slate-950 font-bold shadow-md shadow-teal-500/20' 
-                                                : 'text-slate-300 hover:text-white hover:bg-slate-800/60',
-                                            collapsed && 'justify-center px-0'
-                                        )}
-                                    >
-                                        <item.icon className={cn("w-4 h-4 flex-shrink-0", active ? "text-slate-950" : "text-slate-400")} />
-                                        {!collapsed && <span>{item.label}</span>}
-                                    </Link>
-                                )
-                            })}
-
-                            <Link
-                                href="/dashboard/blast"
-                                onClick={() => setMobileOpen(false)}
-                                title={collapsed ? "Disparo Inteligente" : undefined}
-                                className={cn(
-                                    'flex items-center gap-3 px-3 py-2.5 text-xs font-bold transition-all mt-2 bg-gradient-to-r from-teal-500/10 to-emerald-500/10 border border-teal-500/20 rounded-xl hover:border-teal-500/40',
-                                    pathname === '/dashboard/blast' ? 'text-teal-300 bg-teal-500/20 border-teal-500/40' : 'text-slate-300 hover:text-teal-300',
-                                    collapsed && 'justify-center px-0'
-                                )}
-                            >
-                                <Rocket className="w-4 h-4 text-teal-400 flex-shrink-0" />
-                                {!collapsed && (
-                                    <div className="flex flex-col min-w-0">
-                                        <span className="truncate">Disparo Inteligente</span>
-                                        <span className="text-[9px] text-teal-400/80 font-medium">Automação em Massa</span>
-                                    </div>
-                                )}
-                            </Link>
-                        </div>
-                    </>
-                )}
-
-                {/* WhatsApp API Oficial + Central Meta */}
-                {canUseMetaAPI({ is_admin: isAdmin ?? false, plan_slug: planSlug }) && (
-                    <div className="mt-3 pt-3 border-t border-slate-800 space-y-1">
-                        {!collapsed && (
-                            <div className="text-[10px] text-slate-400 font-bold uppercase tracking-wider mb-2 px-2">Recursos PRO</div>
-                        )}
-                        <Link
-                            href="/dashboard/central-meta"
-                            onClick={() => setMobileOpen(false)}
-                            title={collapsed ? "Central Meta" : undefined}
-                            className={cn(
-                                'flex items-center gap-3 px-3 py-2.5 text-xs font-bold transition-all bg-purple-500/10 border border-purple-500/20 rounded-xl hover:bg-purple-500/20',
-                                pathname.startsWith('/dashboard/central-meta') ? 'text-purple-300 border-purple-500/50' : 'text-slate-300',
-                                collapsed && 'justify-center px-0'
-                            )}
-                        >
-                            <Building2 className="w-4 h-4 text-purple-400 flex-shrink-0" />
-                            {!collapsed && <span>Central Meta</span>}
-                        </Link>
-
-                        <Link
-                            href="/dashboard/admin/meta-api"
-                            onClick={() => setMobileOpen(false)}
-                            title={collapsed ? "WhatsApp API Oficial" : undefined}
-                            className={cn(
-                                'flex items-center gap-3 px-3 py-2.5 text-xs font-bold transition-all bg-emerald-500/10 border border-emerald-500/20 rounded-xl hover:bg-emerald-500/20',
-                                pathname.startsWith('/dashboard/admin/meta-api') ? 'text-emerald-300 border-emerald-500/50' : 'text-slate-300',
-                                collapsed && 'justify-center px-0'
-                            )}
-                        >
-                            <MessageCircleCode className="w-4 h-4 text-emerald-400 flex-shrink-0" />
-                            {!collapsed && <span>WhatsApp API Oficial</span>}
-                        </Link>
-                    </div>
-                )}
-            </nav>
-
-            {/* Logout Header */}
-            <div className="p-3 border-t border-slate-800">
-                <button
-                    onClick={handleLogout}
-                    title={collapsed ? "Sair" : undefined}
-                    className={cn(
-                        "w-full flex items-center gap-3 px-3 py-2.5 text-xs font-semibold text-slate-400 hover:text-red-400 hover:bg-red-500/10 rounded-xl transition-all",
-                        collapsed && "justify-center px-0"
-                    )}
-                >
-                    <LogOut className="w-4 h-4 flex-shrink-0" />
-                    {!collapsed && <span>Sair do Sistema</span>}
-                </button>
-                {!collapsed && (
-                    <div className="mt-3 px-2 flex items-center justify-between text-[10px] text-slate-400 font-mono">
-                        <span>Status</span>
-                        <span className="text-emerald-400 font-semibold flex items-center gap-1">
-                            <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
-                            Online v1.6.0
-                        </span>
-                    </div>
-                )}
-            </div>
-        </div>
-    )
+    const groups = buildGroups(!!isAdmin, canUseMetaAPI({ is_admin: isAdmin ?? false, plan_slug: planSlug }))
+    const bodyProps = {
+        groups,
+        current: activeHref(pathname, groups),
+        onToggle: () => setCollapsed(c => !c),
+        onNavigate: () => setMobileOpen(false),
+        onLogout: handleLogout,
+        userName, userEmail, planName, isAdmin,
+    }
 
     return (
         <>
-            {/* Mobile toggle */}
-            <button
-                onClick={() => setMobileOpen(true)}
-                className="md:hidden fixed top-4 left-4 z-50 p-2.5 bg-white border border-slate-200 shadow-md rounded-xl text-slate-800"
-            >
-                <Menu className="w-5 h-5" />
-            </button>
+            {/* Celular: barra de cima com logo e botão do menu */}
+            <header className="md:hidden fixed top-0 inset-x-0 z-40 h-14 px-4 flex items-center justify-between bg-white/90 backdrop-blur border-b border-slate-200">
+                <SidebarLogo />
+                <button
+                    onClick={() => setMobileOpen(true)}
+                    className="w-9 h-9 flex items-center justify-center rounded-lg text-slate-700 hover:bg-slate-100"
+                    aria-label="Abrir menu"
+                >
+                    <Menu className="w-5 h-5" />
+                </button>
+            </header>
 
-            {/* Mobile overlay */}
             {mobileOpen && (
                 <div className="md:hidden fixed inset-0 z-50 flex">
-                    <div className="absolute inset-0 bg-slate-900/60 backdrop-blur-sm" onClick={() => setMobileOpen(false)} />
-                    <div className="relative w-72 bg-[#101828] border-r border-slate-800 h-full">
-                        <button onClick={() => setMobileOpen(false)} className="absolute top-4 right-4 text-slate-400 hover:text-white p-1">
+                    <div className="absolute inset-0 bg-slate-900/40 backdrop-blur-sm" onClick={() => setMobileOpen(false)} />
+                    <div className="relative w-72 max-w-[85vw] h-full shadow-xl">
+                        <button
+                            onClick={() => setMobileOpen(false)}
+                            className="absolute top-4 right-3 z-10 w-8 h-8 flex items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100"
+                            aria-label="Fechar menu"
+                        >
                             <X className="w-5 h-5" />
                         </button>
-                        <SidebarContent />
+                        <SidebarBody compact={false} {...bodyProps} />
                     </div>
                 </div>
             )}
 
-            {/* Desktop sidebar */}
             <aside className={cn(
-                "hidden md:flex flex-col bg-[#101828] border-r border-slate-800 h-screen sticky top-0 flex-shrink-0 transition-all duration-200 z-30 shadow-lg",
-                collapsed ? "w-20" : "w-64"
+                'hidden md:flex flex-col h-screen sticky top-0 shrink-0 border-r border-slate-200 bg-white transition-[width] duration-200 z-30',
+                collapsed ? 'w-[72px]' : 'w-60',
             )}>
-                <SidebarContent />
+                <SidebarBody compact={collapsed} {...bodyProps} />
             </aside>
         </>
     )

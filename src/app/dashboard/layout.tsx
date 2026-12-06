@@ -33,7 +33,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
                 trialEndsAt={profile?.trial_ends_at}
                 subscriptionStatus={profile?.stripe_subscription_status}
             />
-            <main className="flex-1 overflow-y-auto relative bg-[#F5F7FB]">
+            <main className="flex-1 overflow-y-auto relative bg-[#F5F7FB] pt-14 md:pt-0">
                 <AnnouncementBanner />
                 {/* Alerta de vencimento de mensalidade — aparece quando faltam ≤7 dias */}
                 <SubscriptionAlert

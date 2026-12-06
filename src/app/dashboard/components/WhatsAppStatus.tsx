@@ -21,13 +21,13 @@ interface WhatsAppStatusProps {
 
 export function WhatsAppStatus({ instances }: WhatsAppStatusProps) {
     return (
-        <div className="bg-white border border-slate-200/80 rounded-2xl p-5 shadow-sm">
+        <div className="bg-white border border-slate-200 rounded-xl p-5 shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
             <div className="flex items-center justify-between mb-4">
                 <div className="flex items-center gap-2">
                     <div className="w-8 h-8 rounded-lg bg-teal-50 flex items-center justify-center border border-teal-200/60">
                         <Smartphone className="w-4 h-4 text-teal-600" />
                     </div>
-                    <h3 className="font-extrabold text-base text-slate-900">Seus números de WhatsApp</h3>
+                    <h3 className="font-semibold text-[15px] text-slate-900">Seus números de WhatsApp</h3>
                 </div>
                 <a href="/dashboard/whatsapp" className="text-[11px] font-bold text-teal-600 hover:text-teal-700 tracking-wider flex items-center gap-1">
                     Gerenciar <Zap className="w-3 h-3" />
@@ -43,7 +43,7 @@ export function WhatsAppStatus({ instances }: WhatsAppStatusProps) {
                         <p className="text-sm font-bold text-slate-700 mb-1">Nenhuma instância conectada</p>
                         <p className="text-xs text-slate-500 font-medium">Conecte seu WhatsApp para começar a atender</p>
                     </div>
-                    <a href="/dashboard/whatsapp" className="bg-teal-500 text-white text-xs font-extrabold px-5 py-2.5 rounded-xl hover:bg-teal-600 transition-colors shadow-sm inline-flex items-center gap-2">
+                    <a href="/dashboard/whatsapp" className="bg-teal-500 text-white text-xs font-medium px-5 py-2.5 rounded-xl hover:bg-teal-600 transition-colors shadow-sm inline-flex items-center gap-2">
                         <Zap className="w-3.5 h-3.5" /> Conectar Agora
                     </a>
                 </div>
@@ -68,7 +68,7 @@ export function WhatsAppStatus({ instances }: WhatsAppStatusProps) {
                                     <Smartphone className={cn("w-4 h-4", inst.online ? 'text-emerald-700' : 'text-slate-500')} />
                                 </div>
                                 <div className="min-w-0">
-                                    <div className="text-sm font-bold text-slate-900 truncate leading-tight">
+                                    <div className="text-sm font-medium text-slate-900 truncate leading-tight">
                                         {inst.display_name || inst.instance_name}
                                     </div>
                                     <div className="flex items-center gap-1.5 mt-0.5">
@@ -78,7 +78,7 @@ export function WhatsAppStatus({ instances }: WhatsAppStatusProps) {
                                             inst.status === 'qr_code' ? 'bg-amber-500' : 'bg-slate-400'
                                         )} />
                                         <span className={cn(
-                                            "text-[10px] font-extrabold leading-none",
+                                            "text-xs font-medium leading-none",
                                             inst.online ? 'text-emerald-700' :
                                             inst.status === 'qr_code' ? 'text-amber-700' : 'text-slate-500'
                                         )}>
@@ -91,12 +91,12 @@ export function WhatsAppStatus({ instances }: WhatsAppStatusProps) {
                             {/* Stats */}
                             <div className="grid grid-cols-2 gap-2">
                                 <div className="bg-white rounded-lg p-2.5 border border-slate-200/80">
-                                    <div className="text-[9px] uppercase font-bold text-slate-400 tracking-wider leading-none mb-1">Recebidas hoje</div>
-                                    <div className="text-base font-black text-teal-600 leading-none">{inst.received_today}</div>
+                                    <div className="text-[11px] text-slate-500 leading-none mb-1.5">Recebidas hoje</div>
+                                    <div className="text-lg font-semibold text-slate-900 leading-none tabular-nums">{inst.received_today}</div>
                                 </div>
                                 <div className="bg-white rounded-lg p-2.5 border border-slate-200/80">
-                                    <div className="text-[9px] uppercase font-bold text-slate-400 tracking-wider leading-none mb-1">Enviadas hoje</div>
-                                    <div className="text-base font-black text-emerald-600 leading-none">{inst.sent_today}</div>
+                                    <div className="text-[11px] text-slate-500 leading-none mb-1.5">Enviadas hoje</div>
+                                    <div className="text-lg font-semibold text-slate-900 leading-none tabular-nums">{inst.sent_today}</div>
                                 </div>
                             </div>
                         </div>

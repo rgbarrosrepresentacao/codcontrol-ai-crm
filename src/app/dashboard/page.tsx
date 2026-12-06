@@ -94,12 +94,12 @@ export default async function DashboardPage() {
     const subscriptionStatus = profile.stripe_subscription_status
 
     return (
-        <div className="p-6 space-y-6 animate-fade-in">
+        <div className="p-4 sm:p-6 lg:p-8 space-y-6 max-w-[1400px] mx-auto">
 
             {/* ── Cabeçalho ─────────────────────────────────────────────── */}
             <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
                 <div>
-                    <h1 className="text-2xl sm:text-3xl font-bold text-slate-900 tracking-tight">
+                    <h1 className="text-2xl font-semibold text-slate-900 tracking-tight">
                         Olá, {profile?.name?.split(' ')[0] || 'usuário'} 👋
                     </h1>
                     <p className="text-slate-500 text-sm mt-1">
@@ -131,22 +131,22 @@ export default async function DashboardPage() {
 
             {/* ── Vendas de hoje ────────────────────────────────────────── */}
             <section className="space-y-3">
-                <h2 className="text-sm font-semibold text-slate-500">Vendas de hoje</h2>
+                <h2 className="text-[13px] font-medium text-slate-500">Vendas de hoje</h2>
                 <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
                     <MetricCard label="Pedidos" value={sales.todayCount} icon={ShoppingBag}
-                        color="from-emerald-500 to-teal-600" textColor="text-slate-900"
+                        tone="emerald"
                         trend={percentChange(sales.todayCount, sales.yesterdayCount)}
                         description={`Ontem: ${sales.yesterdayCount}`} href="/dashboard/pedidos" />
                     <MetricCard label="Vendido" value={brl(sales.todayValue)} icon={DollarSign}
-                        color="from-teal-500 to-cyan-600" textColor="text-slate-900"
+                        tone="teal"
                         trend={percentChange(sales.todayValue, sales.yesterdayValue)}
                         description={`Ontem: ${brl(sales.yesterdayValue)}`} />
                     <MetricCard label="Conversas que viraram pedido"
                         value={conversion === null ? '—' : `${conversion}%`} icon={Percent}
-                        color="from-violet-500 to-indigo-600" textColor="text-slate-900"
+                        tone="violet"
                         description={`${sales.todayCount} de ${tConvs} conversas · ontem ${yConversion === null ? '—' : `${yConversion}%`}`} />
                     <MetricCard label="A lançar na Logzz" value={toLaunch} icon={Truck}
-                        color={toLaunch > 0 ? 'from-amber-500 to-orange-600' : 'from-slate-400 to-slate-500'} textColor="text-slate-900"
+                        tone={toLaunch > 0 ? 'amber' : 'slate'}
                         description={toLaunch > 0 ? 'Clique para lançar' : 'Tudo lançado'} href="/dashboard/pedidos" />
                 </div>
             </section>
@@ -157,8 +157,8 @@ export default async function DashboardPage() {
                 </div>
 
                 {/* ── Atendimento de hoje ─────────────────────────────────── */}
-                <div className="bg-white border border-slate-200/80 rounded-2xl p-5 shadow-sm">
-                    <h3 className="font-bold text-base text-slate-900">Atendimento de hoje</h3>
+                <div className="bg-white border border-slate-200 rounded-xl p-5 shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
+                    <h3 className="font-semibold text-[15px] text-slate-900">Atendimento de hoje</h3>
                     <p className="text-xs text-slate-500 mb-4">Como a IA e a equipe estão respondendo</p>
                     <ul className="divide-y divide-slate-100 text-sm">
                         {[
@@ -180,7 +180,7 @@ export default async function DashboardPage() {
                                     <div className="text-slate-700">{row.label}</div>
                                     {row.sub && <div className="text-[11px] text-slate-400">{row.sub}</div>}
                                 </div>
-                                <div className="font-semibold text-slate-900 tabular-nums">{row.value}</div>
+                                <div className="font-medium text-slate-900 tabular-nums">{row.value}</div>
                             </li>
                         ))}
                     </ul>

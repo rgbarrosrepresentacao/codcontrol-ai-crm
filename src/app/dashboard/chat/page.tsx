@@ -545,7 +545,7 @@ function ChatContent() {
     // ── Render ────────────────────────────────────────────────────────────
 
     return (
-        <div className="flex h-screen bg-background overflow-hidden">
+        <div className="flex h-[calc(100dvh-3.5rem)] md:h-screen bg-background overflow-hidden">
 
             {/* ── Conversations sidebar ── */}
             <div className={`
@@ -711,7 +711,7 @@ function ChatContent() {
 export default function ChatPage() {
     return (
         <Suspense fallback={
-            <div className="flex items-center justify-center h-screen bg-background">
+            <div className="flex items-center justify-center h-[calc(100dvh-3.5rem)] md:h-screen bg-background">
                 <Loader2 className="w-8 h-8 animate-spin text-primary" />
             </div>
         }>
