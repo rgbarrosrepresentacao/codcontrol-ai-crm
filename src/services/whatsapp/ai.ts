@@ -40,7 +40,7 @@ export class AIService {
                             content: `Você é um extrator de dados de pedidos (venda com pagamento na entrega). Leia a conversa e preencha o formulário.
                             Retorne APENAS um JSON com estas chaves (use null quando o dado não aparecer; nunca invente):
                             nome, cpf, cep, rua, numero, complemento, bairro, cidade, estado, ponto_referencia,
-                            produto, variacao (tamanho/cor/modelo), quantidade (número inteiro, padrão 1),
+                            produto, variacao (tamanho e/ou cor escolhidos, ex: "M, Preto"), quantidade (número inteiro, padrão 1),
                             valor_total (número em reais, o valor FINAL combinado na conversa para o pedido inteiro),
                             usou_promocao (true se o valor final foi um preço promocional/condição especial liberada),
                             preferencia_entrega (dia/horário que o cliente pediu, se pediu), observacoes,

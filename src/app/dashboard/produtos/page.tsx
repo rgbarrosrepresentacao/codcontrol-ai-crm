@@ -25,6 +25,9 @@ interface FormState {
   promo_starts_at: string
   promo_ends_at: string
   offers: { label: string; price: string }[]
+  sizes: string
+  colors: string
+  size_guide: string
   cost: string
   logzz_product_code: string
   payment_terms: string
@@ -44,6 +47,7 @@ const EMPTY: FormState = {
   name: '', sku: '', status: 'teste', campaign_id: '',
   description: '', benefits: '',
   regular_price: '', promo_price: '', promo_rule: 'negociacao', promo_starts_at: '', promo_ends_at: '', offers: [],
+  sizes: '', colors: '', size_guide: '',
   cost: '', logzz_product_code: '',
   payment_terms: 'Pagamento na entrega.', delivery_regions: '', delivery_time: '',
   warranty: '', policies: '', availability: '',
@@ -62,6 +66,7 @@ function toForm(p: Product): FormState {
     promo_rule: p.promo_rule || 'negociacao',
     promo_starts_at: p.promo_starts_at?.slice(0, 10) || '', promo_ends_at: p.promo_ends_at?.slice(0, 10) || '',
     offers: (p.offers || []).map(o => ({ label: o.label || '', price: money(o.price) })),
+    sizes: p.sizes || '', colors: p.colors || '', size_guide: p.size_guide || '',
     cost: money(p.cost), logzz_product_code: p.logzz_product_code || '',
     payment_terms: p.payment_terms || '', delivery_regions: p.delivery_regions || '',
     delivery_time: p.delivery_time || '', warranty: p.warranty || '',
@@ -80,6 +85,7 @@ function toRow(f: FormState) {
     regular_price: parseBRL(f.regular_price), promo_price: parseBRL(f.promo_price),
     promo_rule: f.promo_rule, promo_starts_at: f.promo_starts_at || null, promo_ends_at: f.promo_ends_at || null,
     offers: f.offers.filter(o => o.label.trim()).map(o => ({ label: o.label.trim(), price: parseBRL(o.price) })),
+    sizes: txt(f.sizes), colors: txt(f.colors), size_guide: txt(f.size_guide),
     cost: parseBRL(f.cost), logzz_product_code: txt(f.logzz_product_code),
     payment_terms: txt(f.payment_terms), delivery_regions: txt(f.delivery_regions),
     delivery_time: txt(f.delivery_time), warranty: txt(f.warranty),
@@ -299,6 +305,18 @@ export default function ProductsPage() {
               </div>
             </div>
 
+            <div className="col-span-2 border-t border-slate-100 pt-4">
+              <p className="text-sm font-bold text-slate-800">Tamanhos e cores <span className="font-normal text-slate-500">(roupas, calçados, etc. Deixe em branco se o produto não tiver)</span></p>
+            </div>
+            <Field label="Tamanhos disponíveis"><input className={inputCls} value={form.sizes} onChange={e => set('sizes', e.target.value)} placeholder="Ex: P, M, G, GG" /></Field>
+            <Field label="Cores disponíveis"><input className={inputCls} value={form.colors} onChange={e => set('colors', e.target.value)} placeholder="Ex: Preto, Nude" /></Field>
+            <Field label="Tabela de medidas / como escolher o tamanho" wide><textarea className={`${inputCls} h-20`} value={form.size_guide} onChange={e => set('size_guide', e.target.value)} placeholder="Ex: P veste 36-38 (até 60 kg); M veste 40-42 (61 a 70 kg); G veste 44-46 (71 a 80 kg)" /></Field>
+            {(form.sizes.trim() || form.colors.trim()) && (
+              <p className="col-span-2 text-xs text-slate-500 -mt-2">
+                Separe as opções por vírgula. A IA só oferece o que estiver aqui e o pedido só é salvo com o tamanho/cor escolhidos. Se um tamanho esgotar, é só tirar da lista.
+              </p>
+            )}
+
             <Field label="Forma de pagamento" wide><input className={inputCls} value={form.payment_terms} onChange={e => set('payment_terms', e.target.value)} /></Field>
             <Field label="Regiões atendidas"><input className={inputCls} value={form.delivery_regions} onChange={e => set('delivery_regions', e.target.value)} placeholder="Ex: capitais do Sudeste" /></Field>
             <Field label="Prazo de entrega"><input className={inputCls} value={form.delivery_time} onChange={e => set('delivery_time', e.target.value)} placeholder="Ex: 1 a 3 dias úteis" /></Field>
@@ -380,6 +398,13 @@ export default function ProductsPage() {
                   <div className="bg-slate-50 p-3 rounded-xl border border-slate-200"><p className="text-[10px] uppercase text-slate-500 font-bold">Custo</p><p className="font-semibold text-slate-800">{formatBRL(p.cost) || '—'}</p></div>
                   <div className="bg-slate-50 p-3 rounded-xl border border-slate-200"><p className="text-[10px] uppercase text-slate-500 font-bold">Ofertas</p><p className="font-semibold text-slate-800">{(p.offers || []).length}</p></div>
                 </div>
+                {(p.sizes || p.colors) && (
+                  <p className="mt-3 text-xs text-slate-600">
+                    {p.sizes && <><span className="font-bold">Tamanhos:</span> {p.sizes}</>}
+                    {p.sizes && p.colors && ' · '}
+                    {p.colors && <><span className="font-bold">Cores:</span> {p.colors}</>}
+                  </p>
+                )}
                 <div className={`mt-4 flex items-center gap-2 text-xs p-2.5 rounded-xl border font-semibold ${active ? 'text-emerald-700 bg-emerald-50 border-emerald-200' : 'text-slate-500 bg-slate-50 border-slate-200'}`}>
                   <AlertCircle size={14} />
                   <span>{active ? 'A IA usa esta ficha na campanha ligada.' : 'Fora do atendimento (sem campanha, desmarcada ou encerrada).'}</span>

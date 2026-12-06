@@ -13,6 +13,7 @@ import { generateSpeech } from '@/lib/openai-tts';
 import { buildDedupKeys, getRawText, PROTECTED_TAGS, buildDateTimeContext, isOptOut, isHumanRequest, extractAdContext, findRawAdPayload, formatOriginSource } from '@/services/whatsapp/rules';
 import { HANDOFF_MESSAGES } from '@/lib/constants';
 import { ProductService } from '@/services/whatsapp/products';
+import { parseOptionList } from '@/services/whatsapp/product-sheet';
 import { normalizeOrderData, missingOrderFields, isOrderReady, isOrderSummary, detectPromo, formatSaleNotification } from '@/services/orders/order-data';
 import { OrderService, ORDERS_PAGE_URL } from '@/services/orders/orders';
 
@@ -945,9 +946,17 @@ async function handleWebhookLogic(body: any, correlationId: string, isRetry: boo
                     try {
                         const rawOrder = await AIService.extractOrderData([...formattedHistory, { role: 'assistant', content: reply }], profile.openai_api_key);
                         const order = normalizeOrderData(rawOrder);
-                        const missing = missingOrderFields(order);
 
-                        if (order && isOrderReady(order)) {
+                        // Ficha do produto: tamanhos/cores obrigatórios e preços para detectar promoção.
+                        let prod: { regular_price: number | null; promo_price: number | null; sizes: string | null; colors: string | null } | null = null;
+                        if (sheetProductId) {
+                            const { data } = await supabase.from('products').select('regular_price, promo_price, sizes, colors').eq('id', sheetProductId).maybeSingle();
+                            prod = data;
+                        }
+                        const variations = { sizes: parseOptionList(prod?.sizes), colors: parseOptionList(prod?.colors) };
+                        const missing = missingOrderFields(order, variations);
+
+                        if (order && isOrderReady(order, variations)) {
                             // B1: transição atômica — só uma mensagem consegue virar comprador.
                             const { data: became } = await supabase
                                 .from('contacts')
@@ -969,11 +978,10 @@ async function handleWebhookLogic(body: any, correlationId: string, isRetry: boo
                         }
 
                         if (becameBuyer && order) {
-                            let usedPromo = order.usou_promocao;
-                            if (sheetProductId) {
-                                const { data: prod } = await supabase.from('products').select('regular_price, promo_price').eq('id', sheetProductId).maybeSingle();
-                                usedPromo = detectPromo(order, prod?.promo_price !== null && prod?.promo_price !== undefined ? Number(prod.promo_price) : null, prod?.regular_price !== null && prod?.regular_price !== undefined ? Number(prod.regular_price) : null);
-                            }
+                            const toNum = (v: number | string | null | undefined) => (v === null || v === undefined ? null : Number(v));
+                            const usedPromo = prod
+                                ? detectPromo(order, toNum(prod.promo_price), toNum(prod.regular_price))
+                                : order.usou_promocao;
 
                             const saved = await OrderService.create({
                                 userId: profile.id,

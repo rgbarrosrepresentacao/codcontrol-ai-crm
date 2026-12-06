@@ -86,3 +86,24 @@ describe('pedido: regra da IA e marcador combinam', () => {
         expect(isOrderSummary(ORDER_CLOSING_GUARD)).toBe(true);
     });
 });
+
+describe('pedido: tamanho e cor obrigatórios quando a ficha tem', () => {
+    const vars = { sizes: ['P', 'M', 'G'], colors: ['Preto', 'Nude'] };
+    it('sem tamanho escolhido não vira venda', () => {
+        const o = normalizeOrderData({ ...completo, variacao: 'Preto' })!;
+        expect(missingOrderFields(o, vars)).toEqual(['tamanho (P, M, G)']);
+        expect(isOrderReady(o, vars)).toBe(false);
+    });
+    it('tamanho que não existe na ficha não vale', () => {
+        const o = normalizeOrderData({ ...completo, variacao: 'XG, Preto' })!;
+        expect(missingOrderFields(o, vars)).toEqual(['tamanho (P, M, G)']);
+    });
+    it('tamanho e cor certos → pronto', () => {
+        const o = normalizeOrderData({ ...completo, variacao: 'M, Nude' })!;
+        expect(isOrderReady(o, vars)).toBe(true);
+    });
+    it('produto sem variação não exige nada', () => {
+        const o = normalizeOrderData({ ...completo, variacao: null })!;
+        expect(isOrderReady(o)).toBe(true);
+    });
+});

@@ -25,6 +25,9 @@ export interface Product {
     promo_starts_at?: string | null; // YYYY-MM-DD
     promo_ends_at?: string | null;   // YYYY-MM-DD
     offers: Offer[] | null;
+    sizes?: string | null;       // "P, M, G, GG"
+    colors?: string | null;      // "Preto, Nude"
+    size_guide?: string | null;  // tabela de medidas / como escolher
     cost: number | null;
     logzz_product_code: string | null;
     payment_terms: string | null;
@@ -96,6 +99,27 @@ function clean(s: string | null | undefined): string {
     return (s || '').trim();
 }
 
+/** "P, M; G / GG" → ["P", "M", "G", "GG"] (sem repetidos). */
+export function parseOptionList(s: string | null | undefined): string[] {
+    const items = (s || '').split(/[,;/\n]+/).map(x => x.trim()).filter(Boolean);
+    return [...new Set(items)];
+}
+
+function fold(s: string): string {
+    return s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+}
+
+function escapeRegExp(s: string): string {
+    return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+/** A escolha da cliente cita uma das opções? (palavra inteira, sem acento/maiúscula). */
+export function matchesOption(choice: string | null | undefined, options: string[]): boolean {
+    const text = fold(choice || '');
+    if (!text) return false;
+    return options.some(opt => new RegExp(`(^|[^a-z0-9])${escapeRegExp(fold(opt))}([^a-z0-9]|$)`).test(text));
+}
+
 /**
  * Monta o bloco "FICHA OFICIAL DO PRODUTO" injetado antes do manual da campanha.
  * Só inclui o que foi preenchido. Campos vazios viram "não informado" apenas
@@ -150,6 +174,20 @@ export function formatProductSheet(p: Product, now: Date = new Date()): string {
             const price = formatBRL(o.price);
             lines.push(`  • ${clean(o.label)}${price ? ` — ${price}` : ''}`);
         }
+    }
+
+    const sizes = parseOptionList(p.sizes);
+    const colors = parseOptionList(p.colors);
+    if (sizes.length) {
+        lines.push(`- Tamanhos disponíveis: ${sizes.join(', ')}. Ofereça SOMENTE estes tamanhos.`);
+        const guide = clean(p.size_guide);
+        if (guide) lines.push(`- Tabela de medidas / como escolher o tamanho: ${guide}`);
+        else lines.push('- Se a cliente não souber o tamanho, pergunte a numeração que ela costuma usar. Não invente medidas; se não der para indicar com segurança, diga que vai confirmar com a equipe.');
+    }
+    if (colors.length) lines.push(`- Cores disponíveis: ${colors.join(', ')}. Ofereça SOMENTE estas cores.`);
+    if (sizes.length || colors.length) {
+        const what = [sizes.length ? 'o tamanho' : '', colors.length ? 'a cor' : ''].filter(Boolean).join(' e ');
+        lines.push(`- NO PEDIDO: pergunte e confirme ${what} antes do resumo, e coloque no "Resumo do pedido".`);
     }
 
     critical('Forma de pagamento', p.payment_terms);

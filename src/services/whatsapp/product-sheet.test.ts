@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { formatProductSheet, isSheetActive, parseBRL, formatBRL, isPromoActive, todayBR, type Product } from './product-sheet';
+import { formatProductSheet, isSheetActive, parseBRL, formatBRL, isPromoActive, todayBR, parseOptionList, matchesOption, type Product } from './product-sheet';
 
 const base: Product = {
     id: 'p1', user_id: 'u1', campaign_id: 'c1',
@@ -98,5 +98,34 @@ describe('regra da promoção', () => {
 
     it('usa a data de Brasília (não a do servidor)', () => {
         expect(todayBR(new Date('2026-12-07T02:30:00Z'))).toBe('2026-12-06');
+    });
+});
+
+describe('tamanhos e cores', () => {
+    const roupa = { ...base, sizes: 'P, M, G, GG', colors: 'Preto; Nude', size_guide: null };
+
+    it('ficha lista só os tamanhos e cores cadastrados e pede para confirmar no pedido', () => {
+        const sheet = formatProductSheet(roupa);
+        expect(sheet).toContain('Tamanhos disponíveis: P, M, G, GG. Ofereça SOMENTE estes tamanhos.');
+        expect(sheet).toContain('Cores disponíveis: Preto, Nude.');
+        expect(sheet).toContain('Não invente medidas');
+        expect(sheet).toContain('confirme o tamanho e a cor antes do resumo');
+    });
+    it('com tabela de medidas, a IA usa a tabela', () => {
+        const sheet = formatProductSheet({ ...roupa, size_guide: 'M veste 40-42' });
+        expect(sheet).toContain('Tabela de medidas / como escolher o tamanho: M veste 40-42');
+        expect(sheet).not.toContain('Não invente medidas');
+    });
+    it('produto sem tamanho e cor não ganha essas linhas', () => {
+        expect(formatProductSheet(base)).not.toContain('Tamanhos disponíveis');
+    });
+    it('lê a lista e reconhece a escolha da cliente', () => {
+        expect(parseOptionList('P, M; G / GG, P')).toEqual(['P', 'M', 'G', 'GG']);
+        expect(matchesOption('Tamanho M, cor preta', ['P', 'M'])).toBe(true);
+        expect(matchesOption('preto', ['P', 'M'])).toBe(false);
+        expect(matchesOption('Nude', ['Preto', 'Nude'])).toBe(true);
+        expect(matchesOption('Cor: AZUL', ['Preto', 'Nude'])).toBe(false);
+        expect(matchesOption('Rosa Claro', ['Rosa claro'])).toBe(true);
+        expect(matchesOption(null, ['P'])).toBe(false);
     });
 });

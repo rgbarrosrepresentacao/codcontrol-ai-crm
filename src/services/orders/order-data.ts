@@ -4,7 +4,7 @@
  * cliente confirma o resumo do pedido.
  */
 
-import { formatBRL, parseBRL } from '@/services/whatsapp/product-sheet';
+import { formatBRL, parseBRL, matchesOption } from '@/services/whatsapp/product-sheet';
 
 /** Marcador que a IA usa no início do resumo (ver ORDER_CLOSING_GUARD). */
 export const ORDER_SUMMARY_MARKER = 'Resumo do pedido';
@@ -82,11 +82,25 @@ const REQUIRED: { key: keyof OrderData; label: string }[] = [
 ];
 
 /** Lista (em português) o que falta para o pedido poder ser lançado. */
-export function missingOrderFields(o: OrderData | null): string[] {
-    if (!o) return REQUIRED.map(r => r.label);
+/** Opções cadastradas na ficha (tamanhos/cores). Vazio = produto sem variação. */
+export interface VariationOptions { sizes?: string[]; colors?: string[] }
+
+export function missingOrderFields(o: OrderData | null, variations: VariationOptions = {}): string[] {
+    const sizes = variations.sizes || [];
+    const colors = variations.colors || [];
+    if (!o) {
+        return [
+            ...REQUIRED.map(r => r.label),
+            ...(sizes.length ? ['tamanho'] : []),
+            ...(colors.length ? ['cor'] : []),
+        ];
+    }
     const missing = REQUIRED.filter(r => !o[r.key]).map(r => r.label);
     const cepDigits = (o.cep || '').replace(/\D/g, '');
     if (o.cep && cepDigits.length !== 8) missing.push('CEP válido (8 números)');
+    // Tamanho/cor só contam se forem uma das opções cadastradas na ficha.
+    if (sizes.length && !matchesOption(o.variacao, sizes)) missing.push(`tamanho (${sizes.join(', ')})`);
+    if (colors.length && !matchesOption(o.variacao, colors)) missing.push(`cor (${colors.join(', ')})`);
     return missing;
 }
 
@@ -96,8 +110,8 @@ export function isOrderSummary(text: string | null | undefined): boolean {
 }
 
 /** O pedido pode virar venda: dados completos e cliente confirmou o resumo. */
-export function isOrderReady(o: OrderData | null): boolean {
-    return !!o && o.cliente_confirmou && missingOrderFields(o).length === 0;
+export function isOrderReady(o: OrderData | null, variations: VariationOptions = {}): boolean {
+    return !!o && o.cliente_confirmou && missingOrderFields(o, variations).length === 0;
 }
 
 /**
