@@ -5,14 +5,17 @@
  */
 import { NextRequest, NextResponse } from 'next/server';
 import { getAuthenticatedUser } from '@/lib/supabase-server';
-import { McpConnectionService } from '@/services/mcp/connections';
+import { getSupabaseAdmin } from '@/lib/supabase-admin';
+import { McpConnectionService, canUseMcp } from '@/services/mcp/connections';
 
 export const dynamic = 'force-dynamic';
 
+/** Usuário logado que pode usar a conexão (por enquanto, só o administrador). */
 async function currentUserId(): Promise<string | null> {
     try {
         const { user } = await getAuthenticatedUser();
-        return user.id;
+        const { data: profile } = await getSupabaseAdmin().from('profiles').select('is_admin').eq('id', user.id).maybeSingle();
+        return canUseMcp(profile) ? user.id : null;
     } catch {
         return null;
     }

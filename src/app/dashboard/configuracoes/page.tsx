@@ -233,8 +233,8 @@ export default function ConfiguracoesPage() {
                 </button>
             </div>
 
-            {/* Conexão MCP com o Claude */}
-            <ClaudeConnection />
+            {/* Conexão MCP com o Claude (por enquanto só o administrador) */}
+            {isAdmin && <ClaudeConnection />}
 
             {/* Password */}
             <div className="gradient-card border border-border rounded-xl p-6 space-y-4">

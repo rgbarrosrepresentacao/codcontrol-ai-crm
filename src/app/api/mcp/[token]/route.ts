@@ -6,7 +6,7 @@
 import { NextRequest } from 'next/server';
 import { getSupabaseAdmin } from '@/lib/supabase-admin';
 import { GuardService } from '@/services/whatsapp/guard';
-import { McpConnectionService } from '@/services/mcp/connections';
+import { McpConnectionService, canUseMcp } from '@/services/mcp/connections';
 import { handleMcpMessage, type McpContext } from '@/services/mcp/protocol';
 import { MCP_TOOLS, MCP_INSTRUCTIONS } from '@/services/mcp/tools';
 
@@ -23,7 +23,10 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ tok
 
     // Mesma regra do atendimento: assinatura ativa, trial ou admin.
     const { data: profile } = await getSupabaseAdmin().from('profiles').select('*').eq('id', connection.user_id).maybeSingle();
-    if (!profile || !GuardService.checkAccess(profile).hasAccess) {
+    if (!canUseMcp(profile)) {
+        return json({ jsonrpc: '2.0', id: null, error: { code: -32001, message: 'A conexão com o Claude está disponível só para o administrador do CRM.' } }, 403);
+    }
+    if (!GuardService.checkAccess(profile).hasAccess) {
         return json({ jsonrpc: '2.0', id: null, error: { code: -32001, message: 'Assinatura inativa: renove o plano para usar a conexão com o Claude.' } }, 403);
     }
 

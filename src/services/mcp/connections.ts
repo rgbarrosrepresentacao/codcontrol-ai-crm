@@ -9,6 +9,13 @@ import type { McpContext } from './protocol';
 
 export const MAX_ACTIVE_CONNECTIONS = 5;
 
+/** Por enquanto a conexão com o Claude é só do administrador (dono do CRM). */
+export const MCP_ADMIN_ONLY = true;
+
+export function canUseMcp(profile: { is_admin?: boolean | null } | null | undefined): boolean {
+    return !!profile && (!MCP_ADMIN_ONLY || profile.is_admin === true);
+}
+
 export function newConnectionToken(): string {
     return crypto.randomBytes(32).toString('base64url');
 }

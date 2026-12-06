@@ -8,7 +8,7 @@ vi.mock('@/services/whatsapp/guard', () => ({
 }));
 
 import { handleMcpMessage, ToolInputError, SUPPORTED_PROTOCOL_VERSIONS, type McpTool, type McpContext, type JsonRpcResponse } from './protocol';
-import { newConnectionToken, hashToken, looksLikeToken, connectionUrl, McpConnectionService, MAX_ACTIVE_CONNECTIONS } from './connections';
+import { newConnectionToken, hashToken, looksLikeToken, connectionUrl, canUseMcp, McpConnectionService, MAX_ACTIVE_CONNECTIONS } from './connections';
 import { MCP_TOOLS, MCP_INSTRUCTIONS, saveProductSchema, saveCampaignSchema, saveAiConfigSchema, parseArgs, checkPromo, sheetUsage, maskPhone } from './tools';
 import { POST } from '@/app/api/mcp/[token]/route';
 import { ORDER_CLOSING_GUARD } from '@/lib/constants';
@@ -215,6 +215,12 @@ describe('link de conexão', () => {
         expect(calls).toHaveLength(0);
     });
 
+    it('só o administrador usa a conexão (por enquanto)', () => {
+        expect(canUseMcp({ is_admin: true })).toBe(true);
+        expect(canUseMcp({ is_admin: false })).toBe(false);
+        expect(canUseMcp(null)).toBe(false);
+    });
+
     it('monta a URL sem barra dupla', () => {
         expect(connectionUrl('TOKEN', 'https://codcontrolpro.bond/')).toBe('https://codcontrolpro.bond/api/mcp/TOKEN');
     });
@@ -389,11 +395,11 @@ describe('rota /api/mcp/[link]', () => {
         }) as never,
         { params: Promise.resolve({ token: tk }) },
     );
-    const db = (assinaturaAtiva: boolean) => fakeDb(call => {
+    const db = (assinaturaAtiva: boolean, admin = true) => fakeDb(call => {
         if (call.table === 'mcp_connections' && has(call, 'select')) {
             return has(call, 'eq', 'token_hash', hashToken(token)) ? { data: { id: CONN, user_id: USER }, error: null } : { data: null, error: null };
         }
-        if (call.table === 'profiles') return { data: { id: USER, ok: assinaturaAtiva }, error: null };
+        if (call.table === 'profiles') return { data: { id: USER, ok: assinaturaAtiva, is_admin: admin }, error: null };
         return { data: null, error: null };
     });
     const ping = { jsonrpc: '2.0', id: 1, method: 'ping' };
@@ -401,6 +407,13 @@ describe('rota /api/mcp/[link]', () => {
     it('link errado → 404', async () => {
         db(true);
         expect((await post(ping, newConnectionToken())).status).toBe(404);
+    });
+
+    it('conta que não é administradora → 403', async () => {
+        db(true, false);
+        const r = await post(ping);
+        expect(r.status).toBe(403);
+        expect(JSON.stringify(await r.json())).toContain('administrador');
     });
 
     it('assinatura inativa → 403', async () => {
