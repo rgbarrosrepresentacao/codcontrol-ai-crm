@@ -117,10 +117,26 @@ function escapeRegExp(s: string): string {
 }
 
 /** A escolha da cliente cita uma das opções? (palavra inteira, sem acento/maiúscula). */
+/**
+ * Padrão de uma opção aceitando plural e masculino/feminino: na conversa a
+ * cliente diz "preta" para "Preto" e "nude" para "Nudes".
+ */
+function optionPattern(opt: string): string {
+    const o = fold(opt).trim();
+    const base = o.length > 2 && o.endsWith('s') ? o.slice(0, -1) : o;
+    const stem = base.length > 2 && /[oa]$/.test(base) ? `${escapeRegExp(base.slice(0, -1))}[oa]` : escapeRegExp(base);
+    return `${stem}s?`;
+}
+
 export function matchesOption(choice: string | null | undefined, options: string[]): boolean {
     const text = fold(choice || '');
     if (!text) return false;
-    return options.some(opt => new RegExp(`(^|[^a-z0-9])${escapeRegExp(fold(opt))}([^a-z0-9]|$)`).test(text));
+    return options.some(opt => fold(opt).trim() && new RegExp(`(^|[^a-z0-9])${optionPattern(opt)}([^a-z0-9]|$)`).test(text));
+}
+
+/** Primeira opção da ficha que aparece no texto (ex.: o tamanho escrito no resumo). */
+export function findOption(text: string | null | undefined, options: string[]): string | null {
+    return options.find(opt => matchesOption(text, [opt])) ?? null;
 }
 
 /**

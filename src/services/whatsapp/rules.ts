@@ -265,7 +265,13 @@ export function toWhatsAppJid(phone: string): string {
  * vai num balão só: o resumo e o "Posso confirmar?" chegam juntos.
  */
 export function splitIntoBubbles(reply: string, keepTogetherFrom?: string): string[] {
-    const blocks = reply.split('\n\n').map(b => b.trim()).filter(Boolean);
+    // Frase que termina com ":" ("o endereço é:") vai no mesmo balão do que vem depois.
+    const blocks: string[] = [];
+    for (const b of reply.split('\n\n').map(x => x.trim()).filter(Boolean)) {
+        const prev = blocks[blocks.length - 1];
+        if (prev !== undefined && prev.endsWith(':')) blocks[blocks.length - 1] = `${prev}\n\n${b}`;
+        else blocks.push(b);
+    }
     if (!keepTogetherFrom) return blocks;
     const marker = keepTogetherFrom.toLowerCase();
     const idx = blocks.findIndex(b => b.toLowerCase().includes(marker));

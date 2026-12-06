@@ -11,13 +11,19 @@ import { KnowledgeService } from '@/services/whatsapp/knowledge';
 import { NotificationService } from '@/services/whatsapp/notifications';
 import { evolutionApi } from '@/lib/evolution';
 import { generateSpeech } from '@/lib/openai-tts';
-import { buildDedupKeys, getRawText, PROTECTED_TAGS, buildDateTimeContext, isOptOut, isHumanRequest, extractAdContext, findRawAdPayload, formatOriginSource, toWhatsAppFormat, splitIntoBubbles, NO_COVERAGE_TAG } from '@/services/whatsapp/rules';
+import { buildDedupKeys, getRawText, PROTECTED_TAGS, PAUSE_TAGS, buildDateTimeContext, isOptOut, isHumanRequest, extractAdContext, findRawAdPayload, formatOriginSource, toWhatsAppFormat, splitIntoBubbles, NO_COVERAGE_TAG } from '@/services/whatsapp/rules';
 import { HANDOFF_MESSAGES } from '@/lib/constants';
 import { ProductService } from '@/services/whatsapp/products';
 import { parseOptionList } from '@/services/whatsapp/product-sheet';
 import { parseCoverageList, isCovered, extractCep, buildCepContext, hasCoverageRestriction } from '@/services/logistics/coverage';
 import { lookupCep } from '@/services/logistics/cep';
-import { normalizeOrderData, missingOrderFields, hasRecentOrderSummary, claimsOrderConfirmed, addressMismatchWarning, detectPromo, formatSaleNotification, formatOrderMismatchAlert, ORDER_SUMMARY_MARKER } from '@/services/orders/order-data';
+import {
+    normalizeOrderData, missingOrderFields, claimsOrderConfirmed, addressMismatchWarning, detectPromo,
+    formatSaleNotification, formatOrderMismatchAlert, formatChangeRequestAlert, ORDER_SUMMARY_MARKER,
+    isOrderSummary, confirmationState, orderGateContext, buyerContext, isChangeRequest, summaryProblems,
+    summaryRetryInstruction, missingDataQuestion, lastOrderSummary, summaryFacts, variationComplete,
+    FALSE_CONFIRMATION_INSTRUCTION, type OrderGateResult, type ConfirmationState,
+} from '@/services/orders/order-data';
 import { OrderService, ORDERS_PAGE_URL, chatPageUrl } from '@/services/orders/orders';
 
 // ── Utilitário: limpa texto antes de converter em áudio ────────────────────
@@ -669,21 +675,37 @@ async function handleWebhookLogic(body: any, correlationId: string, isRetry: boo
         // ── CONSULTA DE CEP + ÁREA DE ENTREGA DO PRODUTO ──
         // O CEP mais recente da cliente é conferido nos Correios (ViaCEP) e na lista de
         // cidades da ficha. A IA recebe os dados oficiais e se entregamos ou não lá.
-        let deliveryCities: string | null = null;
+        // Etiqueta atual: outra mensagem da cliente pode ter acabado de registrar o pedido.
+        const { data: freshTag } = await supabase.from('contacts').select('ai_tag').eq('id', contact.id).maybeSingle();
+        if (freshTag) contact.ai_tag = freshTag.ai_tag;
+        if (GuardService.shouldPauseAI(contact.ai_tag)) return;
+        // "Já comprou" = tem pedido esperando ser lançado na Logzz. Depois de lançado,
+        // ela pode comprar de novo normalmente.
+        const wasBuyerAtStart = await OrderService.hasPending(contact.id);
+
+        // Ficha: cidades atendidas, tamanhos/cores obrigatórios e preços (para detectar promoção).
+        let productInfo: { delivery_cities: string | null; sizes: string | null; colors: string | null; regular_price: number | string | null; promo_price: number | string | null } | null = null;
         if (sheetProductId) {
-            const { data: prodCov } = await supabase.from('products').select('delivery_cities').eq('id', sheetProductId).maybeSingle();
-            deliveryCities = prodCov?.delivery_cities ?? null;
+            const { data: prodRow } = await supabase.from('products')
+                .select('delivery_cities, sizes, colors, regular_price, promo_price')
+                .eq('id', sheetProductId)
+                .maybeSingle();
+            productInfo = prodRow ?? null;
         }
-        const coverageList = parseCoverageList(deliveryCities);
+        const productOptions = { sizes: parseOptionList(productInfo?.sizes), colors: parseOptionList(productInfo?.colors) };
+        const coverageList = parseCoverageList(productInfo?.delivery_cities ?? null);
+        let cepCovered = false;
         const recentCep = [...formattedHistory].reverse()
             .filter(m => m.role === 'user')
             .slice(0, 12)
             .map(m => extractCep(m.content))
             .find(Boolean) || null;
-        if (recentCep) {
+        // Quem já tem pedido registrado não precisa conferir o endereço de novo.
+        if (recentCep && !wasBuyerAtStart) {
             try {
                 const lookup = await lookupCep(recentCep);
                 const covered = lookup.status === 'ok' ? isCovered(coverageList, lookup.address.city, lookup.address.uf) : null;
+                cepCovered = lookup.status === 'ok' && covered !== false;
                 const cepContext = buildCepContext(lookup, covered);
                 if (cepContext) customLeadContext += `\n${cepContext}`;
                 console.log(`[CEP_CHECK] [${correlationId}] status=${lookup.status}${lookup.status === 'ok' ? ` cidade=${lookup.address.city}/${lookup.address.uf}` : ''} entrega=${covered === null ? 'sem restrição' : covered ? 'sim' : 'NÃO'}`);
@@ -703,6 +725,152 @@ async function handleWebhookLogic(body: any, correlationId: string, isRetry: boo
                 console.warn(`[CEP_CHECK] [${correlationId}] Falha na consulta de CEP:`, cepErr instanceof Error ? cepErr.message : cepErr);
             }
         }
+
+        // Fechamento: com o CEP atendido, tamanho e cor vêm antes do nome e do endereço.
+        if (cepCovered && !wasBuyerAtStart && (productOptions.sizes.length || productOptions.colors.length)) {
+            const choices = [
+                productOptions.sizes.length ? `o tamanho (${productOptions.sizes.join(', ')})` : null,
+                productOptions.colors.length ? `a cor (${productOptions.colors.join(', ')})` : null,
+            ].filter(Boolean).join(' e ');
+            customLeadContext += `\n[ANTES DO RESUMO] Confira no histórico se a cliente já escolheu ${choices}. Se ainda não escolheu, pergunte isso agora: é o próximo passo, antes do nome e do número da casa.`;
+        }
+
+        // ── TRAVA DO PEDIDO (roda ANTES da resposta) ──
+        // O "sim" da cliente ao resumo é conferido por regra fixa. Se ela confirmou, o
+        // pedido é gravado agora e a IA só diz "confirmado" quando ele foi registrado.
+        const toNum = (v: number | string | null | undefined) => (v === null || v === undefined || v === '' ? null : Number(v));
+        const runOrderGate = async (trigger: string): Promise<OrderGateResult> => {
+            let tagged = false;
+            let savedId: string | null = null;
+            try {
+                const order = normalizeOrderData(await AIService.extractOrderData(formattedHistory, profile.openai_api_key));
+                if (!order) return { status: 'error', reason: 'não consegui ler os dados do pedido na conversa' };
+                order.cliente_confirmou = true; // o "sim" já foi conferido por regra fixa
+
+                // O resumo que a cliente confirmou vale mais que a leitura da IA (tamanho, cor e valor).
+                const summary = lastOrderSummary(formattedHistory);
+                if (summary) {
+                    const facts = summaryFacts(summary, productOptions);
+                    if (facts.variation && !variationComplete(order.variacao, productOptions)) order.variacao = facts.variation;
+                    if (facts.total) order.valor_total = facts.total;
+                }
+
+                // CEP conferido nos Correios: cidade/UF oficiais no pedido e trava de área de entrega.
+                const cepIssues: string[] = [];
+                if (order.cep) {
+                    const cepLookup = await lookupCep(order.cep);
+                    if (cepLookup.status === 'invalid') {
+                        cepIssues.push('CEP que exista nos Correios');
+                    } else if (cepLookup.status === 'ok') {
+                        order.cidade = cepLookup.address.city;
+                        order.estado = cepLookup.address.uf;
+                        if (!order.bairro && cepLookup.address.neighborhood) order.bairro = cepLookup.address.neighborhood;
+                        if (!order.rua && cepLookup.address.street) order.rua = cepLookup.address.street;
+                        if (hasCoverageRestriction(coverageList) && isCovered(coverageList, order.cidade, order.estado) === false) {
+                            cepIssues.push(`endereço na área de entrega (${order.cidade}/${order.estado} não é atendida)`);
+                        }
+                        // Rua diferente da do CEP: não trava (ela já confirmou), mas o dono é avisado.
+                        const addressWarning = addressMismatchWarning(order, cepLookup.address);
+                        if (addressWarning) {
+                            order.observacoes = [addressWarning, order.observacoes].filter(Boolean).join(' | ');
+                            console.log(`[ORDER_GATE] [${correlationId}] Rua informada não bate com o CEP ${cepLookup.address.cep} (${cepLookup.address.street}).`);
+                        }
+                    }
+                }
+                const missing = [...new Set([...missingOrderFields(order, productOptions), ...cepIssues])];
+                if (missing.length) {
+                    console.log(`[ORDER_GATE] [${correlationId}] Ainda não é venda | gatilho=${trigger} | faltando=${missing.join(', ')}`);
+                    return { status: 'missing', order, missing };
+                }
+
+                // Etiqueta de venda. Só atendimento humano/opt-out bloqueia (a área de entrega
+                // já foi conferida acima). Pedido em dobro é barrado pelo banco: uma cliente só
+                // tem um pedido "a lançar" por vez (OrderService.create devolve o que já existe).
+                const previousTag = contact.ai_tag;
+                const { data: became } = await supabase
+                    .from('contacts')
+                    .update({ ai_tag: 'COMPRADOR' })
+                    .eq('id', contact.id)
+                    .or(`ai_tag.is.null,ai_tag.not.in.(${PAUSE_TAGS.join(',')})`)
+                    .select('id');
+                if (!became || became.length === 0) {
+                    const { data: current } = await supabase.from('contacts').select('ai_tag').eq('id', contact.id).maybeSingle();
+                    return { status: 'blocked', reason: `o contato está com a etiqueta ${current?.ai_tag || 'desconhecida'}, que não deixa virar venda` };
+                }
+                tagged = previousTag !== 'COMPRADOR';
+                contact.ai_tag = 'COMPRADOR';
+
+                const usedPromo = productInfo
+                    ? detectPromo(order, toNum(productInfo.promo_price), toNum(productInfo.regular_price))
+                    : order.usou_promocao;
+                const saved = await OrderService.create({
+                    userId: profile.id,
+                    contactId: contact.id,
+                    conversationId: conversationId || null,
+                    campaignId: campaignId || null,
+                    productId: sheetProductId,
+                    customerPhone: phone,
+                    order,
+                    usedPromo,
+                });
+                if (!saved) throw new Error('erro ao gravar o pedido no banco');
+                savedId = saved.id;
+                console.log(`[ORDER_CREATED] [${correlationId}] Pedido ${saved.id}${saved.duplicated ? ' (já existia)' : ''} | gatilho=${trigger} | valor=${order.valor_total ?? '?'} | promo=${usedPromo}`);
+
+                if (!saved.duplicated) {
+                    try {
+                        if (profile.sale_notifications_enabled && profile.notification_whatsapp) {
+                            const text = formatSaleNotification(order, phone, usedPromo, ORDERS_PAGE_URL);
+                            const sent = await NotificationService.sendSaleNotification(instanceName, text, profile.notification_whatsapp);
+                            await OrderService.setNotificationStatus(saved.id, sent ? 'enviado' : 'falhou');
+                        } else {
+                            await OrderService.setNotificationStatus(saved.id, 'desligado');
+                        }
+                    } catch (notifyErr: unknown) {
+                        console.error(`[ORDER_CREATED] [${correlationId}] Pedido salvo, mas o aviso ao dono falhou:`, notifyErr instanceof Error ? notifyErr.message : notifyErr);
+                        await OrderService.setNotificationStatus(saved.id, 'falhou');
+                    }
+                }
+                return { status: saved.duplicated ? 'already' : 'created', order };
+            } catch (gateErr: unknown) {
+                const msg = gateErr instanceof Error ? gateErr.message : String(gateErr);
+                console.error(`[ORDER_GATE] [${correlationId}] Falha ao registrar o pedido (gatilho=${trigger}):`, msg);
+                if (tagged && !savedId) {
+                    // Sem pedido gravado, o contato não pode ficar como comprador.
+                    await supabase.from('contacts').update({ ai_tag: 'QUENTE' }).eq('id', contact.id).eq('ai_tag', 'COMPRADOR');
+                    contact.ai_tag = 'QUENTE';
+                }
+                return { status: 'error', reason: msg === 'erro ao gravar o pedido no banco' ? msg : 'erro ao processar o pedido' };
+            }
+        };
+
+        let confirmState: ConfirmationState = 'none';
+        let gate: OrderGateResult | null = null;
+        const changeRequested = wasBuyerAtStart && isChangeRequest(textMessage);
+        if (wasBuyerAtStart) {
+            customLeadContext += `\n${buyerContext(formattedHistory, changeRequested)}`;
+        } else {
+            confirmState = confirmationState(formattedHistory);
+            if (confirmState === 'confirmed') {
+                gate = await runOrderGate('sim-da-cliente');
+                console.log(`[ORDER_GATE] [${correlationId}] Cliente disse sim ao resumo | resultado=${gate.status}`);
+            } else if (confirmState === 'not_confirmed') {
+                console.log(`[ORDER_GATE] [${correlationId}] Resumo aberto, mas a mensagem não é um "sim" claro: pedido ainda não registrado.`);
+            }
+            const gateContext = orderGateContext(confirmState, gate);
+            if (gateContext) customLeadContext += `\n${gateContext}`;
+        }
+
+        // ── RESPOSTA EM DOBRO ──
+        // Se a cliente mandou outra mensagem enquanto esta era processada, quem responde é
+        // o processamento da mensagem nova (com tudo junto). Esta resposta é cancelada.
+        const isStillLatest = async (stage: string): Promise<boolean> => {
+            const { data: latest } = await supabase.from('contacts').select('last_message_id').eq('id', contact.id).maybeSingle();
+            if (!latest || latest.last_message_id === `HANDLED_${key.id}`) return true;
+            console.log(`[DEBOUNCE] [${correlationId}] A cliente mandou outra mensagem (${stage}). Esta resposta foi cancelada; a próxima responde tudo junto.`);
+            return false;
+        };
+        if (!(await isStillLatest('antes de gerar a resposta'))) return;
 
         let funnelSummary = '';
         if (contact.current_funnel_id) {
@@ -735,6 +903,48 @@ async function handleWebhookLogic(body: any, correlationId: string, isRetry: boo
             }).eq('id', profile.id);
             console.log(`[AIService] ✨ Status da chave OpenAI do usuário ${profile.id} restaurado para: active`);
         }
+
+        // ── CONFERÊNCIA DA RESPOSTA ANTES DE SAIR ──
+        // Resumo incompleto ("[seu nome completo]", sem tamanho/cor, sem referência) ou
+        // "pedido confirmado" sem o pedido estar registrado: a IA refaz uma vez; se
+        // insistir, sai uma pergunta pronta pedindo o que falta.
+        const orderRegistered = wasBuyerAtStart || (gate !== null && gate.status !== 'missing' && gate.status !== 'blocked');
+        const checkReply = (text: string) => ({
+            problems: !orderRegistered && isOrderSummary(text)
+                ? summaryProblems(text, { ...productOptions, history: formattedHistory })
+                : [],
+            falseConfirm: !orderRegistered && claimsOrderConfirmed(text),
+        });
+        let replyCheck = checkReply(reply);
+        if (replyCheck.problems.length || replyCheck.falseConfirm) {
+            console.log(`[REPLY_CHECK] [${correlationId}] Refazendo a resposta | resumo_faltando=${replyCheck.problems.join(', ') || 'nada'} | disse_confirmado_sem_registro=${replyCheck.falseConfirm}`);
+            const fixes = [
+                replyCheck.problems.length ? summaryRetryInstruction(replyCheck.problems) : null,
+                replyCheck.falseConfirm ? FALSE_CONFIRMATION_INSTRUCTION : null,
+            ].filter(Boolean).join('\n');
+            const retry = await AIService.generateResponse(
+                formattedHistory,
+                aiConfig,
+                profile.openai_api_key,
+                knowledgeContext,
+                `${customLeadContext}\n${fixes}`,
+                campaignPrompt,
+                funnelSummary,
+                catalogueContext,
+                contact.lead_intelligence
+            );
+            if (retry) reply = retry;
+            replyCheck = checkReply(reply);
+            if (replyCheck.problems.length || replyCheck.falseConfirm) {
+                const fallback = replyCheck.problems.length
+                    ? missingDataQuestion(replyCheck.problems)
+                    : gate?.status === 'missing' ? missingDataQuestion(gate.missing) : null;
+                if (fallback) reply = fallback;
+                console.warn(`[REPLY_CHECK] [${correlationId}] A IA repetiu o erro | ${fallback ? 'enviada pergunta pronta' : 'enviada a resposta refeita'} | resumo_faltando=${replyCheck.problems.join(', ') || 'nada'} | disse_confirmado_sem_registro=${replyCheck.falseConfirm}`);
+            }
+        }
+
+        if (!(await isStillLatest('antes de enviar'))) return;
 
         const { item: mediaItem, cleanReply } = KnowledgeService.detectMediaTrigger(reply, knowledgeItems);
         reply = toWhatsAppFormat(cleanReply);
@@ -939,8 +1149,6 @@ async function handleWebhookLogic(body: any, correlationId: string, isRetry: boo
         const runSecondaryTasks = async () => {
             try {
                 let newTag: string | null = null;
-                // true somente na mensagem em que o contato PASSA a ser comprador (B1).
-                let becameBuyer = false;
 
                 // 1. Classificação de Contato (Background)
                 if (!classifyDecision.skip) {
@@ -951,11 +1159,11 @@ async function handleWebhookLogic(body: any, correlationId: string, isRetry: boo
                         console.log(`[AI_PERF] [OPENAI_LATENCY] [${correlationId}] classifyContact completou em ${duration}ms`);
                         if (newTag) {
                             // Atualização condicional: nunca sobrescreve uma decisão humana/explícita
-                            // (HUMANO, PEDIDO_FECHADO, OPT_OUT, ATENCAO) tomada enquanto a IA respondia.
-                            const protectedList = `(${PROTECTED_TAGS.join(',')})`;
-                            // Pacote 2: COMPRADOR só é gravado depois da trava do pedido (passo 3),
-                            // que exige dados completos e o "sim" da cliente ao resumo.
-                            if (newTag !== 'COMPRADOR') {
+                            // (HUMANO, PEDIDO_FECHADO, OPT_OUT, ATENCAO) nem quem já comprou (COMPRADOR).
+                            const protectedList = `(COMPRADOR,${PROTECTED_TAGS.join(',')})`;
+                            // Venda (COMPRADOR/FECHADO) só existe com pedido registrado pela trava
+                            // do pedido, que exige dados completos e o "sim" da cliente ao resumo.
+                            if (newTag !== 'COMPRADOR' && newTag !== 'FECHADO') {
                                 await supabase
                                     .from('contacts')
                                     .update({ ai_tag: newTag })
@@ -987,130 +1195,51 @@ async function handleWebhookLogic(body: any, correlationId: string, isRetry: boo
                     }
                 }
 
-                // 3. Trava do pedido + venda (Pacote 2)
-                // A venda só existe quando os dados de entrega estão completos E a cliente
-                // disse "sim" ao "Resumo do pedido". A trava roda quando o classificador disse
-                // COMPRADOR, OU há um resumo nas últimas mensagens (a resposta da IA sai em
-                // vários balões e o classificador pode ter pulado o "sim" pelo limite de
-                // frequência), OU a IA acabou de dizer à cliente que o pedido está confirmado.
-                const summaryPending = hasRecentOrderSummary(formattedHistory);
+                // 3. Pedido: rede de segurança depois da resposta (a trava principal roda
+                // ANTES da resposta, quando a cliente diz "sim" ao resumo).
+                let finalGate = gate;
+                if (gate?.status === 'error') {
+                    finalGate = await runOrderGate('nova-tentativa');
+                    console.log(`[ORDER_GATE] [${correlationId}] Nova tentativa de registrar o pedido | resultado=${finalGate.status}`);
+                }
+                const registered = wasBuyerAtStart || finalGate?.status === 'created' || finalGate?.status === 'already';
+
+                // Classificador achou que já comprou, mas não há pedido registrado: lead quente.
+                if ((newTag === 'COMPRADOR' || newTag === 'FECHADO') && !registered && contact.ai_tag !== 'COMPRADOR') {
+                    await supabase
+                        .from('contacts')
+                        .update({ ai_tag: 'QUENTE' })
+                        .eq('id', contact.id)
+                        .or(`ai_tag.is.null,ai_tag.not.in.(COMPRADOR,${PROTECTED_TAGS.join(',')})`);
+                }
+
+                // A cliente confirmou (ou a IA disse "confirmado") e o pedido não foi salvo:
+                // o dono é avisado na hora para não perder a venda.
                 const replyClaimsConfirmed = claimsOrderConfirmed(reply);
-                const saleCandidate = (newTag === 'COMPRADOR' || summaryPending || replyClaimsConfirmed) && contact.ai_tag !== 'COMPRADOR';
-                const gateTrigger = [newTag === 'COMPRADOR' && 'classificador', summaryPending && 'resumo', replyClaimsConfirmed && 'ia-confirmou'].filter(Boolean).join('+');
-
-                if (saleCandidate) {
-                    // Para o alerta ao dono se a IA disse "confirmado" e nada foi gravado.
-                    let orderSaved = false;
-                    let notSavedReason = '';
-                    let customerName: string | null = contact.name || null;
-                    try {
-                        const rawOrder = await AIService.extractOrderData([...formattedHistory, { role: 'assistant', content: reply }], profile.openai_api_key);
-                        const order = normalizeOrderData(rawOrder);
-                        if (order?.nome) customerName = order.nome;
-
-                        // Ficha do produto: tamanhos/cores obrigatórios e preços para detectar promoção.
-                        let prod: { regular_price: number | null; promo_price: number | null; sizes: string | null; colors: string | null } | null = null;
-                        if (sheetProductId) {
-                            const { data } = await supabase.from('products').select('regular_price, promo_price, sizes, colors').eq('id', sheetProductId).maybeSingle();
-                            prod = data;
-                        }
-                        const variations = { sizes: parseOptionList(prod?.sizes), colors: parseOptionList(prod?.colors) };
-                        const missing = missingOrderFields(order, variations);
-
-                        // CEP conferido nos Correios: cidade/UF oficiais no pedido e trava de área de entrega.
-                        if (order?.cep) {
-                            const cepLookup = await lookupCep(order.cep);
-                            if (cepLookup.status === 'invalid') {
-                                missing.push('CEP que exista nos Correios');
-                            } else if (cepLookup.status === 'ok') {
-                                order.cidade = cepLookup.address.city;
-                                order.estado = cepLookup.address.uf;
-                                if (!order.bairro && cepLookup.address.neighborhood) order.bairro = cepLookup.address.neighborhood;
-                                if (!order.rua && cepLookup.address.street) order.rua = cepLookup.address.street;
-                                if (hasCoverageRestriction(coverageList) && isCovered(coverageList, order.cidade, order.estado) === false) {
-                                    missing.push(`endereço na área de entrega (${order.cidade}/${order.estado} não é atendida)`);
-                                }
-                                // Rua diferente da do CEP: não trava (ela já confirmou), mas o dono é avisado.
-                                const addressWarning = addressMismatchWarning(order, cepLookup.address);
-                                if (addressWarning) {
-                                    order.observacoes = [addressWarning, order.observacoes].filter(Boolean).join(' | ');
-                                    console.log(`[ORDER_GATE] [${correlationId}] Rua informada não bate com o CEP ${cepLookup.address.cep} (${cepLookup.address.street}).`);
-                                }
-                            }
-                        }
-
-                        if (order && order.cliente_confirmou && missing.length === 0) {
-                            // B1: transição atômica — só uma mensagem consegue virar comprador.
-                            const { data: became } = await supabase
-                                .from('contacts')
-                                .update({ ai_tag: 'COMPRADOR' })
-                                .eq('id', contact.id)
-                                .or(`ai_tag.is.null,ai_tag.not.in.(COMPRADOR,${PROTECTED_TAGS.join(',')})`)
-                                .select('id');
-                            becameBuyer = !!became && became.length > 0;
-                            if (!becameBuyer) notSavedReason = 'o contato está com uma etiqueta que não deixa virar venda (ex.: atendimento humano ou fora da área)';
-                        } else {
-                            notSavedReason = !order
-                                ? 'não consegui ler os dados do pedido na conversa'
-                                : !order.cliente_confirmou
-                                    ? 'o sistema não identificou o "sim" da cliente ao resumo do pedido'
-                                    : `faltou ${missing.join(', ')}`;
-                            console.log(`[ORDER_GATE] [${correlationId}] Ainda não é venda | gatilho=${gateTrigger} | confirmou=${order?.cliente_confirmou ?? false} | faltando=${missing.join(', ') || 'nada'}`);
-                            if (newTag === 'COMPRADOR') {
-                                // Lead quente: a IA continua coletando dados / confirmando o resumo.
-                                await supabase
-                                    .from('contacts')
-                                    .update({ ai_tag: 'QUENTE' })
-                                    .eq('id', contact.id)
-                                    .or(`ai_tag.is.null,ai_tag.not.in.(COMPRADOR,${PROTECTED_TAGS.join(',')})`);
-                            }
-                        }
-
-                        if (becameBuyer && order) {
-                            const toNum = (v: number | string | null | undefined) => (v === null || v === undefined ? null : Number(v));
-                            const usedPromo = prod
-                                ? detectPromo(order, toNum(prod.promo_price), toNum(prod.regular_price))
-                                : order.usou_promocao;
-
-                            const saved = await OrderService.create({
-                                userId: profile.id,
-                                contactId: contact.id,
-                                conversationId: conversationId || null,
-                                campaignId: campaignId || null,
-                                productId: sheetProductId,
-                                customerPhone: phone,
-                                order,
-                                usedPromo,
-                            });
-                            console.log(`[ORDER_CREATED] [${correlationId}] Pedido ${saved?.id || 'NÃO GRAVADO'}${saved?.duplicated ? ' (já existia)' : ''} | gatilho=${gateTrigger} | valor=${order.valor_total ?? '?'} | promo=${usedPromo}`);
-                            orderSaved = !!saved;
-                            if (!saved) notSavedReason = 'erro ao gravar o pedido no banco';
-
-                            if (saved && !saved.duplicated) {
-                                if (profile.sale_notifications_enabled && profile.notification_whatsapp) {
-                                    const text = formatSaleNotification(order, phone, usedPromo, ORDERS_PAGE_URL);
-                                    const sent = await NotificationService.sendSaleNotification(instanceName, text, profile.notification_whatsapp);
-                                    await OrderService.setNotificationStatus(saved.id, sent ? 'enviado' : 'falhou');
-                                } else {
-                                    await OrderService.setNotificationStatus(saved.id, 'desligado');
-                                }
-                            }
-                            // A resposta da IA ao "sim" já confirma o pedido para a cliente
-                            // (ORDER_CLOSING_GUARD), então não há mais uma despedida separada.
-                        }
-                    } catch (saleErr: any) {
-                        notSavedReason = 'erro ao processar o pedido';
-                        console.error(`[AI_SECONDARY_FAILED] [${correlationId}] Processamento de venda/pedido falhou:`, saleErr.message || saleErr);
+                const gateFailed = finalGate?.status === 'blocked' || finalGate?.status === 'error';
+                if (!registered && (replyClaimsConfirmed || gateFailed)) {
+                    const reason = !finalGate
+                        ? 'o sistema não identificou um "sim" claro da cliente ao resumo do pedido'
+                        : finalGate.status === 'missing'
+                            ? `faltou ${finalGate.missing.join(', ')}`
+                            : finalGate.status === 'blocked' || finalGate.status === 'error'
+                                ? finalGate.reason
+                                : 'não identificado';
+                    console.warn(`[ORDER_MISMATCH] [${correlationId}] Pedido não registrado | motivo=${reason} | ia_disse_confirmado=${replyClaimsConfirmed}`);
+                    if (profile.sale_notifications_enabled && profile.notification_whatsapp) {
+                        const gateOrder = finalGate && 'order' in finalGate ? finalGate.order : null;
+                        const alertText = formatOrderMismatchAlert(phone, gateOrder?.nome || contact.name || null, reason, chatPageUrl(contact.id), replyClaimsConfirmed);
+                        await NotificationService.sendSaleNotification(instanceName, alertText, profile.notification_whatsapp, 'Alerta de pedido não registrado');
                     }
+                }
 
-                    // Rede de segurança: a IA disse à cliente "pedido confirmado", mas nada foi
-                    // gravado. O dono é avisado na hora para não perder a venda.
-                    if (replyClaimsConfirmed && !orderSaved) {
-                        console.warn(`[ORDER_MISMATCH] [${correlationId}] A IA disse que o pedido foi confirmado, mas ele não foi gravado | motivo=${notSavedReason || 'não identificado'}`);
-                        if (profile.sale_notifications_enabled && profile.notification_whatsapp) {
-                            const alertText = formatOrderMismatchAlert(phone, customerName, notSavedReason || 'não identificado', chatPageUrl(contact.id));
-                            await NotificationService.sendSaleNotification(instanceName, alertText, profile.notification_whatsapp, 'Alerta de pedido não registrado');
-                        }
+                // Quem já comprou pediu mudança: observação no pedido + aviso ao dono.
+                if (changeRequested) {
+                    const noted = await OrderService.appendNoteToPending(contact.id, `✏️ Depois de confirmar, a cliente pediu: "${textMessage.slice(0, 200)}"`);
+                    console.log(`[ORDER_CHANGE] [${correlationId}] Cliente que já comprou pediu mudança | anotado no pedido=${noted}`);
+                    if (profile.sale_notifications_enabled && profile.notification_whatsapp) {
+                        const alertText = formatChangeRequestAlert(phone, contact.name || null, textMessage, chatPageUrl(contact.id));
+                        await NotificationService.sendSaleNotification(instanceName, alertText, profile.notification_whatsapp, 'Alerta de mudança no pedido');
                     }
                 }
             } catch (err: any) {

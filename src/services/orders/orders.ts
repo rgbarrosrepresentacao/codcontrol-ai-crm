@@ -75,6 +75,35 @@ export class OrderService {
         return null;
     }
 
+    /** A cliente tem um pedido "a lançar" (ainda não lançado na Logzz)? */
+    static async hasPending(contactId: string): Promise<boolean> {
+        const supabase = getSupabaseAdmin();
+        const { data, error } = await supabase
+            .from('orders')
+            .select('id')
+            .eq('contact_id', contactId)
+            .eq('status', 'lancar')
+            .limit(1);
+        if (error) console.error('[ORDERS] Falha ao procurar pedido pendente:', error.message);
+        return !!data && data.length > 0;
+    }
+
+    /** Acrescenta uma observação ao pedido "a lançar" da cliente (aparece na tela Pedidos). */
+    static async appendNoteToPending(contactId: string, note: string): Promise<boolean> {
+        const supabase = getSupabaseAdmin();
+        const { data } = await supabase
+            .from('orders')
+            .select('id, notes')
+            .eq('contact_id', contactId)
+            .eq('status', 'lancar')
+            .maybeSingle();
+        if (!data) return false;
+        const notes = [data.notes, note].filter(Boolean).join(' | ');
+        const { error } = await supabase.from('orders').update({ notes }).eq('id', data.id);
+        if (error) console.error('[ORDERS] Falha ao anotar mudança no pedido:', error.message);
+        return !error;
+    }
+
     static async setNotificationStatus(orderId: string, status: NotificationStatus): Promise<void> {
         const supabase = getSupabaseAdmin();
         const { error } = await supabase.from('orders').update({ notification_status: status }).eq('id', orderId);
