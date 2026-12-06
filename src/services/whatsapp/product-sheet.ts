@@ -5,6 +5,7 @@
  */
 
 export type ProductStatus = 'teste' | 'vencedor' | 'pausado' | 'encerrado';
+export type PromoRule = 'negociacao' | 'anunciada';
 
 export interface QA { q: string; a: string }
 export interface Offer { label: string; price: number | null }
@@ -20,6 +21,9 @@ export interface Product {
     benefits: string | null;
     regular_price: number | null;
     promo_price: number | null;
+    promo_rule?: PromoRule | null;
+    promo_starts_at?: string | null; // YYYY-MM-DD
+    promo_ends_at?: string | null;   // YYYY-MM-DD
     offers: Offer[] | null;
     cost: number | null;
     logzz_product_code: string | null;
@@ -42,6 +46,30 @@ export const PRODUCT_STATUS_LABELS: Record<ProductStatus, string> = {
     pausado: 'Pausado',
     encerrado: 'Encerrado',
 };
+
+export const PROMO_RULE_LABELS: Record<PromoRule, string> = {
+    negociacao: 'Só quando o cliente pedir desconto ou achar caro',
+    anunciada: 'Anunciar a promoção (está em vigor)',
+};
+
+/** Data de hoje em Brasília, no formato YYYY-MM-DD. */
+export function todayBR(now: Date = new Date()): string {
+    return new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }).format(now);
+}
+
+function formatDateBR(iso: string): string {
+    const [y, m, d] = iso.slice(0, 10).split('-');
+    return `${d}/${m}/${y}`;
+}
+
+/** Promoção existe hoje? (preço preenchido e dentro do período, se houver). */
+export function isPromoActive(p: Pick<Product, 'promo_price' | 'promo_starts_at' | 'promo_ends_at'>, now: Date = new Date()): boolean {
+    if (p.promo_price === null || p.promo_price === undefined) return false;
+    const today = todayBR(now);
+    if (p.promo_starts_at && today < p.promo_starts_at.slice(0, 10)) return false;
+    if (p.promo_ends_at && today > p.promo_ends_at.slice(0, 10)) return false;
+    return true;
+}
 
 /** A ficha só vai para a IA se estiver marcada e o produto não estiver encerrado. */
 export function isSheetActive(p: Pick<Product, 'use_in_ai' | 'status'> | null | undefined): boolean {
@@ -73,7 +101,7 @@ function clean(s: string | null | undefined): string {
  * Só inclui o que foi preenchido. Campos vazios viram "não informado" apenas
  * nos itens críticos (preço, prazo, garantia), para a IA saber que deve confirmar.
  */
-export function formatProductSheet(p: Product): string {
+export function formatProductSheet(p: Product, now: Date = new Date()): string {
     const lines: string[] = [];
     const add = (label: string, value: string | null | undefined) => {
         const v = clean(value);
@@ -86,15 +114,32 @@ export function formatProductSheet(p: Product): string {
     lines.push('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
     lines.push(`FICHA OFICIAL DO PRODUTO: ${clean(p.name)}`);
     lines.push('Estes são os ÚNICOS fatos comerciais que você pode afirmar. Se algo não estiver aqui nem no manual, não invente.');
+    lines.push('PRIORIDADE: se o manual da campanha disser outro preço, prazo, garantia, oferta ou promoção, VALE ESTA FICHA.');
     lines.push('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
 
     add('O que é', p.description);
     add('Benefícios', p.benefits);
 
     const regular = formatBRL(p.regular_price);
-    const promo = formatBRL(p.promo_price);
-    if (promo && regular) critical('Preço', `${promo} (preço normal ${regular})`);
-    else critical('Preço', promo || regular);
+    const promo = isPromoActive(p, now) ? formatBRL(p.promo_price) : null;
+    const until = p.promo_ends_at ? ` (válida até ${formatDateBR(p.promo_ends_at)})` : '';
+
+    if (!regular) {
+        // Sem preço normal: o preço promocional é o único preço.
+        critical('Preço', promo);
+    } else {
+        critical('Preço', regular);
+        if (!promo) {
+            lines.push('- Promoção: nenhuma ativa. Não ofereça desconto.');
+        } else if (p.promo_rule === 'anunciada') {
+            lines.push(`- PROMOÇÃO EM VIGOR${until}: ${promo} (de ${regular}). Pode anunciar o "de/por" desde o início.`);
+        } else {
+            lines.push(`- Preço promocional disponível${until}: ${promo}.`);
+            lines.push('  COMO USAR: apresente SEMPRE o preço normal primeiro e não mencione a promoção de início.');
+            lines.push(`  Libere o ${promo} só se o cliente pedir desconto/promoção, disser que está caro ou estiver desistindo da compra.`);
+            lines.push('  Ao liberar, trate como condição especial da loja, sem inventar prazo ou escassez.');
+        }
+    }
 
     const offers = (p.offers || []).filter(o => clean(o?.label));
     if (offers.length) {

@@ -37,6 +37,12 @@ const TAG_CONFIG: Record<string, { label: string; color: string; bg: string; dot
     LEAD_FRIO:          { label: 'Frio ❄️',   color: 'text-slate-400',   bg: 'bg-slate-500/15',   dot: 'bg-slate-400'  },
     CANCELADO:          { label: 'Cancelado', color: 'text-red-400',     bg: 'bg-red-500/15',     dot: 'bg-red-400'    },
     HUMANO:             { label: 'Humano',    color: 'text-violet-400',  bg: 'bg-violet-500/15',  dot: 'bg-violet-400' },
+    OPT_OUT:            { label: 'Não quer msgs', color: 'text-slate-400', bg: 'bg-slate-500/15', dot: 'bg-slate-400' },
+    ATENCAO:            { label: 'Atenção',   color: 'text-rose-400',    bg: 'bg-rose-500/15',    dot: 'bg-rose-400'   },
+    COMPRADOR:          { label: 'Comprador', color: 'text-emerald-400', bg: 'bg-emerald-500/15', dot: 'bg-emerald-400' },
+    QUENTE:             { label: 'Quente 🔥', color: 'text-orange-400',  bg: 'bg-orange-500/15',  dot: 'bg-orange-400' },
+    MORNO:              { label: 'Morno',     color: 'text-yellow-400',  bg: 'bg-yellow-500/15',  dot: 'bg-yellow-400' },
+    FRIO:               { label: 'Frio ❄️',   color: 'text-slate-400',   bg: 'bg-slate-500/15',   dot: 'bg-slate-400'  },
 }
 
 const AVATAR_GRADIENTS = [

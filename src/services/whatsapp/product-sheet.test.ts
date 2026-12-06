@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { formatProductSheet, isSheetActive, parseBRL, formatBRL, type Product } from './product-sheet';
+import { formatProductSheet, isSheetActive, parseBRL, formatBRL, isPromoActive, todayBR, type Product } from './product-sheet';
 
 const base: Product = {
     id: 'p1', user_id: 'u1', campaign_id: 'c1',
@@ -28,7 +28,8 @@ describe('ficha de produto (P0.3)', () => {
     it('inclui preço promocional, ofertas válidas, FAQ e objeções', () => {
         const sheet = formatProductSheet(base);
         expect(sheet).toContain('FICHA OFICIAL DO PRODUTO: Escova Secadora X');
-        expect(sheet).toMatch(/Preço: R\$\s?147,00 \(preço normal R\$\s?197,00\)/);
+        expect(sheet).toMatch(/Preço: R\$\s?197,00/);
+        expect(sheet).toContain('VALE ESTA FICHA');
         expect(sheet).toMatch(/Kit 2 unidades — R\$\s?247,00/);
         expect(sheet).toContain('Serve para cabelo cacheado?');
         expect(sheet).not.toContain('sem resposta');
@@ -57,5 +58,41 @@ describe('ficha de produto (P0.3)', () => {
         expect(parseBRL('')).toBeNull();
         expect(parseBRL('abc')).toBeNull();
         expect(formatBRL(null)).toBeNull();
+    });
+});
+
+describe('regra da promoção', () => {
+    const now = new Date('2026-12-06T15:00:00Z'); // 06/12 em Brasília
+
+    it('padrão: começa no preço normal e só libera a promoção se o cliente pedir', () => {
+        const sheet = formatProductSheet(base, now);
+        expect(sheet).toMatch(/Preço: R\$\s?197,00/);
+        expect(sheet).toContain('apresente SEMPRE o preço normal primeiro');
+        expect(sheet).toMatch(/Libere o R\$\s?147,00 só se o cliente pedir desconto/);
+    });
+
+    it('anunciada: pode falar o de/por desde o início, com a data real', () => {
+        const sheet = formatProductSheet({ ...base, promo_rule: 'anunciada', promo_ends_at: '2026-12-10' }, now);
+        expect(sheet).toMatch(/PROMOÇÃO EM VIGOR \(válida até 10\/12\/2026\): R\$\s?147,00/);
+    });
+
+    it('fora do período a promoção não existe para a IA', () => {
+        const vencida = { ...base, promo_rule: 'anunciada' as const, promo_ends_at: '2026-12-05' };
+        expect(isPromoActive(vencida, now)).toBe(false);
+        const sheet = formatProductSheet(vencida, now);
+        expect(sheet).not.toContain('147');
+        expect(sheet).toContain('Promoção: nenhuma ativa');
+        expect(isPromoActive({ ...base, promo_starts_at: '2026-12-07' }, now)).toBe(false);
+        expect(isPromoActive({ ...base, promo_starts_at: '2026-12-06', promo_ends_at: '2026-12-06' }, now)).toBe(true);
+    });
+
+    it('sem preço normal, o promocional vira o único preço', () => {
+        const sheet = formatProductSheet({ ...base, regular_price: null }, now);
+        expect(sheet).toMatch(/Preço: R\$\s?147,00/);
+        expect(sheet).not.toContain('Libere');
+    });
+
+    it('usa a data de Brasília (não a do servidor)', () => {
+        expect(todayBR(new Date('2026-12-07T02:30:00Z'))).toBe('2026-12-06');
     });
 });

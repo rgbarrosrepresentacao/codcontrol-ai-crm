@@ -6,7 +6,8 @@ import { Plus, Trash2, Edit3, Package, Loader2, AlertCircle, Eye, X } from 'luci
 import { toast } from 'sonner'
 import {
   formatProductSheet, formatBRL, parseBRL, isSheetActive,
-  PRODUCT_STATUS_LABELS, type Product, type ProductStatus, type QA,
+  PRODUCT_STATUS_LABELS, PROMO_RULE_LABELS, isPromoActive,
+  type Product, type ProductStatus, type PromoRule, type QA,
 } from '@/services/whatsapp/product-sheet'
 
 interface Campaign { id: string; name: string }
@@ -20,6 +21,9 @@ interface FormState {
   benefits: string
   regular_price: string
   promo_price: string
+  promo_rule: PromoRule
+  promo_starts_at: string
+  promo_ends_at: string
   offers: { label: string; price: string }[]
   cost: string
   logzz_product_code: string
@@ -39,7 +43,7 @@ interface FormState {
 const EMPTY: FormState = {
   name: '', sku: '', status: 'teste', campaign_id: '',
   description: '', benefits: '',
-  regular_price: '', promo_price: '', offers: [],
+  regular_price: '', promo_price: '', promo_rule: 'negociacao', promo_starts_at: '', promo_ends_at: '', offers: [],
   cost: '', logzz_product_code: '',
   payment_terms: 'Pagamento na entrega.', delivery_regions: '', delivery_time: '',
   warranty: '', policies: '', availability: '',
@@ -55,6 +59,8 @@ function toForm(p: Product): FormState {
     name: p.name || '', sku: p.sku || '', status: p.status, campaign_id: p.campaign_id || '',
     description: p.description || '', benefits: p.benefits || '',
     regular_price: money(p.regular_price), promo_price: money(p.promo_price),
+    promo_rule: p.promo_rule || 'negociacao',
+    promo_starts_at: p.promo_starts_at?.slice(0, 10) || '', promo_ends_at: p.promo_ends_at?.slice(0, 10) || '',
     offers: (p.offers || []).map(o => ({ label: o.label || '', price: money(o.price) })),
     cost: money(p.cost), logzz_product_code: p.logzz_product_code || '',
     payment_terms: p.payment_terms || '', delivery_regions: p.delivery_regions || '',
@@ -72,6 +78,7 @@ function toRow(f: FormState) {
     name: f.name.trim(), sku: txt(f.sku), status: f.status, campaign_id: f.campaign_id || null,
     description: txt(f.description), benefits: txt(f.benefits),
     regular_price: parseBRL(f.regular_price), promo_price: parseBRL(f.promo_price),
+    promo_rule: f.promo_rule, promo_starts_at: f.promo_starts_at || null, promo_ends_at: f.promo_ends_at || null,
     offers: f.offers.filter(o => o.label.trim()).map(o => ({ label: o.label.trim(), price: parseBRL(o.price) })),
     cost: parseBRL(f.cost), logzz_product_code: txt(f.logzz_product_code),
     payment_terms: txt(f.payment_terms), delivery_regions: txt(f.delivery_regions),
@@ -258,7 +265,22 @@ export default function ProductsPage() {
             <Field label="Benefícios" wide><textarea className={`${inputCls} h-20`} value={form.benefits} onChange={e => set('benefits', e.target.value)} /></Field>
 
             <Field label="Preço normal (R$)"><input className={inputCls} value={form.regular_price} onChange={e => set('regular_price', e.target.value)} placeholder="197,00" /></Field>
-            <Field label="Preço promocional (R$)"><input className={inputCls} value={form.promo_price} onChange={e => set('promo_price', e.target.value)} placeholder="147,00" /></Field>
+            <Field label="Preço promocional (R$)"><input className={inputCls} value={form.promo_price} onChange={e => set('promo_price', e.target.value)} placeholder="Opcional. Ex: 99,90" /></Field>
+
+            {form.promo_price.trim() && (
+              <>
+                <Field label="Como a IA usa a promoção" wide>
+                  <select className={inputCls} value={form.promo_rule} onChange={e => set('promo_rule', e.target.value as PromoRule)}>
+                    {Object.entries(PROMO_RULE_LABELS).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+                  </select>
+                </Field>
+                <Field label="Promoção começa em (opcional)"><input type="date" className={inputCls} value={form.promo_starts_at} onChange={e => set('promo_starts_at', e.target.value)} /></Field>
+                <Field label="Promoção termina em (opcional)"><input type="date" className={inputCls} value={form.promo_ends_at} onChange={e => set('promo_ends_at', e.target.value)} /></Field>
+                <p className="col-span-2 text-xs text-slate-500 -mt-2">
+                  Fora dessas datas a IA não fala da promoção. No modo padrão ela começa no preço normal e só libera o promocional se o cliente pedir desconto, achar caro ou estiver desistindo.
+                </p>
+              </>
+            )}
 
             <div className="col-span-2">
               <div className="flex items-center justify-between mb-1">
@@ -354,7 +376,7 @@ export default function ProductsPage() {
                   </div>
                 </div>
                 <div className="grid grid-cols-3 gap-2 text-sm">
-                  <div className="bg-slate-50 p-3 rounded-xl border border-slate-200"><p className="text-[10px] uppercase text-slate-500 font-bold">Preço</p><p className="font-semibold text-slate-800">{formatBRL(p.promo_price ?? p.regular_price) || '—'}</p></div>
+                  <div className="bg-slate-50 p-3 rounded-xl border border-slate-200"><p className="text-[10px] uppercase text-slate-500 font-bold">Preço</p><p className="font-semibold text-slate-800">{formatBRL(p.regular_price ?? p.promo_price) || '—'}</p>{isPromoActive(p) && p.regular_price !== null && <p className="text-[10px] text-emerald-700 font-semibold">promo {formatBRL(p.promo_price)}{p.promo_rule === 'anunciada' ? ' (anunciada)' : ' (se pedir)'}</p>}</div>
                   <div className="bg-slate-50 p-3 rounded-xl border border-slate-200"><p className="text-[10px] uppercase text-slate-500 font-bold">Custo</p><p className="font-semibold text-slate-800">{formatBRL(p.cost) || '—'}</p></div>
                   <div className="bg-slate-50 p-3 rounded-xl border border-slate-200"><p className="text-[10px] uppercase text-slate-500 font-bold">Ofertas</p><p className="font-semibold text-slate-800">{(p.offers || []).length}</p></div>
                 </div>

@@ -35,28 +35,6 @@ const STAGES = [
     { id: 'PERDIDO', label: '❌ Perdido', color: 'border-red-500/30 bg-red-500/5' },
 ]
 
-// Mapeia as tags antigas para as novas colunas
-const mapTagToStage = (tag: string | null): string => {
-    if (!tag) return 'NOVO'
-    const tagMap: Record<string, string> = {
-        'NOVO_LEAD': 'NOVO',
-        'EM_ATENDIMENTO': 'ATENDIMENTO',
-        'QUALIFICADO': 'QUALIFICADO',
-        'INTERESSADO': 'INTERESSADO',
-        'PROPOSTA_ENVIADA': 'PROPOSTA',
-        'AGUARDANDO_RESPOSTA': 'AGUARDANDO',
-        'FECHADO': 'FECHADO',
-        'PERDIDO': 'PERDIDO',
-        // Legacy
-        'PEDIDO_FECHADO': 'FECHADO',
-        'POSSIVEL_COMPRADOR': 'INTERESSADO',
-        'LEAD_FRIO': 'PERDIDO',
-        'CANCELADO': 'PERDIDO',
-        'HUMANO': 'HUMANO'
-    }
-    return tagMap[tag] || 'NOVO'
-}
-
 const STAGE_TO_TAG: Record<string, string> = {
     'NOVO': 'NOVO_LEAD',
     'ATENDIMENTO': 'EM_ATENDIMENTO',
@@ -70,6 +48,7 @@ const STAGE_TO_TAG: Record<string, string> = {
 }
 
 import { supabase } from '@/lib/supabase'
+import { mapTagToStage } from '@/lib/lead-stages'
 import { toast } from 'sonner'
 
 

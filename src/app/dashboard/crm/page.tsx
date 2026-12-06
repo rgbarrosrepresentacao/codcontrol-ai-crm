@@ -481,7 +481,12 @@ function TagBadge({ tag }: { tag: string }) {
     'AGUARDANDO_RESPOSTA': { label: 'Aguardando', color: 'bg-purple-500/10 text-purple-400 border-purple-500/20' },
     'LEAD_FRIO': { label: 'Lead Frio', color: 'bg-cyan-500/10 text-cyan-400 border-cyan-500/20' },
     'PERDIDO': { label: 'Perdido', color: 'bg-gray-500/10 text-gray-400 border-gray-500/20' },
-    'HUMANO': { label: 'Humano', color: 'bg-rose-500/10 text-rose-400 border-rose-500/20' }
+    'HUMANO': { label: 'Humano', color: 'bg-rose-500/10 text-rose-400 border-rose-500/20' },
+    'OPT_OUT': { label: 'Não quer msgs', color: 'bg-gray-500/10 text-gray-500 border-gray-500/20' },
+    'ATENCAO': { label: 'Atenção', color: 'bg-rose-500/10 text-rose-500 border-rose-500/20' },
+    'COMPRADOR': { label: 'Comprador', color: 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20' },
+    'MORNO': { label: 'Morno', color: 'bg-yellow-500/10 text-yellow-500 border-yellow-500/20' },
+    'FRIO': { label: 'Frio', color: 'bg-cyan-500/10 text-cyan-400 border-cyan-500/20' }
   }
 
   const config = configs[tag] || configs['NOVO']
