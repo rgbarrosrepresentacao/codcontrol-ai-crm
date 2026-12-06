@@ -24,6 +24,7 @@ export const TAG_TO_STAGE: Record<string, string> = {
     ATENCAO: 'HUMANO',
     // Cliente pediu para não receber mais mensagens
     OPT_OUT: 'PERDIDO',
+    SEM_COBERTURA: 'PERDIDO',
     // Antigas
     PEDIDO_FECHADO: 'FECHADO',
     POSSIVEL_COMPRADOR: 'INTERESSADO',

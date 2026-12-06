@@ -69,6 +69,7 @@ function getAiTagDisplay(tag: string | null) {
         CANCELADO:          { label: 'Cancelado', icon: <XCircle className="w-3.5 h-3.5" />,       color: 'text-red-400',    bg: 'bg-red-500/10'    },
         HUMANO:             { label: 'Humano',    icon: <User className="w-3.5 h-3.5" />,          color: 'text-violet-400', bg: 'bg-violet-500/10' },
         OPT_OUT:            { label: 'Não quer mensagens', icon: <XCircle className="w-3.5 h-3.5" />, color: 'text-slate-400', bg: 'bg-slate-500/10' },
+        SEM_COBERTURA:      { label: 'Fora da área de entrega', icon: <XCircle className="w-3.5 h-3.5" />, color: 'text-orange-400', bg: 'bg-orange-500/10' },
         ATENCAO:            { label: 'Atenção',   icon: <User className="w-3.5 h-3.5" />,          color: 'text-rose-400',   bg: 'bg-rose-500/10'   },
     }
     return tag ? (map[tag] ?? { label: tag, icon: <Tag className="w-3.5 h-3.5" />, color: 'text-muted-foreground', bg: 'bg-secondary' }) : null

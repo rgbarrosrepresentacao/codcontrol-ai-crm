@@ -10,11 +10,13 @@ import { KnowledgeService } from '@/services/whatsapp/knowledge';
 import { NotificationService } from '@/services/whatsapp/notifications';
 import { evolutionApi } from '@/lib/evolution';
 import { generateSpeech } from '@/lib/openai-tts';
-import { buildDedupKeys, getRawText, PROTECTED_TAGS, buildDateTimeContext, isOptOut, isHumanRequest, extractAdContext, findRawAdPayload, formatOriginSource } from '@/services/whatsapp/rules';
+import { buildDedupKeys, getRawText, PROTECTED_TAGS, buildDateTimeContext, isOptOut, isHumanRequest, extractAdContext, findRawAdPayload, formatOriginSource, toWhatsAppFormat, NO_COVERAGE_TAG } from '@/services/whatsapp/rules';
 import { HANDOFF_MESSAGES } from '@/lib/constants';
 import { ProductService } from '@/services/whatsapp/products';
 import { parseOptionList } from '@/services/whatsapp/product-sheet';
-import { normalizeOrderData, missingOrderFields, isOrderReady, isOrderSummary, detectPromo, formatSaleNotification } from '@/services/orders/order-data';
+import { parseCoverageList, isCovered, extractCep, buildCepContext, hasCoverageRestriction } from '@/services/logistics/coverage';
+import { lookupCep } from '@/services/logistics/cep';
+import { normalizeOrderData, missingOrderFields, isOrderSummary, detectPromo, formatSaleNotification } from '@/services/orders/order-data';
 import { OrderService, ORDERS_PAGE_URL } from '@/services/orders/orders';
 
 // ── Utilitário: limpa texto antes de converter em áudio ────────────────────
@@ -651,6 +653,44 @@ async function handleWebhookLogic(body: any, correlationId: string, isRetry: boo
             Em vez de assumir que ele quer comprar, faça uma pergunta educada confirmando se ele gostaria de saber mais sobre o "${intentResult.campaign_name}".`;
         }
 
+        // ── CONSULTA DE CEP + ÁREA DE ENTREGA DO PRODUTO ──
+        // O CEP mais recente da cliente é conferido nos Correios (ViaCEP) e na lista de
+        // cidades da ficha. A IA recebe os dados oficiais e se entregamos ou não lá.
+        let deliveryCities: string | null = null;
+        if (sheetProductId) {
+            const { data: prodCov } = await supabase.from('products').select('delivery_cities').eq('id', sheetProductId).maybeSingle();
+            deliveryCities = prodCov?.delivery_cities ?? null;
+        }
+        const coverageList = parseCoverageList(deliveryCities);
+        const recentCep = [...formattedHistory].reverse()
+            .filter(m => m.role === 'user')
+            .slice(0, 12)
+            .map(m => extractCep(m.content))
+            .find(Boolean) || null;
+        if (recentCep) {
+            try {
+                const lookup = await lookupCep(recentCep);
+                const covered = lookup.status === 'ok' ? isCovered(coverageList, lookup.address.city, lookup.address.uf) : null;
+                const cepContext = buildCepContext(lookup, covered);
+                if (cepContext) customLeadContext += `\n${cepContext}`;
+                console.log(`[CEP_CHECK] [${correlationId}] status=${lookup.status}${lookup.status === 'ok' ? ` cidade=${lookup.address.city}/${lookup.address.uf}` : ''} entrega=${covered === null ? 'sem restrição' : covered ? 'sim' : 'NÃO'}`);
+
+                // Kanban: fora da área → "Perdido" (SEM_COBERTURA). Voltou a ter CEP atendido → lead quente.
+                if (covered === false && contact.ai_tag !== NO_COVERAGE_TAG) {
+                    await supabase.from('contacts').update({ ai_tag: NO_COVERAGE_TAG })
+                        .eq('id', contact.id)
+                        .or(`ai_tag.is.null,ai_tag.not.in.(COMPRADOR,${PROTECTED_TAGS.join(',')})`);
+                } else if (covered === true && contact.ai_tag === NO_COVERAGE_TAG) {
+                    await supabase.from('contacts').update({ ai_tag: 'QUENTE' })
+                        .eq('id', contact.id)
+                        .eq('ai_tag', NO_COVERAGE_TAG);
+                    contact.ai_tag = 'QUENTE';
+                }
+            } catch (cepErr: unknown) {
+                console.warn(`[CEP_CHECK] [${correlationId}] Falha na consulta de CEP:`, cepErr instanceof Error ? cepErr.message : cepErr);
+            }
+        }
+
         let funnelSummary = '';
         if (contact.current_funnel_id) {
             funnelSummary = await FunnelService.getFunnelSummary(contact.current_funnel_id, contact.id) || '';
@@ -684,7 +724,7 @@ async function handleWebhookLogic(body: any, correlationId: string, isRetry: boo
         }
 
         const { item: mediaItem, cleanReply } = KnowledgeService.detectMediaTrigger(reply, knowledgeItems);
-        reply = cleanReply;
+        reply = toWhatsAppFormat(cleanReply);
 
         const canSendAudio = !!(aiConfig.audio_enabled && wantsAudio);
 
@@ -956,7 +996,23 @@ async function handleWebhookLogic(body: any, correlationId: string, isRetry: boo
                         const variations = { sizes: parseOptionList(prod?.sizes), colors: parseOptionList(prod?.colors) };
                         const missing = missingOrderFields(order, variations);
 
-                        if (order && isOrderReady(order, variations)) {
+                        // CEP conferido nos Correios: cidade/UF oficiais no pedido e trava de área de entrega.
+                        if (order?.cep) {
+                            const cepLookup = await lookupCep(order.cep);
+                            if (cepLookup.status === 'invalid') {
+                                missing.push('CEP que exista nos Correios');
+                            } else if (cepLookup.status === 'ok') {
+                                order.cidade = cepLookup.address.city;
+                                order.estado = cepLookup.address.uf;
+                                if (!order.bairro && cepLookup.address.neighborhood) order.bairro = cepLookup.address.neighborhood;
+                                if (!order.rua && cepLookup.address.street) order.rua = cepLookup.address.street;
+                                if (hasCoverageRestriction(coverageList) && isCovered(coverageList, order.cidade, order.estado) === false) {
+                                    missing.push(`endereço na área de entrega (${order.cidade}/${order.estado} não é atendida)`);
+                                }
+                            }
+                        }
+
+                        if (order && order.cliente_confirmou && missing.length === 0) {
                             // B1: transição atômica — só uma mensagem consegue virar comprador.
                             const { data: became } = await supabase
                                 .from('contacts')

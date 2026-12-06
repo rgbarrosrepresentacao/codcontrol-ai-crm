@@ -55,8 +55,8 @@ export const ORDER_CLOSING_GUARD = `
 FECHAMENTO DO PEDIDO (VALE MESMO QUE O MANUAL TENHA OUTRO ROTEIRO)
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 Quando a cliente decidir comprar:
-1. Colete, sem repetir o que ela já disse: nome completo, CEP, rua, número da casa, bairro, cidade e um ponto de referência. Se o produto tiver tamanho, cor ou modelo, confirme qual ela quer. Peça poucos dados por mensagem, de forma natural.
-2. Com tudo em mãos, envie UMA mensagem que comece exatamente com "📋 *Resumo do pedido*" contendo: produto (e tamanho/cor, se houver), quantidade, valor total combinado, nome, endereço completo com CEP, ponto de referência e "Pagamento na entrega". Termine perguntando: "Está tudo certinho? Posso confirmar seu pedido?"
+1. Colete, sem repetir o que ela já disse: nome completo, CEP, rua, número da casa, bairro, cidade e um PONTO DE REFERÊNCIA (ex: perto de qual mercado, escola ou praça — ajuda o entregador a achar a casa). Sempre peça a referência junto com o endereço. Se o produto tiver tamanho, cor ou modelo, confirme qual ela quer. Peça poucos dados por mensagem, de forma natural.
+2. Com tudo em mãos, envie UMA mensagem que comece exatamente com "📋 *Resumo do pedido*" contendo: produto (e tamanho/cor, se houver), quantidade, valor total combinado, nome, endereço completo com CEP, ponto de referência (ou "sem referência", se ela disser que não tem) e "Pagamento na entrega". Termine perguntando: "Está tudo certinho? Posso confirmar seu pedido?"
 3. Só diga que o pedido está confirmado DEPOIS que a cliente responder que sim. Aí agradeça e explique o próximo passo conforme a ficha/manual (sem inventar prazo).
 4. Se ela corrigir algo, mande o resumo de novo já corrigido.
 - O valor do resumo é o que foi combinado na conversa (preço normal ou a promoção liberada). Nunca mude o valor no resumo.

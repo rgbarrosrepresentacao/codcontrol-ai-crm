@@ -4,6 +4,8 @@
  * Campos internos (custo, código Logzz) NUNCA entram no texto da IA.
  */
 
+import { parseCoverageList, hasCoverageRestriction } from '@/services/logistics/coverage';
+
 export type ProductStatus = 'teste' | 'vencedor' | 'pausado' | 'encerrado';
 export type PromoRule = 'negociacao' | 'anunciada';
 
@@ -32,6 +34,7 @@ export interface Product {
     logzz_product_code: string | null;
     payment_terms: string | null;
     delivery_regions: string | null;
+    delivery_cities?: string | null; // cidades onde a Logzz entrega (vazio = todo o Brasil)
     delivery_time: string | null;
     warranty: string | null;
     policies: string | null;
@@ -182,7 +185,7 @@ export function formatProductSheet(p: Product, now: Date = new Date()): string {
         lines.push(`- Tamanhos disponíveis: ${sizes.join(', ')}. Ofereça SOMENTE estes tamanhos.`);
         const guide = clean(p.size_guide);
         if (guide) lines.push(`- Tabela de medidas / como escolher o tamanho: ${guide}`);
-        else lines.push('- Se a cliente não souber o tamanho, pergunte a numeração que ela costuma usar. Não invente medidas; se não der para indicar com segurança, diga que vai confirmar com a equipe.');
+        else lines.push('- NÃO há tabela de medidas: NUNCA indique tamanho pelo peso, altura ou numeração (você não tem essa informação). Pergunte qual tamanho ela costuma usar (P, M, G...) e ofereça esse. Se ela não souber, diga que vai confirmar a tabela de medidas com a equipe.');
     }
     if (colors.length) lines.push(`- Cores disponíveis: ${colors.join(', ')}. Ofereça SOMENTE estas cores.`);
     if (sizes.length || colors.length) {
@@ -192,6 +195,13 @@ export function formatProductSheet(p: Product, now: Date = new Date()): string {
 
     critical('Forma de pagamento', p.payment_terms);
     add('Regiões atendidas', p.delivery_regions);
+    const coverage = parseCoverageList(p.delivery_cities);
+    if (hasCoverageRestriction(coverage)) {
+        const names = [...coverage.states.map(uf => `${uf} (estado todo)`), ...coverage.cities.map(c => (c.uf ? `${c.city}/${c.uf}` : c.city))];
+        const list = names.length <= 30 ? `: ${names.join(', ')}` : ' (lista grande cadastrada no sistema)';
+        lines.push(`- ENTREGA SÓ EM ALGUMAS CIDADES${list}.`);
+        lines.push('  Quando a cliente quiser comprar, peça o CEP PRIMEIRO, antes dos outros dados: o sistema confere nos Correios se entregamos lá. Nunca confirme entrega numa cidade fora da lista.');
+    }
     critical('Prazo de entrega', p.delivery_time);
     critical('Garantia', p.warranty);
     add('Políticas (troca, devolução, frete)', p.policies);

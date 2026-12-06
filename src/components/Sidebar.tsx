@@ -7,7 +7,7 @@ import { supabase } from '@/lib/supabase'
 import {
     Bot, LayoutDashboard, Smartphone, Brain, Users,
     Settings, LogOut, ChevronRight, Shield, X, Menu, CreditCard, MessageCircle, MessageSquare,
-    Filter, Truck, PlayCircle, BookOpen, Megaphone, Phone, Rocket, MessageCircleCode, Building2,
+    Filter, PlayCircle, BookOpen, Megaphone, Phone, Rocket, MessageCircleCode, Building2,
     BarChart3, Clock, Package, ShoppingBag
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
@@ -25,7 +25,6 @@ const navItems = [
     { href: '/dashboard/funis', label: 'Funis de Venda', icon: Filter },
     { href: '/dashboard/follow-up', label: 'Follow-up', icon: Clock },
     { href: '/dashboard/pixel', label: 'Pixel & Conversões', icon: BarChart3 },
-    { href: '/dashboard/logistica', label: 'Logística', icon: Truck },
     { href: '/dashboard/conhecimento', label: 'Conhecimento da IA', icon: BookOpen },
     { href: '/dashboard/planos', label: 'Planos', icon: CreditCard },
     { href: '/dashboard/tutoriais', label: 'Área de Membros', icon: PlayCircle },

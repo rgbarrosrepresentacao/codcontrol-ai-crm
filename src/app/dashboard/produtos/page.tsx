@@ -9,6 +9,7 @@ import {
   PRODUCT_STATUS_LABELS, PROMO_RULE_LABELS, isPromoActive,
   type Product, type ProductStatus, type PromoRule, type QA,
 } from '@/services/whatsapp/product-sheet'
+import { parseCoverageList, hasCoverageRestriction } from '@/services/logistics/coverage'
 
 interface Campaign { id: string; name: string }
 
@@ -33,6 +34,7 @@ interface FormState {
   payment_terms: string
   delivery_regions: string
   delivery_time: string
+  delivery_cities: string
   warranty: string
   policies: string
   availability: string
@@ -49,7 +51,7 @@ const EMPTY: FormState = {
   regular_price: '', promo_price: '', promo_rule: 'negociacao', promo_starts_at: '', promo_ends_at: '', offers: [],
   sizes: '', colors: '', size_guide: '',
   cost: '', logzz_product_code: '',
-  payment_terms: 'Pagamento na entrega.', delivery_regions: '', delivery_time: '',
+  payment_terms: 'Pagamento na entrega.', delivery_regions: '', delivery_time: '', delivery_cities: '',
   warranty: '', policies: '', availability: '',
   faqs: [], objections: [],
   approved_arguments: '', approved_proofs: '',
@@ -70,6 +72,7 @@ function toForm(p: Product): FormState {
     cost: money(p.cost), logzz_product_code: p.logzz_product_code || '',
     payment_terms: p.payment_terms || '', delivery_regions: p.delivery_regions || '',
     delivery_time: p.delivery_time || '', warranty: p.warranty || '',
+    delivery_cities: p.delivery_cities || '',
     policies: p.policies || '', availability: p.availability || '',
     faqs: p.faqs || [], objections: p.objections || [],
     approved_arguments: p.approved_arguments || '', approved_proofs: p.approved_proofs || '',
@@ -89,6 +92,7 @@ function toRow(f: FormState) {
     cost: parseBRL(f.cost), logzz_product_code: txt(f.logzz_product_code),
     payment_terms: txt(f.payment_terms), delivery_regions: txt(f.delivery_regions),
     delivery_time: txt(f.delivery_time), warranty: txt(f.warranty),
+    delivery_cities: txt(f.delivery_cities),
     policies: txt(f.policies), availability: txt(f.availability),
     faqs: f.faqs.filter(x => x.q.trim() && x.a.trim()),
     objections: f.objections.filter(x => x.q.trim() && x.a.trim()),
@@ -320,6 +324,17 @@ export default function ProductsPage() {
             <Field label="Forma de pagamento" wide><input className={inputCls} value={form.payment_terms} onChange={e => set('payment_terms', e.target.value)} /></Field>
             <Field label="Regiões atendidas"><input className={inputCls} value={form.delivery_regions} onChange={e => set('delivery_regions', e.target.value)} placeholder="Ex: capitais do Sudeste" /></Field>
             <Field label="Prazo de entrega"><input className={inputCls} value={form.delivery_time} onChange={e => set('delivery_time', e.target.value)} placeholder="Ex: 1 a 3 dias úteis" /></Field>
+            <Field label="Cidades onde a Logzz entrega este produto" wide>
+              <textarea className={`${inputCls} h-28 font-mono`} value={form.delivery_cities} onChange={e => set('delivery_cities', e.target.value)}
+                placeholder={'Uma cidade por linha. Ex:\nSão Paulo - SP\nGuarulhos - SP\nRJ   (sozinho = estado inteiro)\n\nDeixe vazio se entrega em todo o Brasil.'} />
+              <p className="text-xs text-slate-500 mt-1">
+                {(() => {
+                  const cov = parseCoverageList(form.delivery_cities)
+                  if (!hasCoverageRestriction(cov)) return 'Vazio = entrega em todo o Brasil. A IA ainda confere se o CEP existe nos Correios.'
+                  return `${cov.cities.length} cidade(s)${cov.states.length ? ` e ${cov.states.length} estado(s) inteiro(s)` : ''}. Quando a cliente passar o CEP, a IA confere nos Correios e, se a cidade não estiver aqui, avisa com gentileza que ainda não entregamos lá e o lead vai para "Perdido" no Kanban.`
+                })()}
+              </p>
+            </Field>
             <Field label="Garantia"><input className={inputCls} value={form.warranty} onChange={e => set('warranty', e.target.value)} /></Field>
             <Field label="Disponibilidade"><input className={inputCls} value={form.availability} onChange={e => set('availability', e.target.value)} /></Field>
             <Field label="Políticas (troca, devolução, frete)" wide><textarea className={`${inputCls} h-16`} value={form.policies} onChange={e => set('policies', e.target.value)} /></Field>

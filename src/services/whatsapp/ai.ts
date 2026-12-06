@@ -171,8 +171,14 @@ export class AIService {
 
             // ── MONTAGEM DA HIERARQUIA DO PROMPT (MODO ELITE MULTI-PRODUTO) ──
             console.log('[LANGUAGE_GUARD] Idioma aplicado: pt-BR | Prompt: generateResponse');
+            // Identidade isolada por produto: com manual de campanha ativo, nome da
+            // atendente e da loja vêm SÓ do manual/ficha (nunca de outro negócio).
+            const identity = campaignPrompt
+                ? `Você é a atendente virtual desta loja no WhatsApp.
+IDENTIDADE: use o nome da atendente, o nome da loja e o produto definidos no MANUAL DA CAMPANHA e na FICHA abaixo. Se o manual não der um nome para você, apresente-se apenas como "assistente virtual da loja". Nunca cite nome de atendente, empresa ou produto que não esteja no manual ou na ficha.`
+                : `Você é ${aiConfig.bot_name}.`;
             const systemContent = `
-Você é ${aiConfig.bot_name}.
+${identity}
 
 ${LANGUAGE_GUARD}
 
@@ -184,8 +190,10 @@ ${ORDER_CLOSING_GUARD}
 
 ${catalogueContext ? `PRODUTOS QUE VOCÊ REPRESENTA (CATÁLOGO):\n${catalogueContext}\n` : ''}
 
-REGRAS GERAIS E CONDUTA:
-${aiConfig.system_prompt}
+REGRAS GERAIS E CONDUTA${campaignPrompt ? ' (valem só no que não contradizer o manual da campanha e a ficha; nomes de atendente/loja daqui NÃO valem)' : ''}:
+${aiConfig.system_prompt || ''}
+
+FORMATAÇÃO DO WHATSAPP: negrito é com UM asterisco (*assim*), nunca **assim**. Não use títulos com #, nem tabelas, nem links em formato [texto](link).
 
 ${funnelInfo}
 

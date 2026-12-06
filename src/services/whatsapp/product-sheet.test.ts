@@ -108,13 +108,13 @@ describe('tamanhos e cores', () => {
         const sheet = formatProductSheet(roupa);
         expect(sheet).toContain('Tamanhos disponíveis: P, M, G, GG. Ofereça SOMENTE estes tamanhos.');
         expect(sheet).toContain('Cores disponíveis: Preto, Nude.');
-        expect(sheet).toContain('Não invente medidas');
+        expect(sheet).toContain('NUNCA indique tamanho pelo peso');
         expect(sheet).toContain('confirme o tamanho e a cor antes do resumo');
     });
     it('com tabela de medidas, a IA usa a tabela', () => {
         const sheet = formatProductSheet({ ...roupa, size_guide: 'M veste 40-42' });
         expect(sheet).toContain('Tabela de medidas / como escolher o tamanho: M veste 40-42');
-        expect(sheet).not.toContain('Não invente medidas');
+        expect(sheet).not.toContain('NUNCA indique tamanho pelo peso');
     });
     it('produto sem tamanho e cor não ganha essas linhas', () => {
         expect(formatProductSheet(base)).not.toContain('Tamanhos disponíveis');

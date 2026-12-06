@@ -157,6 +157,10 @@ export class FollowUpProcessor {
                         if (aiTag === 'OPT_OUT') {
                             skipReason = 'Cliente pediu para não receber mensagens (tag OPT_OUT).';
                         }
+                        // Fora da área de entrega: não adianta insistir.
+                        if (aiTag === 'SEM_COBERTURA') {
+                            skipReason = 'Endereço fora da área de entrega (tag SEM_COBERTURA).';
+                        }
 
                         // Human Takeover
                         if (settings.stop_on_human_takeover && aiTag === 'HUMANO') {

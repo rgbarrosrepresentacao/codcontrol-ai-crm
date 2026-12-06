@@ -184,3 +184,13 @@ describe('número de alerta do dono', () => {
         expect(toWhatsAppJid('559899991234@s.whatsapp.net')).toBe('559899991234@s.whatsapp.net');
     });
 });
+
+describe('formatação do WhatsApp', () => {
+    it('troca **negrito** por *negrito* e limpa títulos e links', async () => {
+        const { toWhatsAppFormat } = await import('./rules');
+        expect(toWhatsAppFormat('- **Efeito modelador**: ótimo')).toBe('- *Efeito modelador*: ótimo');
+        expect(toWhatsAppFormat('### Benefícios')).toBe('*Benefícios*');
+        expect(toWhatsAppFormat('Veja [aqui](https://site.com/x)')).toBe('Veja aqui: https://site.com/x');
+        expect(toWhatsAppFormat('📋 *Resumo do pedido*')).toBe('📋 *Resumo do pedido*');
+    });
+});

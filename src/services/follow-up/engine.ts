@@ -164,6 +164,11 @@ export class FollowUpEngine {
                         console.log(`[FOLLOWUP_ENGINE_SKIPPED] Conversa ${conv.id} ignorada. Cliente pediu para não receber mensagens.`);
                         continue;
                     }
+                    // Fora da área de entrega: não adianta insistir.
+                    if (contact.ai_tag === 'SEM_COBERTURA') {
+                        console.log(`[FOLLOWUP_ENGINE_SKIPPED] Conversa ${conv.id} ignorada. Endereço fora da área de entrega.`);
+                        continue;
+                    }
 
                     // C. Validar Human Takeover (se stop_on_human_takeover for true e a tag for HUMANO)
                     if (settings.stop_on_human_takeover && contact.ai_tag === 'HUMANO') {

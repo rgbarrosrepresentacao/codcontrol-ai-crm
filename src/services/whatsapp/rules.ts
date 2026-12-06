@@ -57,7 +57,11 @@ export function sanitizeClassifierTag(raw: string | null | undefined): string | 
 }
 
 /** Tags que nunca podem ser sobrescritas pelo classificador automático. */
-export const PROTECTED_TAGS = ['HUMANO', 'PEDIDO_FECHADO', 'OPT_OUT', 'ATENCAO'] as const;
+export const PROTECTED_TAGS = ['HUMANO', 'PEDIDO_FECHADO', 'OPT_OUT', 'ATENCAO', 'SEM_COBERTURA'] as const;
+
+/** Endereço fora da área de entrega do produto (consulta de CEP). Não pausa a IA:
+ *  a cliente pode passar outro endereço. Sai dessa tag quando um CEP atendido aparece. */
+export const NO_COVERAGE_TAG = 'SEM_COBERTURA';
 
 export function canClassifierOverwrite(currentTag: string | null | undefined): boolean {
     return !currentTag || !(PROTECTED_TAGS as readonly string[]).includes(currentTag);
@@ -248,4 +252,17 @@ export function toWhatsAppJid(phone: string): string {
     let digits = phone.replace(/\D/g, '');
     if (digits.length === 10 || digits.length === 11) digits = `55${digits}`;
     return `${digits}@s.whatsapp.net`;
+}
+
+/**
+ * Converte a formatação "de site" que a IA às vezes usa para a do WhatsApp:
+ * **negrito** → *negrito*, __itálico__ → _itálico_, "### Título" → *Título*,
+ * [texto](link) → texto: link. Assim não aparecem asteriscos sobrando.
+ */
+export function toWhatsAppFormat(text: string): string {
+    return text
+        .replace(/\*\*(.+?)\*\*/g, '*$1*')
+        .replace(/__(.+?)__/g, '_$1_')
+        .replace(/^#{1,6}\s+(.+)$/gm, '*$1*')
+        .replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g, '$1: $2');
 }
