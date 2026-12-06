@@ -68,7 +68,11 @@ describe('regra da promoção', () => {
         const sheet = formatProductSheet(base, now);
         expect(sheet).toMatch(/Preço: R\$\s?197,00/);
         expect(sheet).toContain('apresente SEMPRE o preço normal primeiro');
-        expect(sheet).toMatch(/Libere o R\$\s?147,00 só se o cliente pedir desconto/);
+        expect(sheet).toContain('Na PRIMEIRA reclamação de preço');
+        expect(sheet).toMatch(/Libere o R\$\s?147,00 se o cliente insistir no preço/);
+        expect(sheet).toContain('faz um preço melhor');
+        expect(sheet).toContain('conduza para fechar o pedido');
+        expect(sheet).toMatch(/Nunca ofereça menos que R\$\s?147,00/);
     });
 
     it('anunciada: pode falar o de/por desde o início, com a data real', () => {
