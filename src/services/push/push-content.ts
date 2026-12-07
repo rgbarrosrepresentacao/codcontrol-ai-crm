@@ -1,0 +1,38 @@
+/**
+ * Textos dos avisos no celular. Ficam separados do envio para poderem ser testados.
+ */
+
+export type PushKind = 'message' | 'sale';
+
+export interface PushPayload {
+    title: string;
+    body: string;
+    /** Endereço que abre quando a pessoa toca no aviso. */
+    url: string;
+    /** Avisos com a mesma etiqueta se substituem (ex.: várias mensagens da mesma conversa). */
+    tag: string;
+}
+
+const clip = (s: string, n: number) => (s.length > n ? `${s.slice(0, n - 1).trimEnd()}…` : s);
+
+export function chatPath(contactId: string): string {
+    return `/dashboard/chat?contactId=${encodeURIComponent(contactId)}`;
+}
+
+/** Mensagem nova de um cliente. */
+export function messagePush(contactId: string, contactName: string | null, phone: string, text: string, type: 'text' | 'audio' | string): PushPayload {
+    const who = contactName?.trim() || phone;
+    const body = type === 'audio' ? '🎤 Mandou um áudio' : clip((text || '').replace(/\s+/g, ' ').trim() || 'Nova mensagem', 140);
+    return { title: `💬 ${who}`, body, url: chatPath(contactId), tag: `chat-${contactId}` };
+}
+
+/** Cliente pediu uma pessoa ou pediu para parar de receber mensagens. */
+export function handoffPush(contactId: string, contactName: string | null, phone: string, title: string): PushPayload {
+    return { title: `⚠️ ${title}`, body: `${contactName?.trim() || phone} — a IA foi pausada nesta conversa.`, url: chatPath(contactId), tag: `chat-${contactId}` };
+}
+
+/** Venda fechada pela IA. */
+export function salePush(orderId: string, customerName: string | null, product: string | null, valueText: string | null): PushPayload {
+    const parts = [customerName?.trim() || 'Cliente', product?.trim() || null, valueText || null].filter(Boolean);
+    return { title: '🎉 Nova venda!', body: parts.join(' · '), url: '/dashboard/pedidos', tag: `sale-${orderId}` };
+}

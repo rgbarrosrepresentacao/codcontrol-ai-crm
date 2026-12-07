@@ -14,7 +14,9 @@ import { generateSpeech } from '@/lib/openai-tts';
 import { buildDedupKeys, getRawText, PROTECTED_TAGS, PAUSE_TAGS, buildDateTimeContext, isOptOut, isHumanRequest, extractAdContext, findRawAdPayload, formatOriginSource, toWhatsAppFormat, splitIntoBubbles, NO_COVERAGE_TAG, shouldReplyWithAudio } from '@/services/whatsapp/rules';
 import { HANDOFF_MESSAGES } from '@/lib/constants';
 import { ProductService } from '@/services/whatsapp/products';
-import { parseOptionList } from '@/services/whatsapp/product-sheet';
+import { parseOptionList, formatBRL } from '@/services/whatsapp/product-sheet';
+import { notifyUser } from '@/services/push/push';
+import { messagePush, handoffPush, salePush } from '@/services/push/push-content';
 import { parseCoverageList, isCovered, extractCep, buildCepContext, hasCoverageRestriction } from '@/services/logistics/coverage';
 import { lookupCep } from '@/services/logistics/cep';
 import {
@@ -309,6 +311,11 @@ async function handleWebhookLogic(body: any, correlationId: string, isRetry: boo
             payload: result.audioUrl ? { audioUrl: result.audioUrl } : undefined
         });
 
+        // Aviso no celular do dono (não espera: não pode atrasar a resposta da IA).
+        if (!alreadySaved) {
+            void notifyUser(profile.id, 'message', messagePush(contact.id, contact.name || body.data?.pushName || null, phone, textMessage, isAudioMessage ? 'audio' : 'text'));
+        }
+
         // ── VERIFICAÇÃO DA CONFIGURAÇÃO DA IA (Mapeada após a persistência da mensagem recebida) ──
         const { data: aiConfig, error: aiConfigErr } = await supabase
             .from('ai_configurations')
@@ -361,6 +368,12 @@ async function handleWebhookLogic(body: any, correlationId: string, isRetry: boo
                 });
             }
 
+            void notifyUser(profile.id, 'message', handoffPush(
+                contact.id,
+                contact.name || body.data?.pushName || null,
+                phone,
+                optOutRequested ? 'Cliente pediu para parar de receber mensagens' : 'Cliente pediu para falar com uma pessoa'
+            ));
             await NotificationService.sendOwnerAlert(
                 alertChannel,
                 profile.notification_whatsapp,
@@ -819,6 +832,7 @@ async function handleWebhookLogic(body: any, correlationId: string, isRetry: boo
                 console.log(`[ORDER_CREATED] [${correlationId}] Pedido ${saved.id}${saved.duplicated ? ' (já existia)' : ''} | gatilho=${trigger} | valor=${order.valor_total ?? '?'} | promo=${usedPromo}`);
 
                 if (!saved.duplicated) {
+                    void notifyUser(profile.id, 'sale', salePush(saved.id, order.nome, [order.produto, order.variacao].filter(Boolean).join(' — ') || null, formatBRL(order.valor_total) || null));
                     try {
                         if (profile.sale_notifications_enabled && profile.notification_whatsapp) {
                             const text = formatSaleNotification(order, phone, usedPromo, ORDERS_PAGE_URL);

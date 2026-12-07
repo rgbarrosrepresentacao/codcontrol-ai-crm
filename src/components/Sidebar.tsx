@@ -8,7 +8,7 @@ import {
     Bot, LayoutDashboard, Smartphone, Brain, Users, Settings, LogOut, Shield, X, Menu,
     CreditCard, LifeBuoy, MessageSquare, Filter, PlayCircle, BookOpen, Megaphone, Phone,
     Rocket, MessageCircleCode, Building2, BarChart3, Clock, Package, ShoppingBag,
-    PanelLeftClose, PanelLeftOpen, type LucideIcon,
+    PanelLeftClose, PanelLeftOpen, Download, type LucideIcon,
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { canUseMetaAPI } from '@/lib/plan-features'
@@ -60,6 +60,7 @@ function buildGroups(isAdmin: boolean, metaAllowed: boolean): NavGroup[] {
         {
             title: 'Conta',
             items: [
+                { href: '/dashboard/app', label: 'APK para o celular', icon: Download },
                 { href: '/dashboard/configuracoes', label: 'Configurações', icon: Settings },
                 { href: '/dashboard/planos', label: 'Planos', icon: CreditCard },
                 { href: '/dashboard/tutoriais', label: 'Área de Membros', icon: PlayCircle },

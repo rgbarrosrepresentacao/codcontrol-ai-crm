@@ -1,0 +1,14 @@
+[
+  {
+    "relation": [
+      "delegate_permission/common.handle_all_urls"
+    ],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "bond.codcontrolpro.app",
+      "sha256_cert_fingerprints": [
+        "54:A0:8F:90:28:96:BD:E8:1D:0F:3B:2D:1F:B2:DD:3A:20:E6:39:73:6A:70:90:AF:C2:66:E9:70:5A:1D:17:AA"
+      ]
+    }
+  }
+]
