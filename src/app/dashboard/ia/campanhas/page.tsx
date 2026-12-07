@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from 'react'
 import { supabase } from '@/lib/supabase'
-import { Plus, Trash2, Edit3, Save, X, Megaphone, Loader2, AlertCircle, BarChart3 } from 'lucide-react'
+import { Plus, Trash2, Edit3, Save, X, Megaphone, Loader2, AlertCircle, BarChart3, CheckCircle2 } from 'lucide-react'
 import Link from 'next/link'
 import { toast } from 'sonner'
 import { PageShell, PageHeader, EmptyState, cardClass, buttonClass } from '@/components/ui/page'
@@ -35,6 +35,8 @@ export default function CampaignsPage() {
   const [newPrompt, setNewPrompt] = useState('')
   const [newInstanceId, setNewInstanceId] = useState('')
   const [isAdding, setIsAdding] = useState(false)
+  const [newActive, setNewActive] = useState(true)
+  const [togglingId, setTogglingId] = useState<string | null>(null)
 
   useEffect(() => {
     fetchData()
@@ -76,10 +78,11 @@ export default function CampaignsPage() {
           trigger_phrase: newTrigger,
           system_prompt: newPrompt,
           instance_id: newInstanceId,
+          is_active: newActive,
         }).eq('id', isEditing)
 
         if (error) throw error
-        setCampaigns(campaigns.map(c => c.id === isEditing ? { ...c, name: newName, trigger_phrase: newTrigger, system_prompt: newPrompt, instance_id: newInstanceId } : c))
+        setCampaigns(campaigns.map(c => c.id === isEditing ? { ...c, name: newName, trigger_phrase: newTrigger, system_prompt: newPrompt, instance_id: newInstanceId, is_active: newActive } : c))
         toast.success('Campanha atualizada!')
       } else {
         const { data, error } = await supabase.from('campaigns').insert({
@@ -88,7 +91,7 @@ export default function CampaignsPage() {
           system_prompt: newPrompt,
           instance_id: newInstanceId,
           user_id: user?.id,
-          is_active: true
+          is_active: newActive
         }).select().single()
 
         if (error) throw error
@@ -114,8 +117,26 @@ export default function CampaignsPage() {
     setNewTrigger(camp.trigger_phrase)
     setNewPrompt(camp.system_prompt)
     setNewInstanceId(camp.instance_id)
+    setNewActive(camp.is_active)
     setIsEditing(camp.id)
     setIsAdding(true)
+  }
+
+  /** Liga ou desliga a campanha. Desligada, a IA não usa o manual dela. */
+  async function toggleActive(camp: Campaign) {
+    const next = !camp.is_active
+    setTogglingId(camp.id)
+    try {
+      const { error } = await supabase.from('campaigns').update({ is_active: next }).eq('id', camp.id)
+      if (error) throw error
+      setCampaigns(prev => prev.map(c => c.id === camp.id ? { ...c, is_active: next } : c))
+      toast.success(next ? `Campanha "${camp.name}" ligada` : `Campanha "${camp.name}" desligada`)
+    } catch (error) {
+      console.error(error)
+      toast.error('Não deu para mudar a campanha. Tente de novo.')
+    } finally {
+      setTogglingId(null)
+    }
   }
 
   async function handleDelete(id: string) {
@@ -151,6 +172,7 @@ export default function CampaignsPage() {
                   setNewTrigger('')
                   setNewPrompt('')
                   setNewInstanceId('')
+                  setNewActive(true)
                   setIsAdding(true)
               }}
               className={buttonClass.primary}
@@ -214,6 +236,10 @@ export default function CampaignsPage() {
                 />
               </div>
             </div>
+            <label className="mt-4 flex items-center gap-2 text-sm font-medium text-slate-700 cursor-pointer w-fit">
+              <input type="checkbox" checked={newActive} onChange={e => setNewActive(e.target.checked)} className="accent-emerald-600 w-4 h-4" />
+              Campanha ligada (a IA usa este manual)
+            </label>
             <div className="flex justify-end items-center gap-2 mt-6 pt-4 border-t border-slate-100">
               <button onClick={() => { setIsAdding(false); setIsEditing(null); }} className="h-9 px-3 text-slate-500 hover:text-slate-800 transition-colors font-medium text-sm">Cancelar</button>
               <button 
@@ -242,9 +268,15 @@ export default function CampaignsPage() {
                 <div className="flex justify-between items-start mb-4">
                   <div className="min-w-0">
                     <h3 className="text-base font-semibold text-slate-900">{camp.name}</h3>
-                    <span className="text-xs bg-emerald-50 text-emerald-700 font-medium px-2 py-0.5 rounded-md mt-1.5 inline-block">
-                      Número: {instances.find(i => i.id === camp.instance_id)?.display_name || 'Desconectada'}
-                    </span>
+                    <div className="flex flex-wrap gap-1.5 mt-1.5">
+                      <span className={`text-xs font-medium px-2 py-0.5 rounded-md inline-flex items-center gap-1.5 ${camp.is_active ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-600'}`}>
+                        <span className={`w-1.5 h-1.5 rounded-full ${camp.is_active ? 'bg-emerald-500' : 'bg-slate-400'}`} />
+                        {camp.is_active ? 'Ligada' : 'Desligada'}
+                      </span>
+                      <span className="text-xs bg-slate-100 text-slate-700 font-medium px-2 py-0.5 rounded-md">
+                        Número: {instances.find(i => i.id === camp.instance_id)?.display_name || 'Desconectado'}
+                      </span>
+                    </div>
                   </div>
                   <div className="flex gap-1 shrink-0">
                     <button onClick={() => startEdit(camp)} title="Editar" className="p-2 text-slate-400 hover:text-emerald-600 hover:bg-emerald-50 rounded-lg transition-colors">
@@ -267,9 +299,23 @@ export default function CampaignsPage() {
                   </div>
                 </div>
 
-                <div className="mt-5 flex items-center gap-2 text-xs text-emerald-700 bg-emerald-50 p-2.5 rounded-lg font-medium">
-                  <AlertCircle size={14} className="text-emerald-600" />
-                  <span>Ativa e monitorando mensagens.</span>
+                <div className={`mt-5 flex items-center justify-between gap-3 text-xs p-2.5 rounded-lg font-medium ${camp.is_active ? 'text-emerald-700 bg-emerald-50' : 'text-amber-800 bg-amber-50'}`}>
+                  <span className="flex items-center gap-2">
+                    {camp.is_active ? <CheckCircle2 size={14} className="text-emerald-600 shrink-0" /> : <AlertCircle size={14} className="text-amber-600 shrink-0" />}
+                    {camp.is_active ? 'Ligada: a IA usa este manual com quem mandar a frase.' : 'Desligada: a IA não usa este manual enquanto estiver assim.'}
+                  </span>
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={camp.is_active}
+                    aria-label={camp.is_active ? 'Desligar campanha' : 'Ligar campanha'}
+                    title={camp.is_active ? 'Desligar campanha' : 'Ligar campanha'}
+                    disabled={togglingId === camp.id}
+                    onClick={() => toggleActive(camp)}
+                    className={`relative w-10 h-6 rounded-full transition-colors shrink-0 disabled:opacity-60 ${camp.is_active ? 'bg-emerald-600' : 'bg-slate-300'}`}
+                  >
+                    <span className={`absolute top-1 w-4 h-4 bg-white rounded-full shadow transition-all ${camp.is_active ? 'right-1' : 'left-1'}`} />
+                  </button>
                 </div>
               </div>
             ))}
