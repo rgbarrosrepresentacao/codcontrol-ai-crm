@@ -5,6 +5,7 @@ import { QRCodeSVG } from 'qrcode.react'
 import { Download, Smartphone, Bell, BellOff, Loader2, CheckCircle2, Send, Apple, MonitorSmartphone, ShieldCheck } from 'lucide-react'
 import { PageShell, PageHeader, cardClass, buttonClass } from '@/components/ui/page'
 import { cn } from '@/lib/utils'
+import { PUSH_OFF_KEY, subscribeDevice } from '@/lib/push-client'
 
 /** Onde fica o APK. Para trocar de versão basta substituir o arquivo (o nome não muda). */
 const APK_URL = '/downloads/codcontrol-crm.apk'
@@ -12,14 +13,6 @@ const APK_URL = '/downloads/codcontrol-crm.apk'
 interface InstallPromptEvent extends Event {
     prompt: () => Promise<void>
     userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }>
-}
-
-function urlBase64ToUint8Array(base64: string): Uint8Array<ArrayBuffer> {
-    const padding = '='.repeat((4 - (base64.length % 4)) % 4)
-    const raw = atob((base64 + padding).replace(/-/g, '+').replace(/_/g, '/'))
-    const out = new Uint8Array(new ArrayBuffer(raw.length))
-    for (let i = 0; i < raw.length; i++) out[i] = raw.charCodeAt(i)
-    return out
 }
 
 function Switch({ on, onChange, disabled, label }: { on: boolean; onChange: (v: boolean) => void; disabled?: boolean; label: string }) {
@@ -111,12 +104,10 @@ export default function AppNoCelularPage() {
                 toast.error('Os avisos foram bloqueados. Libere nas configurações do celular ou do navegador.')
                 return
             }
-            const res = await fetch('/api/push/config')
-            if (!res.ok) throw new Error('sem chave')
-            const { publicKey } = await res.json()
             const reg = await navigator.serviceWorker.ready
-            const sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: urlBase64ToUint8Array(publicKey) })
+            const sub = (await reg.pushManager.getSubscription()) || (await subscribeDevice(reg))
             await saveSubscription(sub, { notifyMessages: true, notifySales: true })
+            localStorage.removeItem(PUSH_OFF_KEY)
             setSubscription(sub)
             toast.success('Avisos ligados neste aparelho!')
         } catch {
@@ -136,6 +127,7 @@ export default function AppNoCelularPage() {
                 body: JSON.stringify({ endpoint: subscription.endpoint }),
             })
             await subscription.unsubscribe().catch(() => false)
+            localStorage.setItem(PUSH_OFF_KEY, '1')
             setSubscription(null)
             toast.success('Avisos desligados neste aparelho.')
         } finally {

@@ -56,7 +56,9 @@ export async function notifyUser(userId: string, kind: PushKind | 'test', payloa
                 await webpush.sendNotification(
                     { endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } },
                     body,
-                    { vapidDetails: { subject: SUBJECT, publicKey: keys.publicKey, privateKey: keys.privateKey }, TTL: 60 * 60 * 12, timeout: 8000, urgency: kind === 'sale' ? 'high' : 'normal' },
+                    { vapidDetails: { subject: SUBJECT, publicKey: keys.publicKey, privateKey: keys.privateKey }, // "high": com o celular parado (modo soneca do Android), aviso "normal" fica
+                    // preso até a pessoa abrir o app. Mensagem de cliente e venda não podem esperar.
+                    TTL: 60 * 60 * 12, timeout: 8000, urgency: 'high' },
                 );
                 ok++;
                 await db.from('push_subscriptions').update({ last_success_at: new Date().toISOString() }).eq('id', s.id);
@@ -64,12 +66,14 @@ export async function notifyUser(userId: string, kind: PushKind | 'test', payloa
                 const status = (err as { statusCode?: number })?.statusCode;
                 // 404/410: o aparelho desinstalou ou tirou a permissão. Apaga para não tentar de novo.
                 if (status === 404 || status === 410) {
+                    console.warn(`[PUSH] Aparelho com inscrição vencida (${status}): removido. Ele se cadastra de novo na próxima vez que abrir o app.`);
                     await db.from('push_subscriptions').delete().eq('id', s.id);
                 } else {
                     console.error(`[PUSH] Falha ao avisar aparelho (${status ?? 'sem código'}):`, err instanceof Error ? err.message : err);
                 }
             }
         }));
+        console.log(`[PUSH] ${kind}: ${ok}/${subs.length} aparelho(s) avisado(s).`);
         return ok;
     } catch (err: unknown) {
         console.error('[PUSH] Erro inesperado:', err instanceof Error ? err.message : err);
