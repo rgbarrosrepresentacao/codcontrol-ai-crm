@@ -7,11 +7,11 @@ export const revalidate = 0;
 
 const DEFAULT_SETTINGS = {
     enabled: false,
-    delay_minutes: 1440,
-    max_attempts: 3,
+    delay_minutes: 60,
+    max_attempts: 2,
     allowed_start_time: '08:00',
-    allowed_end_time: '18:00',
-    allowed_days: [1, 2, 3, 4, 5],
+    allowed_end_time: '21:00',
+    allowed_days: [0, 1, 2, 3, 4, 5, 6],
     allowed_statuses: [],
     stop_on_reply: true,
     stop_on_human_takeover: true,
@@ -86,8 +86,8 @@ export async function POST(req: NextRequest) {
         const delay_minutes = parseInt(body.delay_minutes, 10);
         const max_attempts = parseInt(body.max_attempts, 10);
         const allowed_start_time = body.allowed_start_time || '08:00';
-        const allowed_end_time = body.allowed_end_time || '18:00';
-        const allowed_days = Array.isArray(body.allowed_days) ? body.allowed_days.map((d: any) => parseInt(d, 10)) : [1, 2, 3, 4, 5];
+        const allowed_end_time = body.allowed_end_time || '21:00';
+        const allowed_days = Array.isArray(body.allowed_days) ? body.allowed_days.map((d: any) => parseInt(d, 10)) : [0, 1, 2, 3, 4, 5, 6];
         const allowed_statuses = Array.isArray(body.allowed_statuses) ? body.allowed_statuses.map((s: any) => String(s)) : [];
         const stop_on_reply = typeof body.stop_on_reply === 'boolean' ? body.stop_on_reply : true;
         const stop_on_human_takeover = typeof body.stop_on_human_takeover === 'boolean' ? body.stop_on_human_takeover : true;

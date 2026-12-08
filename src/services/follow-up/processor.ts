@@ -139,16 +139,9 @@ export class FollowUpProcessor {
                     } else {
                         const lastMsg = lastMessages[0];
                         
-                        // Validar se a última mensagem é nossa
-                        if (lastMsg.from_me) {
-                            skipReason = 'A última mensagem foi enviada pelo atendente ou IA.';
-                        }
-
-                        // Validar se o cliente respondeu depois do agendamento desta tentativa
-                        const lastMsgTime = new Date(lastMsg.created_at).getTime();
-                        const attemptCreatedAt = new Date(attempt.created_at).getTime();
-                        if (lastMsgTime > attemptCreatedAt) {
-                            skipReason = 'O cliente enviou uma nova mensagem após o agendamento.';
+                        // A cliente respondeu: a conversa voltou a andar, o lembrete não é mais necessário.
+                        if (!lastMsg.from_me) {
+                            skipReason = 'A cliente respondeu: o lembrete não é mais necessário.';
                         }
                     }
 
@@ -223,14 +216,14 @@ export class FollowUpProcessor {
                         .from('messages')
                         .select('from_me, content, created_at')
                         .eq('conversation_id', attempt.conversation_id)
-                        .order('created_at', { ascending: true }) // Antigas para novas
-                        .limit(20);
+                        .order('created_at', { ascending: false }) // As 30 mais recentes...
+                        .limit(30);
 
                     if (histErr) {
                         throw new Error(`Erro ao buscar histórico de mensagens: ${histErr.message}`);
                     }
 
-                    const formattedHistory = (historyMsgs || []).map(m => ({
+                    const formattedHistory = (historyMsgs || []).reverse().map(m => ({ // ...em ordem de conversa
                         role: m.from_me ? 'assistant' as const : 'user' as const,
                         content: m.content || ''
                     }));

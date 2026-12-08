@@ -127,18 +127,9 @@ export class FollowUpSender {
                     } else {
                         const lastMsg = lastMessages[0];
                         
-                        // Validar se a última mensagem é nossa
-                        if (lastMsg.from_me) {
-                            skipReason = 'A última mensagem foi enviada pelo atendente ou IA.';
-                        }
-
-                        // Validar se o cliente respondeu depois do processamento (geração da IA)
-                        if (attempt.processed_at) {
-                            const lastMsgTime = new Date(lastMsg.created_at).getTime();
-                            const attemptProcessedTime = new Date(attempt.processed_at).getTime();
-                            if (lastMsgTime > attemptProcessedTime) {
-                                skipReason = 'O cliente enviou uma nova mensagem após a geração do follow-up.';
-                            }
+                        // A cliente respondeu enquanto o lembrete era escrito: não envia.
+                        if (!lastMsg.from_me) {
+                            skipReason = 'A cliente respondeu antes do envio: o lembrete não é mais necessário.';
                         }
                     }
 

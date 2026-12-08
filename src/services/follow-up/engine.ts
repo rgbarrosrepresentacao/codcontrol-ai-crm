@@ -1,4 +1,8 @@
 import { getSupabaseAdmin } from '@/lib/supabase-admin';
+import { touchWaitReason } from './schedule';
+
+/** Só olha conversas que tiveram movimento recente (o follow-up grátis vive dentro de 24 h). */
+const LOOKBACK_HOURS = 72;
 
 // Configurações e limites da Engine
 const MAX_CONVERSATIONS_PER_USER = 50;
@@ -85,7 +89,7 @@ export class FollowUpEngine {
                 //    (na Meta, o envio confere a janela de 24 h antes de sair).
                 const { data: instances, error: instErr } = await supabase
                     .from('whatsapp_instances')
-                    .select('id, instance_name')
+                    .select('id, instance_name, provider_type')
                     .eq('user_id', userId)
                     .or('and(provider_type.eq.EVOLUTION,status.eq.connected),provider_type.eq.META');
 
@@ -100,9 +104,11 @@ export class FollowUpEngine {
                 }
 
                 const instanceIds = instances.map(i => i.id);
+                const metaInstances = new Set(instances.filter(i => i.provider_type === 'META').map(i => i.id));
 
                 // 5. Buscar conversas abertas e paradas (delay_minutes)
                 const cutoffTime = new Date(Date.now() - settings.delay_minutes * 60 * 1000).toISOString();
+                const lookback = new Date(Date.now() - LOOKBACK_HOURS * 60 * 60 * 1000).toISOString();
                 const { data: conversations, error: convsErr } = await supabase
                     .from('conversations')
                     .select('id, contact_id, instance_id, last_message_at')
@@ -110,6 +116,7 @@ export class FollowUpEngine {
                     .eq('status', 'open')
                     .in('instance_id', instanceIds)
                     .lt('last_message_at', cutoffTime)
+                    .gt('last_message_at', lookback)
                     .order('last_message_at', { ascending: true }) // Mais antigas primeiro
                     .limit(MAX_CONVERSATIONS_PER_USER);
 
@@ -133,7 +140,7 @@ export class FollowUpEngine {
                         .from('followup_attempts')
                         .select('id')
                         .eq('conversation_id', conv.id)
-                        .in('status', ['pending', 'processing'])
+                        .in('status', ['pending', 'processing', 'ready'])
                         .limit(1)
                         .maybeSingle();
 
@@ -194,51 +201,62 @@ export class FollowUpEngine {
                         }
                     }
 
-                    // E. Consultar a última mensagem para garantir que foi enviada pelo cliente (não por nós)
-                    const { data: lastMessages, error: msgErr } = await supabase
-                        .from('messages')
-                        .select('id, from_me, created_at')
-                        .eq('conversation_id', conv.id)
-                        .order('created_at', { ascending: false })
-                        .limit(1);
+                    // E. A IA (ou o lembrete anterior) falou por último e a cliente sumiu.
+                    //    Se a última mensagem é da cliente, quem precisa responder somos nós (a IA), não o follow-up.
+                    const [{ data: lastMessages, error: msgErr }, { data: lastInbound }] = await Promise.all([
+                        supabase.from('messages').select('id, from_me, created_at')
+                            .eq('conversation_id', conv.id).order('created_at', { ascending: false }).limit(1),
+                        supabase.from('messages').select('created_at')
+                            .eq('conversation_id', conv.id).eq('from_me', false)
+                            .order('created_at', { ascending: false }).limit(1).maybeSingle(),
+                    ]);
 
                     if (msgErr) {
                         console.error(`[FOLLOWUP_ENGINE_ERROR] Erro ao buscar última mensagem da conversa ${conv.id}:`, msgErr.message);
                         continue;
                     }
+                    const lastMsg = lastMessages?.[0];
+                    if (!lastMsg || !lastMsg.from_me || !lastInbound) continue;
 
-                    if (!lastMessages || lastMessages.length === 0) {
-                        // Sem mensagens na conversa
-                        continue;
-                    }
-
-                    const lastMsg = lastMessages[0];
-                    if (lastMsg.from_me) {
-                        // A última mensagem foi enviada pelo atendente/IA. Pula pois o cliente é quem precisa responder.
-                        continue;
-                    }
-
-                    // F. Contar tentativas anteriores da conversa
-                    const { count: attemptsCount, error: countErr } = await supabase
+                    // F. Tentativas deste "sumiço": só conta o que foi agendado depois da última mensagem da cliente.
+                    //    Se ela respondeu e sumiu de novo, a régua recomeça.
+                    const { data: episodeAttempts, error: countErr } = await supabase
                         .from('followup_attempts')
-                        .select('*', { count: 'exact', head: true })
+                        .select('id, status, created_at, sent_at')
                         .eq('conversation_id', conv.id)
-                        .in('status', ['sent', 'pending', 'processing', 'failed']);
+                        .gt('created_at', lastInbound.created_at)
+                        .in('status', ['sent', 'pending', 'processing', 'ready', 'failed'])
+                        .order('created_at', { ascending: false });
 
                     if (countErr) {
                         console.error(`[FOLLOWUP_ENGINE_ERROR] Erro ao contar tentativas da conversa ${conv.id}:`, countErr.message);
                         continue;
                     }
 
-                    const currentAttempts = attemptsCount || 0;
+                    const currentAttempts = episodeAttempts?.length || 0;
                     if (currentAttempts >= settings.max_attempts) {
-                        console.log(`[FOLLOWUP_ENGINE_SKIPPED] Conversa ${conv.id} atingiu o limite de ${settings.max_attempts} tentativas.`);
                         continue;
                     }
 
+                    const prev = episodeAttempts?.[0];
+                    const wait = touchWaitReason({
+                        touchNumber: currentAttempts + 1,
+                        now: Date.now(),
+                        ourLastAt: new Date(lastMsg.created_at).getTime(),
+                        clientLastAt: new Date(lastInbound.created_at).getTime(),
+                        prevTouchAt: prev ? new Date(prev.sent_at || prev.created_at).getTime() : null,
+                        delayMinutes: settings.delay_minutes,
+                        start: settings.allowed_start_time,
+                        end: settings.allowed_end_time,
+                        isMeta: metaInstances.has(conv.instance_id),
+                    });
+                    if (wait) continue;
+
                     // G. Criar novo registro de tentativa pendente (idempotência garantida pelo índice único parcial)
                     const attemptNumber = currentAttempts + 1;
-                    const reason = `Inatividade de ${settings.delay_minutes} minutos. Última mensagem do cliente.`;
+                    const reason = attemptNumber === 1
+                        ? `Cliente sem responder há ${settings.delay_minutes} minutos depois da nossa última mensagem.`
+                        : `Toque ${attemptNumber}: cliente continua sem responder.`;
 
                     try {
                         const { data: newAttempt, error: createErr } = await supabase

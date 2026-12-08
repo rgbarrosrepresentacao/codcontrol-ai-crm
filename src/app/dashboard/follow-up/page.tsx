@@ -74,11 +74,13 @@ interface RecentAttempt {
 
 const DEFAULT_SETTINGS: FollowUpSettings = {
     enabled: false,
-    delay_minutes: 1440,
-    max_attempts: 3,
+    // Régua grátis: toque 1 uma hora depois da última mensagem da IA,
+    // toque 2 ~20 h depois da última mensagem da cliente (antes de fechar as 24 h da Meta).
+    delay_minutes: 60,
+    max_attempts: 2,
     allowed_start_time: '08:00',
-    allowed_end_time: '18:00',
-    allowed_days: [1, 2, 3, 4, 5],
+    allowed_end_time: '21:00',
+    allowed_days: [0, 1, 2, 3, 4, 5, 6],
     allowed_statuses: [],
     stop_on_reply: true,
     stop_on_human_takeover: true,
@@ -1707,8 +1709,9 @@ export default function FollowUpPage() {
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-6 pb-6 border-b border-border">
                         <div className="space-y-2">
                             <label className="block text-sm font-semibold text-slate-900 flex items-center gap-1.5">
-                                <Clock className="w-4 h-4 text-slate-500" /> Tempo sem resposta
+                                <Clock className="w-4 h-4 text-slate-500" /> Tempo sem resposta (1º lembrete)
                             </label>
+                            <p className="text-xs text-muted-foreground">Quanto tempo depois da última mensagem da IA, se a cliente não respondeu.</p>
                             <select
                                 value={customDelayActive ? -1 : settings.delay_minutes}
                                 onChange={(e) => handleDelayChange(Number(e.target.value))}
@@ -1736,8 +1739,9 @@ export default function FollowUpPage() {
 
                         <div className="space-y-2">
                             <label className="block text-sm font-semibold text-slate-900 flex items-center gap-1.5">
-                                <Sliders className="w-4 h-4 text-slate-500" /> Máximo de tentativas
+                                <Sliders className="w-4 h-4 text-slate-500" /> Máximo de lembretes
                             </label>
+                            <p className="text-xs text-muted-foreground">O 2º lembrete sai cerca de 20 h depois da última mensagem da cliente, antes de fechar as 24 h. Na API Oficial, depois de 24 h o follow-up para (só mensagens grátis).</p>
                             <select
                                 value={settings.max_attempts}
                                 onChange={(e) => setSettings({ ...settings, max_attempts: Number(e.target.value) })}
