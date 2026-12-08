@@ -2,8 +2,8 @@
 import { useState, useEffect } from 'react'
 import { supabase } from '@/lib/supabase'
 import { toast } from 'sonner'
-import { User, Save, Loader2, Bell, Shield, Eye, EyeOff, Phone, ToggleLeft, ToggleRight, CheckCircle2 } from 'lucide-react'
-import ClaudeConnection from './ClaudeConnection'
+import { Bot, User, Save, Loader2, Bell, Shield, Eye, EyeOff, Phone, ToggleLeft, ToggleRight, CheckCircle2 } from 'lucide-react'
+import Link from 'next/link'
 import { PageShell, PageHeader, cardClass, buttonClass } from '@/components/ui/page'
 
 const labelCls = 'block text-[13px] font-medium text-slate-700 mb-1.5'
@@ -18,7 +18,6 @@ export default function ConfiguracoesPage() {
     const [newPassword, setNewPassword] = useState('')
     const [showPassword, setShowPassword] = useState(false)
     const [changingPassword, setChangingPassword] = useState(false)
-    const [isAdmin, setIsAdmin] = useState(false)
     const [vapiKey, setVapiKey] = useState('')
 
     // Alertas de vendas
@@ -35,7 +34,6 @@ export default function ConfiguracoesPage() {
             setProfile(p)
             setName(p?.name || '')
             setEmail(user.email || '')
-            setIsAdmin(p?.is_admin === true)
             setVapiKey(p?.vapi_api_key || '')
             setNotifPhone(p?.notification_whatsapp || '')
             setNotifEnabled(p?.sale_notifications_enabled ?? false)
@@ -212,8 +210,14 @@ export default function ConfiguracoesPage() {
                 </button>
             </section>
 
-            {/* Conexão MCP com o Claude (por enquanto só o administrador) */}
-            {isAdmin && <ClaudeConnection />}
+            {/* A conexão com o Claude agora tem menu próprio */}
+            <Link href="/dashboard/claude" className={`${cardClass} p-5 sm:p-6 flex items-center justify-between gap-4 hover:bg-slate-50 transition-colors`}>
+                <span>
+                    <span className="font-semibold text-slate-900 flex items-center gap-2"><Bot className="w-4 h-4 text-emerald-600" />Conectar com o Claude</span>
+                    <span className="block text-slate-500 text-sm mt-1">Os links de conexão agora ficam no menu “Conectar Claude”.</span>
+                </span>
+                <span className="text-sm font-medium text-emerald-700 shrink-0">Abrir →</span>
+            </Link>
 
             {/* Senha */}
             <section className={`${cardClass} p-5 sm:p-6 space-y-4`}>

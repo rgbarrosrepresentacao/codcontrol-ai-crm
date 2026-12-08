@@ -1,8 +1,9 @@
 /**
- * Ferramentas da conexão MCP: o Claude cadastra produtos (fichas), escreve os
- * manuais de vendas das campanhas e ajusta a configuração geral da IA.
- * Tudo sempre filtrado pela conta dona do link. Nada aqui envia mensagem para
- * clientes, apaga dados ou mostra chaves de API.
+ * Ferramentas de configuração da conexão MCP: o Claude cadastra produtos
+ * (fichas), escreve os manuais de vendas das campanhas e ajusta a configuração
+ * geral da IA. As ferramentas do dia a dia ficam em tools-operacao.ts e a lista
+ * completa em registry.ts. Tudo sempre filtrado pela conta dona do link.
+ * Nada aqui apaga dados ou mostra chaves de API.
  */
 import { z } from 'zod';
 import { getSupabaseAdmin } from '@/lib/supabase-admin';
@@ -425,7 +426,7 @@ const verConfigIa: McpTool = {
         if (!configs.length) return 'Nenhuma configuração de IA ainda. Crie pela tela "IA" do CRM.';
         return configs.map(c => [
             `CONFIGURAÇÃO (id: ${String(c.id)}) — número: ${c.instance_id ? instanceLabel(instances.find(i => i.id === c.instance_id)) : 'todos os números'}`,
-            `IA ${c.is_active ? 'LIGADA' : 'DESLIGADA'} (ligar/desligar só pela tela do CRM)`,
+            `IA ${c.is_active ? 'LIGADA' : 'DESLIGADA'} (ligar/desligar: ferramenta ligar_ia, só com acesso total)`,
             `Nome da atendente: ${c.bot_name || '—'} | Tom: ${c.tone || '—'} | Áudio: ${c.audio_enabled ? `sim (voz ${c.voice_id || 'padrão'})` : 'não'}`,
             'Regras gerais:',
             String(c.system_prompt || '(vazio)'),
@@ -436,7 +437,7 @@ const verConfigIa: McpTool = {
 const salvarConfigIa: McpTool = {
     name: 'salvar_config_ia',
     title: 'Mudar a configuração geral da IA',
-    description: 'Muda só os campos informados da configuração geral da IA (nome da atendente, regras gerais, tom, áudio, voz). Ligar ou desligar a IA continua só pela tela do CRM. Mostre ao dono o que vai mudar antes de salvar.',
+    description: 'Muda só os campos informados da configuração geral da IA (nome da atendente, regras gerais, tom, áudio, voz). Para ligar ou desligar a IA use ligar_ia. Mostre ao dono o que vai mudar antes de salvar.',
     inputSchema: toInputSchema(saveAiConfigSchema),
     readOnly: false,
     async run(args, ctx) {
@@ -456,13 +457,13 @@ const salvarConfigIa: McpTool = {
 const listarPedidos: McpTool = {
     name: 'listar_pedidos',
     title: 'Listar pedidos',
-    description: 'Lista os pedidos mais recentes (cliente, produto, valor, cidade, situação e observações). Só leitura.',
+    description: 'Lista os pedidos mais recentes (cliente, produto, valor, cidade, situação e observações), com o order_id para mudar a situação (atualizar_pedido) e o contact_id para ver a conversa.',
     inputSchema: toInputSchema(listOrdersSchema),
     readOnly: true,
     async run(args, ctx) {
         const { status, limite } = parseArgs(listOrdersSchema, args);
         let q = db().from('orders')
-            .select('created_at, status, customer_name, customer_phone, product_name, variation, quantity, total_price, used_promo, city, state, notes')
+            .select('id, contact_id, created_at, status, customer_name, customer_phone, product_name, variation, quantity, total_price, used_promo, city, state, notes')
             .eq('user_id', ctx.userId).order('created_at', { ascending: false }).limit(limite ?? 20);
         if (status) q = q.eq('status', status);
         const { data, error } = await q;
@@ -474,20 +475,14 @@ const listarPedidos: McpTool = {
             const product = `${String(o.product_name || 'produto?')}${o.variation ? ` — ${String(o.variation)}` : ''}${Number(o.quantity) > 1 ? ` (x${String(o.quantity)})` : ''}`;
             const value = `${formatBRL(o.total_price as number | null) || 'valor?'}${o.used_promo ? ' (promoção)' : ''}`;
             const notes = o.notes ? ` | Obs.: ${String(o.notes).slice(0, 160)}` : '';
-            return `- ${when} | ${String(o.status)} | ${String(o.customer_name || 'sem nome')} | ${maskPhone(o.customer_phone)} | ${product} | ${value} | ${[o.city, o.state].filter(Boolean).join('/')}${notes}`;
+            return `- ${when} | ${String(o.status)} | ${String(o.customer_name || 'sem nome')} | ${maskPhone(o.customer_phone)} | ${product} | ${value} | ${[o.city, o.state].filter(Boolean).join('/')}${notes} (order_id: ${String(o.id)}${o.contact_id ? ` | contact_id: ${String(o.contact_id)}` : ''})`;
         }).join('\n');
     },
 };
 
-export const MCP_TOOLS: McpTool[] = [
+/** Ferramentas de configuração (produtos, campanhas, IA). A lista completa fica em registry.ts. */
+export const CONFIG_TOOLS: McpTool[] = [
     verRegras, listarProdutos, verProduto, salvarProduto,
     listarCampanhas, verCampanha, salvarCampanha,
     verConfigIa, salvarConfigIa, listarPedidos,
 ];
-
-export const MCP_INSTRUCTIONS = [
-    'Você está conectado ao CRM CodControl do dono da loja: vendas pelo WhatsApp com pagamento na entrega, atendidas por uma IA vendedora.',
-    'Com estas ferramentas você cadastra e ajusta produtos (fichas), escreve os manuais de vendas das campanhas e muda a configuração geral da IA.',
-    'Regras: (1) Antes de escrever um manual, leia ver_regras_da_ia: aquelas regras já valem sempre. (2) Use só fatos que o dono informou; nunca invente preço, prazo, garantia, estoque, depoimentos ou promoções. (3) Cada campanha tem um produto: a ficha guarda os fatos, o manual guarda o jeito de vender. (4) Mostre ao dono o que vai mudar e confirme antes de salvar; só ligue uma campanha quando ele pedir. (5) Estas ferramentas não enviam mensagens a clientes nem apagam nada.',
-    'Responda ao dono em português do Brasil simples, sem termos técnicos.',
-].join('\n');

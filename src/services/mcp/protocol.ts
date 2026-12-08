@@ -9,9 +9,20 @@ export const SERVER_INFO = { name: 'codcontrol-crm', title: 'CodControl CRM', ve
 export const SUPPORTED_PROTOCOL_VERSIONS = ['2025-11-25', '2025-06-18', '2025-03-26', '2024-11-05'] as const;
 export const LATEST_PROTOCOL_VERSION = SUPPORTED_PROTOCOL_VERSIONS[0];
 
+/** Nível de permissão do link: o dono da conta escolhe ao criar. */
+export type AccessLevel = 'ler' | 'editar' | 'total';
+export const ACCESS_LEVELS: readonly AccessLevel[] = ['ler', 'editar', 'total'];
+const LEVEL_RANK: Record<AccessLevel, number> = { ler: 0, editar: 1, total: 2 };
+
+export function isAccessLevel(v: unknown): v is AccessLevel {
+    return typeof v === 'string' && (ACCESS_LEVELS as readonly string[]).includes(v);
+}
+
 export interface McpContext {
     userId: string;
     connectionId: string;
+    /** Sem nível informado vale o mais restrito. */
+    accessLevel?: AccessLevel;
 }
 
 export interface McpTool {
@@ -21,8 +32,21 @@ export interface McpTool {
     /** JSON Schema (type: object) dos argumentos. */
     inputSchema: Record<string, unknown>;
     readOnly: boolean;
+    /** Nível mínimo do link para usar a ferramenta. Padrão: "ler" se só lê, senão "editar". */
+    level?: AccessLevel;
     run(args: Record<string, unknown>, ctx: McpContext): Promise<string>;
 }
+
+export function toolLevel(t: Pick<McpTool, 'readOnly' | 'level'>): AccessLevel {
+    return t.level ?? (t.readOnly ? 'ler' : 'editar');
+}
+
+/** O link deste contexto pode usar a ferramenta? */
+export function canUseTool(ctx: Pick<McpContext, 'accessLevel'>, t: Pick<McpTool, 'readOnly' | 'level'>): boolean {
+    return LEVEL_RANK[ctx.accessLevel ?? 'ler'] >= LEVEL_RANK[toolLevel(t)];
+}
+
+export const LEVEL_LABEL: Record<AccessLevel, string> = { ler: 'Só ver', editar: 'Ver e editar', total: 'Acesso total' };
 
 /** Erro que vai para o Claude como está (dado inválido, item não encontrado...). */
 export class ToolInputError extends Error {}
@@ -76,18 +100,22 @@ export async function handleMcpMessage(
             return ok(id, {});
         case 'tools/list':
             return ok(id, {
-                tools: tools.map(t => ({
+                tools: tools.filter(t => canUseTool(ctx, t)).map(t => ({
                     name: t.name,
                     title: t.title,
                     description: t.description,
                     inputSchema: t.inputSchema,
-                    annotations: { title: t.title, readOnlyHint: t.readOnly, destructiveHint: false, idempotentHint: t.readOnly, openWorldHint: false },
+                    annotations: { title: t.title, readOnlyHint: t.readOnly, destructiveHint: toolLevel(t) === 'total', idempotentHint: t.readOnly, openWorldHint: false },
                 })),
             });
         case 'tools/call': {
             const name = typeof params.name === 'string' ? params.name : '';
             const tool = tools.find(t => t.name === name);
             if (!tool) return fail(id, -32602, `Ferramenta desconhecida: ${name || '(sem nome)'}`);
+            if (!canUseTool(ctx, tool)) {
+                const text = `Este link de conexão é "${LEVEL_LABEL[ctx.accessLevel ?? 'ler']}" e não permite "${tool.title}". O dono da conta pode mudar o nível no menu "Conectar Claude" do CRM.`;
+                return ok(id, { content: [{ type: 'text', text }], isError: true });
+            }
             const args = (params.arguments && typeof params.arguments === 'object' && !Array.isArray(params.arguments)
                 ? params.arguments
                 : {}) as Record<string, unknown>;

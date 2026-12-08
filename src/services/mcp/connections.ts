@@ -5,15 +5,20 @@
  */
 import crypto from 'crypto';
 import { getSupabaseAdmin } from '@/lib/supabase-admin';
-import type { McpContext } from './protocol';
+import { isAccessLevel, type AccessLevel, type McpContext } from './protocol';
 
 export const MAX_ACTIVE_CONNECTIONS = 5;
 
-/** Por enquanto a conexão com o Claude é só do administrador (dono do CRM). */
-export const MCP_ADMIN_ONLY = true;
+/** Liberado para todas as contas (o acesso ao CRM em si continua dependendo do plano/teste). */
+export const MCP_ADMIN_ONLY = false;
 
 export function canUseMcp(profile: { is_admin?: boolean | null } | null | undefined): boolean {
     return !!profile && (!MCP_ADMIN_ONLY || profile.is_admin === true);
+}
+
+/** Lê o nível salvo; qualquer coisa estranha vira o mais restrito. */
+export function normalizeLevel(v: unknown): AccessLevel {
+    return isAccessLevel(v) ? v : 'ler';
 }
 
 export function newConnectionToken(): string {
@@ -37,18 +42,19 @@ export interface McpConnectionInfo {
     id: string;
     name: string;
     token_hint: string;
+    access_level: AccessLevel;
     created_at: string;
     last_used_at: string | null;
 }
 
 export class McpConnectionService {
     /** Conexão ativa dona deste link (ou null). Marca o último uso. */
-    static async findActive(token: string): Promise<{ id: string; user_id: string } | null> {
+    static async findActive(token: string): Promise<{ id: string; user_id: string; access_level: AccessLevel } | null> {
         if (!looksLikeToken(token)) return null;
         const supabase = getSupabaseAdmin();
         const { data, error } = await supabase
             .from('mcp_connections')
-            .select('id, user_id')
+            .select('id, user_id, access_level')
             .eq('token_hash', hashToken(token))
             .is('revoked_at', null)
             .maybeSingle();
@@ -58,13 +64,13 @@ export class McpConnectionService {
         }
         if (!data) return null;
         await supabase.from('mcp_connections').update({ last_used_at: new Date().toISOString() }).eq('id', data.id);
-        return data;
+        return { id: data.id, user_id: data.user_id, access_level: normalizeLevel(data.access_level) };
     }
 
     static async listActive(userId: string): Promise<McpConnectionInfo[]> {
         const { data, error } = await getSupabaseAdmin()
             .from('mcp_connections')
-            .select('id, name, token_hint, created_at, last_used_at')
+            .select('id, name, token_hint, access_level, created_at, last_used_at')
             .eq('user_id', userId)
             .is('revoked_at', null)
             .order('created_at', { ascending: false });
@@ -73,7 +79,7 @@ export class McpConnectionService {
     }
 
     /** Cria um link novo. Devolve o link completo (só desta vez). */
-    static async create(userId: string, name: string): Promise<{ url: string; connection: McpConnectionInfo }> {
+    static async create(userId: string, name: string, level: AccessLevel = 'editar'): Promise<{ url: string; connection: McpConnectionInfo }> {
         const active = await McpConnectionService.listActive(userId);
         if (active.length >= MAX_ACTIVE_CONNECTIONS) {
             throw new Error(`Limite de ${MAX_ACTIVE_CONNECTIONS} conexões ativas. Desligue uma antes de criar outra.`);
@@ -81,11 +87,36 @@ export class McpConnectionService {
         const token = newConnectionToken();
         const { data, error } = await getSupabaseAdmin()
             .from('mcp_connections')
-            .insert({ user_id: userId, name: name.trim().slice(0, 60) || 'Claude', token_hash: hashToken(token), token_hint: token.slice(-4) })
-            .select('id, name, token_hint, created_at, last_used_at')
+            .insert({ user_id: userId, name: name.trim().slice(0, 60) || 'Claude', token_hash: hashToken(token), token_hint: token.slice(-4), access_level: level })
+            .select('id, name, token_hint, access_level, created_at, last_used_at')
             .single();
         if (error || !data) throw new Error(error?.message || 'Falha ao criar a conexão');
         return { url: connectionUrl(token), connection: data };
+    }
+
+    /** Muda o nível de permissão de um link ativo do próprio dono. */
+    static async setLevel(userId: string, id: string, level: AccessLevel): Promise<boolean> {
+        const { data, error } = await getSupabaseAdmin()
+            .from('mcp_connections')
+            .update({ access_level: level })
+            .eq('id', id)
+            .eq('user_id', userId)
+            .is('revoked_at', null)
+            .select('id');
+        if (error) throw new Error(error.message);
+        return !!data && data.length > 0;
+    }
+
+    /** Últimas coisas que o Claude fez na conta. */
+    static async recentActivity(userId: string, limit = 20): Promise<{ tool: string; summary: string; created_at: string }[]> {
+        const { data, error } = await getSupabaseAdmin()
+            .from('mcp_audit_log')
+            .select('tool, summary, created_at')
+            .eq('user_id', userId)
+            .order('created_at', { ascending: false })
+            .limit(limit);
+        if (error) throw new Error(error.message);
+        return data || [];
     }
 
     static async revoke(userId: string, id: string): Promise<boolean> {

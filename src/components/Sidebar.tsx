@@ -60,6 +60,7 @@ function buildGroups(isAdmin: boolean, metaAllowed: boolean): NavGroup[] {
         {
             title: 'Conta',
             items: [
+                { href: '/dashboard/claude', label: 'Conectar Claude', icon: Bot },
                 { href: '/dashboard/app', label: 'APK para o celular', icon: Download },
                 { href: '/dashboard/configuracoes', label: 'Configurações', icon: Settings },
                 { href: '/dashboard/planos', label: 'Planos', icon: CreditCard },

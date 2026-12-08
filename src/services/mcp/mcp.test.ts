@@ -3,13 +3,21 @@ import { describe, it, expect, vi } from 'vitest';
 // Banco falso: grava cada consulta (tabela + filtros) e responde o que o teste mandar.
 const holder = vi.hoisted(() => ({ client: null as unknown }));
 vi.mock('@/lib/supabase-admin', () => ({ getSupabaseAdmin: () => holder.client }));
+const sendSpy = vi.hoisted(() => ({ fn: null as unknown as (...a: unknown[]) => unknown }));
+vi.mock('@/services/chat/manual-send', async (orig) => ({
+    ...(await orig<typeof import('@/services/chat/manual-send')>()),
+    sendManualText: (...a: unknown[]) => sendSpy.fn(...a),
+}));
 vi.mock('@/services/whatsapp/guard', () => ({
     GuardService: { checkAccess: (p: { ok?: boolean } | null) => ({ hasAccess: !!p?.ok }) },
 }));
 
-import { handleMcpMessage, ToolInputError, SUPPORTED_PROTOCOL_VERSIONS, type McpTool, type McpContext, type JsonRpcResponse } from './protocol';
-import { newConnectionToken, hashToken, looksLikeToken, connectionUrl, canUseMcp, McpConnectionService, MAX_ACTIVE_CONNECTIONS } from './connections';
-import { MCP_TOOLS, MCP_INSTRUCTIONS, saveProductSchema, saveCampaignSchema, saveAiConfigSchema, parseArgs, checkPromo, sheetUsage, maskPhone } from './tools';
+import { handleMcpMessage, ToolInputError, SUPPORTED_PROTOCOL_VERSIONS, canUseTool, toolLevel, type McpTool, type McpContext, type JsonRpcResponse, type AccessLevel } from './protocol';
+import { newConnectionToken, hashToken, looksLikeToken, connectionUrl, canUseMcp, normalizeLevel, McpConnectionService, MAX_ACTIVE_CONNECTIONS } from './connections';
+import { MCP_TOOLS, MCP_INSTRUCTIONS } from './registry';
+import { periodStart, MAX_MESSAGES_PER_HOUR } from './tools-operacao';
+import { insideMetaWindow } from '@/services/chat/manual-send';
+import { saveProductSchema, saveCampaignSchema, saveAiConfigSchema, parseArgs, checkPromo, sheetUsage, maskPhone } from './tools';
 import { POST } from '@/app/api/mcp/[token]/route';
 import { ORDER_CLOSING_GUARD } from '@/lib/constants';
 
@@ -59,7 +67,9 @@ const CAMP = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
 const INST = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc';
 const OTHER_INST = 'dddddddd-dddd-4ddd-8ddd-dddddddddddd';
 const CFG = 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee';
-const ctx: McpContext = { userId: USER, connectionId: CONN };
+const CONTACT = 'ffffffff-ffff-4fff-8fff-ffffffffffff';
+const ORDER = '99999999-9999-4999-8999-999999999999';
+const ctx: McpContext = { userId: USER, connectionId: CONN, accessLevel: 'total' };
 
 let nextId = 1;
 const rpc = (method: string, params?: unknown) =>
@@ -114,7 +124,7 @@ describe('protocolo MCP', () => {
             expect(t.inputSchema.additionalProperties).toBe(false);
         }
         const writers = tools.filter(t => !t.annotations.readOnlyHint).map(t => t.name).sort();
-        expect(writers).toEqual(['salvar_campanha', 'salvar_config_ia', 'salvar_produto']);
+        expect(writers).toEqual(['atualizar_pedido', 'enviar_mensagem', 'ligar_ia', 'pausar_ia_conversa', 'salvar_campanha', 'salvar_config_ia', 'salvar_conhecimento', 'salvar_produto']);
     });
 
     it('ferramenta desconhecida é erro do protocolo', async () => {
@@ -215,10 +225,16 @@ describe('link de conexão', () => {
         expect(calls).toHaveLength(0);
     });
 
-    it('só o administrador usa a conexão (por enquanto)', () => {
+    it('qualquer conta do CRM pode conectar o Claude', () => {
         expect(canUseMcp({ is_admin: true })).toBe(true);
-        expect(canUseMcp({ is_admin: false })).toBe(false);
+        expect(canUseMcp({ is_admin: false })).toBe(true);
         expect(canUseMcp(null)).toBe(false);
+    });
+
+    it('nível salvo estranho vira o mais restrito', () => {
+        expect(normalizeLevel('total')).toBe('total');
+        expect(normalizeLevel('admin')).toBe('ler');
+        expect(normalizeLevel(null)).toBe('ler');
     });
 
     it('monta a URL sem barra dupla', () => {
@@ -244,8 +260,8 @@ describe('link de conexão', () => {
 
     it('encontrar: procura pelo hash e ignora links desligados', async () => {
         const token = newConnectionToken();
-        const calls = fakeDb(call => has(call, 'select') ? { data: { id: CONN, user_id: USER }, error: null } : { data: null, error: null });
-        expect(await McpConnectionService.findActive(token)).toEqual({ id: CONN, user_id: USER });
+        const calls = fakeDb(call => has(call, 'select') ? { data: { id: CONN, user_id: USER, access_level: 'editar' }, error: null } : { data: null, error: null });
+        expect(await McpConnectionService.findActive(token)).toEqual({ id: CONN, user_id: USER, access_level: 'editar' });
         expect(has(calls[0], 'eq', 'token_hash', hashToken(token))).toBe(true);
         expect(has(calls[0], 'is', 'revoked_at', null)).toBe(true);
         expect(JSON.stringify(calls)).not.toContain(token);
@@ -409,11 +425,9 @@ describe('rota /api/mcp/[link]', () => {
         expect((await post(ping, newConnectionToken())).status).toBe(404);
     });
 
-    it('conta que não é administradora → 403', async () => {
+    it('conta comum (não administradora) também usa', async () => {
         db(true, false);
-        const r = await post(ping);
-        expect(r.status).toBe(403);
-        expect(JSON.stringify(await r.json())).toContain('administrador');
+        expect((await post(ping)).status).toBe(200);
     });
 
     it('assinatura inativa → 403', async () => {
@@ -442,5 +456,146 @@ describe('rota /api/mcp/[link]', () => {
         const r = await post('{oi');
         expect(r.status).toBe(400);
         expect(((await r.json()) as JsonRpcResponse).error?.code).toBe(-32700);
+    });
+});
+
+describe('níveis de permissão do link', () => {
+    const listFor = async (accessLevel: AccessLevel) => {
+        const res = await handleMcpMessage({ jsonrpc: '2.0', id: 1, method: 'tools/list' }, { ...ctx, accessLevel }, MCP_TOOLS, '');
+        return (res?.result as { tools: { name: string }[] }).tools.map(t => t.name);
+    };
+
+    it('"Só ver" lista só ferramentas de consulta', async () => {
+        const names = await listFor('ler');
+        expect(names).toContain('ver_resumo');
+        expect(names).toContain('ver_conversa');
+        expect(names).not.toContain('salvar_produto');
+        expect(names).not.toContain('enviar_mensagem');
+        for (const n of names) expect(MCP_TOOLS.find(t => t.name === n)?.readOnly).toBe(true);
+    });
+
+    it('"Ver e editar" não manda mensagem nem liga/desliga a IA', async () => {
+        const names = await listFor('editar');
+        expect(names).toContain('salvar_produto');
+        expect(names).toContain('atualizar_pedido');
+        expect(names).not.toContain('enviar_mensagem');
+        expect(names).not.toContain('ligar_ia');
+    });
+
+    it('"Acesso total" vê tudo', async () => {
+        expect(await listFor('total')).toEqual(MCP_TOOLS.map(t => t.name));
+    });
+
+    it('chamar ferramenta acima do nível é recusado sem tocar no banco', async () => {
+        const calls = fakeDb();
+        const res = await handleMcpMessage({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'enviar_mensagem', arguments: { contact_id: CONTACT, texto: 'oi', confirmado: true } } }, { ...ctx, accessLevel: 'editar' }, MCP_TOOLS, '');
+        const result = res?.result as { content: { text: string }[]; isError: boolean };
+        expect(result.isError).toBe(true);
+        expect(result.content[0].text).toContain('Ver e editar');
+        expect(calls).toHaveLength(0);
+    });
+
+    it('sem nível informado vale o mais restrito', () => {
+        const writer = MCP_TOOLS.find(t => t.name === 'salvar_produto')!;
+        expect(canUseTool({}, writer)).toBe(false);
+        expect(toolLevel(MCP_TOOLS.find(t => t.name === 'enviar_mensagem')!)).toBe('total');
+    });
+});
+
+describe('ferramentas do dia a dia', () => {
+    it('resumo de hoje começa à meia-noite de Brasília', () => {
+        expect(periodStart('hoje', new Date('2026-12-08T02:30:00Z'))).toBe('2026-12-07T03:00:00.000Z');
+        expect(periodStart('7dias', new Date('2026-12-08T15:00:00Z'))).toBe('2026-12-02T03:00:00.000Z');
+    });
+
+    it('janela de 24h da API Oficial', () => {
+        const now = Date.parse('2026-12-08T12:00:00Z');
+        expect(insideMetaWindow('2026-12-07T13:00:00Z', now)).toBe(true);
+        expect(insideMetaWindow('2026-12-07T11:00:00Z', now)).toBe(false);
+        expect(insideMetaWindow(null, now)).toBe(false);
+    });
+
+    it('enviar_mensagem sem confirmação só mostra a prévia', async () => {
+        let sent = 0;
+        sendSpy.fn = async () => { sent++; return { ok: true, messageId: 'x', contactName: 'Maria' }; };
+        const calls = fakeDb(call => call.table === 'contacts' ? { data: { id: CONTACT, name: 'Maria', phone: '5598999990000', ai_tag: null }, error: null } : { data: null, error: null });
+        const { text, isError } = await callTool('enviar_mensagem', { contact_id: CONTACT, texto: 'Oi Maria!' });
+        expect(isError).toBe(false);
+        expect(text).toContain('PRÉVIA');
+        expect(text).toContain('final 0000');
+        expect(text).not.toContain('5598999990000');
+        expect(sent).toBe(0);
+        expect(calls.some(c => has(c, 'insert'))).toBe(false);
+    });
+
+    it('enviar_mensagem confirmada envia e registra no histórico', async () => {
+        const args: unknown[][] = [];
+        sendSpy.fn = async (...a: unknown[]) => { args.push(a); return { ok: true, messageId: 'x', contactName: 'Maria' }; };
+        const calls = fakeDb(call => {
+            if (call.table === 'contacts') return { data: { id: CONTACT, name: 'Maria', ai_tag: null }, error: null };
+            if (call.table === 'mcp_audit_log' && has(call, 'select')) return { data: null, error: null, count: 0 } as never;
+            return { data: null, error: null };
+        });
+        const { text, isError } = await callTool('enviar_mensagem', { contact_id: CONTACT, texto: 'Oi Maria!', confirmado: true });
+        expect(isError).toBe(false);
+        expect(text).toContain('enviada');
+        expect(args).toEqual([[USER, CONTACT, 'Oi Maria!']]);
+        expect(payload(findCall(calls, 'mcp_audit_log', 'insert'), 'insert')).toMatchObject({ user_id: USER, tool: 'enviar_mensagem', target_id: CONTACT });
+    });
+
+    it('enviar_mensagem respeita o limite por hora e quem pediu para sair', async () => {
+        let sent = 0;
+        sendSpy.fn = async () => { sent++; return { ok: true, messageId: 'x', contactName: 'Maria' }; };
+        fakeDb(call => {
+            if (call.table === 'contacts') return { data: { id: CONTACT, name: 'Maria', ai_tag: null }, error: null };
+            if (call.table === 'mcp_audit_log') return { data: null, error: null, count: MAX_MESSAGES_PER_HOUR } as never;
+            return { data: null, error: null };
+        });
+        expect((await callTool('enviar_mensagem', { contact_id: CONTACT, texto: 'oi', confirmado: true })).text).toContain('Limite');
+        fakeDb(call => call.table === 'contacts' ? { data: { id: CONTACT, name: 'Ana', ai_tag: 'OPT_OUT' }, error: null } : { data: null, error: null });
+        expect((await callTool('enviar_mensagem', { contact_id: CONTACT, texto: 'oi', confirmado: true })).text).toContain('não receber');
+        expect(sent).toBe(0);
+    });
+
+    it('pausar_ia_conversa: pausa só na conta do link e não devolve quem pediu para sair', async () => {
+        let calls = fakeDb(call => call.table === 'contacts' && has(call, 'select') ? { data: { id: CONTACT, name: 'Maria', ai_tag: null }, error: null } : { data: null, error: null });
+        expect((await callTool('pausar_ia_conversa', { contact_id: CONTACT, acao: 'pausar' })).isError).toBe(false);
+        const upd = findCall(calls, 'contacts', 'update');
+        expect(payload(upd, 'update')).toEqual({ ai_tag: 'HUMANO', followup_stage: 0 });
+        expect(has(upd, 'eq', 'user_id', USER)).toBe(true);
+
+        calls = fakeDb(call => call.table === 'contacts' && has(call, 'select') ? { data: { id: CONTACT, name: 'Ana', ai_tag: 'OPT_OUT' }, error: null } : { data: null, error: null });
+        const r = await callTool('pausar_ia_conversa', { contact_id: CONTACT, acao: 'devolver' });
+        expect(r.isError).toBe(true);
+        expect(calls.some(c => has(c, 'update'))).toBe(false);
+    });
+
+    it('atualizar_pedido: muda a situação e acrescenta a observação sem apagar a antiga', async () => {
+        const calls = fakeDb(call => call.table === 'orders' && has(call, 'select')
+            ? { data: { id: ORDER, status: 'lancar', notes: 'nota antiga', customer_name: 'Maria', product_name: 'Body' }, error: null }
+            : { data: null, error: null });
+        const { text, isError } = await callTool('atualizar_pedido', { order_id: ORDER, status: 'lancado', observacao: 'Lançado na Logzz' });
+        expect(isError).toBe(false);
+        expect(text).toContain('lançado');
+        const upd = findCall(calls, 'orders', 'update');
+        const patch = payload(upd, 'update') as Record<string, string>;
+        expect(patch.status).toBe('lancado');
+        expect(patch.notes.startsWith('nota antiga\n[')).toBe(true);
+        expect(patch.notes).toContain('Lançado na Logzz');
+        expect(has(upd, 'eq', 'user_id', USER)).toBe(true);
+    });
+
+    it('atualizar_pedido: situação inválida é recusada', async () => {
+        const calls = fakeDb();
+        expect((await callTool('atualizar_pedido', { order_id: ORDER, status: 'apagado' })).isError).toBe(true);
+        expect(calls).toHaveLength(0);
+    });
+
+    it('ligar_ia só mexe na configuração da própria conta', async () => {
+        const calls = fakeDb(() => ({ data: null, error: null }));
+        expect((await callTool('ligar_ia', { config_id: CFG, ligada: false })).isError).toBe(true);
+        const upd = findCall(calls, 'ai_configurations', 'update');
+        expect(payload(upd, 'update')).toMatchObject({ is_active: false });
+        expect(has(upd, 'eq', 'user_id', USER)).toBe(true);
     });
 });
