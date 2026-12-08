@@ -1,0 +1,282 @@
+/**
+ * Conversa com a Meta para o "Lucro por anúncio":
+ *  - puxa o gasto de cada anúncio por dia (Marketing API, permissão ads_read);
+ *  - testa se a chave enxerga as contas de anúncio;
+ *  - avisa a Meta quando a IA fecha uma venda de cliente que veio de anúncio
+ *    (Conversions API para mensagens, permissão whatsapp_business_manage_events).
+ * A chave usada é a que o dono salvou nesta tela ou, se vazia, a da API Oficial
+ * do WhatsApp. A chave vai no cabeçalho, nunca na URL, e nunca é registrada em log.
+ */
+import { getSupabaseAdmin } from '@/lib/supabase-admin';
+import { decrypt } from '@/lib/crypto';
+import { GRAPH_API_BASE } from '@/lib/meta-graph';
+import { spDay } from './profit';
+
+const db = () => getSupabaseAdmin();
+
+export interface AdsSettings {
+    user_id: string;
+    ad_account_ids: string[];
+    token_encrypted: string | null;
+    cost_per_delivered: number;
+    cost_per_frustrated: number;
+    dataset_id: string | null;
+    send_purchase: boolean;
+    last_sync_at: string | null;
+    last_sync_error: string | null;
+}
+
+export const DEFAULT_ADS_SETTINGS: Omit<AdsSettings, 'user_id'> = {
+    ad_account_ids: [],
+    token_encrypted: null,
+    cost_per_delivered: 0,
+    cost_per_frustrated: 0,
+    dataset_id: null,
+    send_purchase: false,
+    last_sync_at: null,
+    last_sync_error: null,
+};
+
+export async function loadAdsSettings(userId: string): Promise<AdsSettings> {
+    const { data } = await db().from('ad_profit_settings').select('*').eq('user_id', userId).maybeSingle();
+    const row = (data || {}) as Partial<AdsSettings>;
+    return {
+        ...DEFAULT_ADS_SETTINGS,
+        ...row,
+        user_id: userId,
+        ad_account_ids: row.ad_account_ids || [],
+        cost_per_delivered: Number(row.cost_per_delivered) || 0,
+        cost_per_frustrated: Number(row.cost_per_frustrated) || 0,
+    };
+}
+
+export interface ResolvedToken { token: string; source: 'proprio' | 'whatsapp'; wabaId: string | null }
+
+/** Chave para falar com a Meta: a desta tela ou a da API Oficial do WhatsApp. */
+export async function resolveAdsToken(userId: string, settings?: AdsSettings): Promise<ResolvedToken | null> {
+    const s = settings || await loadAdsSettings(userId);
+    const { data: inst } = await db().from('whatsapp_instances')
+        .select('meta_access_token_encrypted, meta_config')
+        .eq('user_id', userId).eq('provider_type', 'META')
+        .not('meta_access_token_encrypted', 'is', null)
+        .limit(1).maybeSingle();
+    const wabaId = ((inst?.meta_config as Record<string, unknown> | null)?.waba_id as string | undefined) || null;
+    try {
+        if (s.token_encrypted) return { token: decrypt(s.token_encrypted), source: 'proprio', wabaId };
+        if (inst?.meta_access_token_encrypted) return { token: decrypt(inst.meta_access_token_encrypted), source: 'whatsapp', wabaId };
+    } catch {
+        return null;
+    }
+    return null;
+}
+
+/** Só os números da conta de anúncio ("act_123" ou "123" → "123"). */
+export function normalizeAccountId(raw: string): string | null {
+    const digits = String(raw || '').trim().replace(/^act_/i, '');
+    return /^\d{5,25}$/.test(digits) ? digits : null;
+}
+
+/** Erro da Meta em português simples. */
+export function explainMetaError(err: { code?: number; error_subcode?: number; message?: string } | undefined, what: string): string {
+    const code = err?.code;
+    if (code === 190) return 'A chave de acesso da Meta venceu ou foi trocada. Gere uma nova e salve aqui.';
+    if (code === 200 || code === 10 || code === 3 || code === 270) {
+        return `A chave não tem permissão para ${what}. Ela precisa das permissões "ads_read" (gasto dos anúncios) e "whatsapp_business_manage_events" (avisar vendas), e a conta de anúncio precisa estar liberada para ela no Gerenciador de Negócios.`;
+    }
+    if (code === 100) return `A Meta não encontrou o que foi pedido (${what}). Confira o número da conta de anúncio ou do conjunto de dados.`;
+    if (code === 4 || code === 17 || code === 613 || code === 80004) return 'A Meta pediu para esperar um pouco (muitas consultas). Tente de novo em alguns minutos.';
+    return err?.message ? `A Meta respondeu: ${err.message.slice(0, 200)}` : `Não foi possível ${what}.`;
+}
+
+type GraphResult<T> = { ok: true; data: T } | { ok: false; error: string };
+
+async function graphGet<T>(token: string, path: string, params: Record<string, string>, what: string): Promise<GraphResult<T>> {
+    const url = path.startsWith('http') ? path : `${GRAPH_API_BASE}/${path}?${new URLSearchParams(params)}`;
+    try {
+        const res = await fetch(url, { headers: { Authorization: `Bearer ${token}` }, cache: 'no-store' });
+        const body = await res.json().catch(() => ({}));
+        if (!res.ok || body?.error) return { ok: false, error: explainMetaError(body?.error, what) };
+        return { ok: true, data: body as T };
+    } catch {
+        return { ok: false, error: `Sem conexão com a Meta para ${what}. Tente de novo.` };
+    }
+}
+
+export interface AdAccountInfo { id: string; name: string; currency: string | null; status: number | null }
+
+/** Contas de anúncio que a chave enxerga (para o dono escolher). */
+export async function listAdAccounts(token: string): Promise<GraphResult<AdAccountInfo[]>> {
+    const r = await graphGet<{ data: { account_id: string; name: string; currency?: string; account_status?: number }[] }>(
+        token, 'me/adaccounts', { fields: 'account_id,name,currency,account_status', limit: '100' }, 'ver as contas de anúncio');
+    if (!r.ok) return r;
+    return { ok: true, data: (r.data.data || []).map(a => ({ id: a.account_id, name: a.name, currency: a.currency || null, status: a.account_status ?? null })) };
+}
+
+interface InsightRow {
+    ad_id: string; ad_name?: string; adset_name?: string; campaign_name?: string;
+    spend?: string; impressions?: string; clicks?: string; date_start: string;
+}
+
+/** Gasto por anúncio e por dia de uma conta, entre dois dias (AAAA-MM-DD). */
+export async function fetchAdInsights(token: string, accountId: string, since: string, until: string): Promise<GraphResult<InsightRow[]>> {
+    const rows: InsightRow[] = [];
+    let next: string | null = null;
+    let first = true;
+    for (let page = 0; page < 20 && (first || next); page++) {
+        const r: GraphResult<{ data: InsightRow[]; paging?: { next?: string } }> = first
+            ? await graphGet(token, `act_${accountId}/insights`, {
+                level: 'ad',
+                fields: 'ad_id,ad_name,adset_name,campaign_name,spend,impressions,clicks',
+                time_increment: '1',
+                time_range: JSON.stringify({ since, until }),
+                limit: '500',
+            }, `ler o gasto da conta ${accountId}`)
+            : await graphGet(token, next as string, {}, `ler o gasto da conta ${accountId}`);
+        if (!r.ok) return r;
+        rows.push(...(r.data.data || []));
+        next = r.data.paging?.next || null;
+        first = false;
+    }
+    return { ok: true, data: rows };
+}
+
+/**
+ * Atualiza o gasto dos últimos dias de todas as contas escolhidas.
+ * A Meta ainda ajusta o gasto de ontem, por isso relê alguns dias.
+ */
+export async function syncAdSpend(userId: string, days = 3): Promise<{ ok: boolean; rows: number; error?: string }> {
+    const settings = await loadAdsSettings(userId);
+    if (!settings.ad_account_ids.length) return { ok: false, rows: 0, error: 'Nenhuma conta de anúncio escolhida.' };
+    const tok = await resolveAdsToken(userId, settings);
+    if (!tok) {
+        const error = 'Falta a chave de acesso da Meta (nem a desta tela, nem a da API Oficial).';
+        await db().from('ad_profit_settings').update({ last_sync_error: error, updated_at: new Date().toISOString() }).eq('user_id', userId);
+        return { ok: false, rows: 0, error };
+    }
+    const now = new Date();
+    const until = spDay(now);
+    const since = spDay(new Date(now.getTime() - (Math.max(1, days) - 1) * 86_400_000));
+    let total = 0;
+    const errors: string[] = [];
+    for (const account of settings.ad_account_ids) {
+        const r = await fetchAdInsights(tok.token, account, since, until);
+        if (!r.ok) { errors.push(r.error); continue; }
+        const rows = r.data.map(x => ({
+            user_id: userId,
+            ad_account_id: account,
+            day: x.date_start,
+            ad_id: String(x.ad_id),
+            ad_name: x.ad_name || null,
+            adset_name: x.adset_name || null,
+            campaign_name: x.campaign_name || null,
+            spend: Number(x.spend) || 0,
+            impressions: Number(x.impressions) || 0,
+            clicks: Number(x.clicks) || 0,
+            updated_at: new Date().toISOString(),
+        }));
+        if (rows.length) {
+            const { error } = await db().from('ad_spend_daily').upsert(rows, { onConflict: 'user_id,ad_id,day' });
+            if (error) { errors.push(`Erro ao salvar o gasto: ${error.message}`); continue; }
+        }
+        total += rows.length;
+    }
+    const error = errors.length ? [...new Set(errors)].join(' ') : null;
+    await db().from('ad_profit_settings').update({
+        last_sync_at: new Date().toISOString(),
+        last_sync_error: error,
+        updated_at: new Date().toISOString(),
+    }).eq('user_id', userId);
+    return { ok: !error, rows: total, ...(error && { error }) };
+}
+
+/** Todas as contas com gasto a atualizar (cron). */
+export async function syncAllAdSpend(): Promise<{ users: number; rows: number; errors: number }> {
+    const { data } = await db().from('ad_profit_settings').select('user_id').neq('ad_account_ids', '{}');
+    let rows = 0, errors = 0;
+    for (const { user_id } of (data || []) as { user_id: string }[]) {
+        const r = await syncAdSpend(user_id).catch(() => ({ ok: false, rows: 0 }));
+        rows += r.rows;
+        if (!r.ok) errors += 1;
+    }
+    return { users: (data || []).length, rows, errors };
+}
+
+/**
+ * Avisa a Meta que uma cliente vinda de anúncio comprou (Conversions API para
+ * mensagens). Só manda quando o dono ligou o aviso, tem conjunto de dados e a
+ * cliente chegou com o código do clique (ctwa_clid). Nunca derruba a venda:
+ * qualquer erro fica só registrado.
+ */
+export async function sendPurchaseToMeta(p: {
+    userId: string;
+    orderId: string;
+    contactId: string;
+    conversationId: string | null;
+    value: number | null;
+    productName: string | null;
+}): Promise<'sent' | 'skipped' | 'failed'> {
+    try {
+        const settings = await loadAdsSettings(p.userId);
+        if (!settings.send_purchase || !settings.dataset_id) return 'skipped';
+        const { data: contact } = await db().from('contacts').select('origin_ad').eq('id', p.contactId).eq('user_id', p.userId).maybeSingle();
+        const clid = (contact?.origin_ad as { ctwaClid?: string } | null)?.ctwaClid;
+        if (!clid) return 'skipped';
+        const tok = await resolveAdsToken(p.userId, settings);
+        if (!tok || !tok.wabaId) return 'skipped';
+
+        const eventId = `order_${p.orderId}`;
+        const { data: already } = await db().from('conversion_events').select('id')
+            .eq('user_id', p.userId).eq('event_id', eventId).eq('status', 'sent').limit(1);
+        if (already && already.length) return 'skipped';
+
+        const payload = {
+            data: [{
+                event_name: 'Purchase',
+                event_time: Math.floor(Date.now() / 1000),
+                event_id: eventId,
+                action_source: 'business_messaging',
+                messaging_channel: 'whatsapp',
+                user_data: { whatsapp_business_account_id: tok.wabaId, ctwa_clid: clid },
+                custom_data: {
+                    currency: 'BRL',
+                    value: Number(p.value) || 0,
+                    ...(p.productName && { content_name: p.productName }),
+                },
+            }],
+        };
+        let status: 'sent' | 'failed' = 'failed';
+        let response: unknown = null;
+        let errorMessage: string | null = null;
+        try {
+            const res = await fetch(`${GRAPH_API_BASE}/${settings.dataset_id}/events`, {
+                method: 'POST',
+                headers: { Authorization: `Bearer ${tok.token}`, 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload),
+            });
+            response = await res.json().catch(() => null);
+            const body = response as { events_received?: number; error?: { code?: number; message?: string } } | null;
+            if (res.ok && (body?.events_received || 0) > 0) status = 'sent';
+            else errorMessage = explainMetaError(body?.error, 'avisar a venda à Meta');
+        } catch {
+            errorMessage = 'Sem conexão com a Meta para avisar a venda.';
+        }
+        await db().from('conversion_events').insert({
+            user_id: p.userId,
+            contact_id: p.contactId,
+            conversation_id: p.conversationId,
+            event_name: 'Purchase',
+            pixel_id: settings.dataset_id,
+            event_id: eventId,
+            status,
+            error_message: errorMessage,
+            payload,
+            response,
+            sent_at: status === 'sent' ? new Date().toISOString() : null,
+        });
+        console.log(`[ADS_PURCHASE] Pedido ${p.orderId}: aviso de venda à Meta ${status}${errorMessage ? ` (${errorMessage})` : ''}.`);
+        return status;
+    } catch (err) {
+        console.error('[ADS_PURCHASE] Falha ao avisar a venda:', err instanceof Error ? err.message : err);
+        return 'failed';
+    }
+}

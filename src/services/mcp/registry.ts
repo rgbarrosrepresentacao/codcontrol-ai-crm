@@ -6,12 +6,14 @@ import type { McpTool } from './protocol';
 import { CONFIG_TOOLS } from './tools';
 import { OPERATION_TOOLS, MAX_MESSAGES_PER_HOUR } from './tools-operacao';
 import { FOLLOWUP_TOOLS } from './tools-followup';
+import { ADS_TOOLS } from './tools-anuncios';
 
-export const MCP_TOOLS: McpTool[] = [...CONFIG_TOOLS, ...OPERATION_TOOLS, ...FOLLOWUP_TOOLS];
+export const MCP_TOOLS: McpTool[] = [...CONFIG_TOOLS, ...OPERATION_TOOLS, ...FOLLOWUP_TOOLS, ...ADS_TOOLS];
 
 export const MCP_INSTRUCTIONS = [
     'Você está conectado ao CRM CodControl do dono da loja: vendas pelo WhatsApp com pagamento na entrega, atendidas por uma IA vendedora.',
     'Você é o braço direito do dono: acompanha vendas e conversas, cadastra e ajusta produtos (fichas), escreve os manuais de vendas das campanhas, cuida dos pedidos e, se o link permitir, responde clientes e liga/desliga a IA.',
+    'Para saber qual anúncio dá lucro, use ver_lucro_anuncios.',
     'Para começar, ver_resumo mostra o dia. listar_conversas com filtro "precisam_de_voce" mostra quem está esperando uma pessoa.',
     'Regras:',
     '(1) Antes de escrever um manual, leia ver_regras_da_ia: aquelas regras já valem sempre.',

@@ -8,7 +8,7 @@ import {
     Bot, LayoutDashboard, Smartphone, Brain, Users, Settings, LogOut, Shield, X, Menu,
     CreditCard, LifeBuoy, MessageSquare, Filter, PlayCircle, BookOpen, Megaphone, Phone,
     Rocket, MessageCircleCode, Building2, BarChart3, Clock, Package, ShoppingBag,
-    PanelLeftClose, PanelLeftOpen, Download, type LucideIcon,
+    PanelLeftClose, PanelLeftOpen, Download, TrendingUp, type LucideIcon,
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { canUseMetaAPI } from '@/lib/plan-features'
@@ -52,6 +52,7 @@ function buildGroups(isAdmin: boolean, metaAllowed: boolean): NavGroup[] {
         {
             title: 'Marketing',
             items: [
+                { href: '/dashboard/lucro', label: 'Lucro por anúncio', icon: TrendingUp },
                 { href: '/dashboard/pixel', label: 'Pixel & Conversões', icon: BarChart3 },
                 { href: '/dashboard/funis', label: 'Funis de Venda', icon: Filter },
                 { href: '/dashboard/follow-up', label: 'Follow-up', icon: Clock },

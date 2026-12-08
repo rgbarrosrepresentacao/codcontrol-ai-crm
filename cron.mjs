@@ -115,6 +115,23 @@ cron.schedule('*/5 * * * *', async () => {
     }
 });
 
+// ── Lucro por anúncio: puxa o gasto dos anúncios da Meta — de hora em hora, no minuto 15 ──
+cron.schedule('15 * * * *', async () => {
+    try {
+        const port = process.env.PORT || 3000;
+        const res = await fetch(`http://127.0.0.1:${port}/api/cron/ads-spend`, {
+            headers: {
+                'Content-Type': 'application/json',
+                'Authorization': `Bearer ${process.env.CRON_SECRET}`
+            }
+        });
+        const data = await res.text();
+        console.log(`[CRON-ADS-SPEND] Response (${res.status}):`, data);
+    } catch (error) {
+        console.error('[CRON-ADS-SPEND] Error:', error.message);
+    }
+});
+
 // ── Cleanup de mídias antigas — roda 1 vez por dia às 3h da manhã ────────────
 // Remove do Supabase Storage mídias com mais de 60 dias para economizar espaço.
 cron.schedule('0 3 * * *', async () => {

@@ -27,6 +27,7 @@ import {
     FALSE_CONFIRMATION_INSTRUCTION, type OrderGateResult, type ConfirmationState,
 } from '@/services/orders/order-data';
 import { OrderService, ORDERS_PAGE_URL, chatPageUrl } from '@/services/orders/orders';
+import { sendPurchaseToMeta } from '@/services/ads/meta-ads';
 
 // ── Utilitário: limpa texto antes de converter em áudio ────────────────────
 function cleanTextForAudio(text: string): string {
@@ -832,6 +833,15 @@ async function handleWebhookLogic(body: any, correlationId: string, isRetry: boo
                 console.log(`[ORDER_CREATED] [${correlationId}] Pedido ${saved.id}${saved.duplicated ? ' (já existia)' : ''} | gatilho=${trigger} | valor=${order.valor_total ?? '?'} | promo=${usedPromo}`);
 
                 if (!saved.duplicated) {
+                    // Cliente veio de anúncio: avisa a Meta da venda (só se o dono ligou). Nunca trava a venda.
+                    void sendPurchaseToMeta({
+                        userId: profile.id,
+                        orderId: saved.id,
+                        contactId: contact.id,
+                        conversationId: conversationId || null,
+                        value: order.valor_total,
+                        productName: order.produto || null,
+                    });
                     void notifyUser(profile.id, 'sale', salePush(saved.id, order.nome, [order.produto, order.variacao].filter(Boolean).join(' — ') || null, formatBRL(order.valor_total) || null));
                     try {
                         if (profile.sale_notifications_enabled && profile.notification_whatsapp) {

@@ -622,7 +622,8 @@ describe('follow-up pela conexão', () => {
     it('salvar_followup: só aparece para link com acesso total', () => {
         const tool = MCP_TOOLS.find(t => t.name === 'salvar_followup')!;
         expect(toolLevel(tool)).toBe('total');
-        expect(canUseTool(tool, 'editar')).toBe(false);
+        expect(canUseTool({ accessLevel: 'editar' }, tool)).toBe(false);
+        expect(canUseTool({ accessLevel: 'total' }, tool)).toBe(true);
         expect(toolLevel(MCP_TOOLS.find(t => t.name === 'ver_followup')!)).toBe('ler');
     });
 });
