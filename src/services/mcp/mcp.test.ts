@@ -124,7 +124,7 @@ describe('protocolo MCP', () => {
             expect(t.inputSchema.additionalProperties).toBe(false);
         }
         const writers = tools.filter(t => !t.annotations.readOnlyHint).map(t => t.name).sort();
-        expect(writers).toEqual(['atualizar_pedido', 'enviar_mensagem', 'ligar_ia', 'pausar_ia_conversa', 'salvar_campanha', 'salvar_config_ia', 'salvar_conhecimento', 'salvar_produto']);
+        expect(writers).toEqual(['atualizar_pedido', 'enviar_mensagem', 'ligar_ia', 'pausar_ia_conversa', 'salvar_campanha', 'salvar_config_ia', 'salvar_conhecimento', 'salvar_followup', 'salvar_produto']);
     });
 
     it('ferramenta desconhecida é erro do protocolo', async () => {
@@ -597,5 +597,32 @@ describe('ferramentas do dia a dia', () => {
         const upd = findCall(calls, 'ai_configurations', 'update');
         expect(payload(upd, 'update')).toMatchObject({ is_active: false });
         expect(has(upd, 'eq', 'user_id', USER)).toBe(true);
+    });
+});
+
+describe('follow-up pela conexão', () => {
+    it('salvar_followup: cria na conta do link, mantém o padrão nos campos não informados', async () => {
+        const calls = fakeDb();
+        const { text, isError } = await callTool('salvar_followup', { estrategia: 'consultivo', instrucoes: '  Seja gentil.  ' });
+        expect(isError).toBe(false);
+        expect(text).toContain('Follow-up salvo');
+        const row = payload(findCall(calls, 'followup_settings', 'upsert'), 'upsert') as Record<string, unknown>;
+        expect(row).toMatchObject({ user_id: USER, enabled: false, delay_minutes: 60, max_attempts: 2, strategy: 'consultivo', custom_prompt: 'Seja gentil.', use_ai: true });
+        expect(has(findCall(calls, 'followup_settings', 'select'), 'eq', 'user_id', USER)).toBe(true);
+    });
+
+    it('salvar_followup: recusa início depois do fim, sem gravar', async () => {
+        const calls = fakeDb();
+        const { text, isError } = await callTool('salvar_followup', { horario_inicio: '22:00', horario_fim: '08:00' });
+        expect(isError).toBe(true);
+        expect(text).toContain('antes do horário de fim');
+        expect(calls.some(c => has(c, 'upsert'))).toBe(false);
+    });
+
+    it('salvar_followup: só aparece para link com acesso total', () => {
+        const tool = MCP_TOOLS.find(t => t.name === 'salvar_followup')!;
+        expect(toolLevel(tool)).toBe('total');
+        expect(canUseTool(tool, 'editar')).toBe(false);
+        expect(toolLevel(MCP_TOOLS.find(t => t.name === 'ver_followup')!)).toBe('ler');
     });
 });

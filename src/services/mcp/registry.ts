@@ -5,8 +5,9 @@
 import type { McpTool } from './protocol';
 import { CONFIG_TOOLS } from './tools';
 import { OPERATION_TOOLS, MAX_MESSAGES_PER_HOUR } from './tools-operacao';
+import { FOLLOWUP_TOOLS } from './tools-followup';
 
-export const MCP_TOOLS: McpTool[] = [...CONFIG_TOOLS, ...OPERATION_TOOLS];
+export const MCP_TOOLS: McpTool[] = [...CONFIG_TOOLS, ...OPERATION_TOOLS, ...FOLLOWUP_TOOLS];
 
 export const MCP_INSTRUCTIONS = [
     'Você está conectado ao CRM CodControl do dono da loja: vendas pelo WhatsApp com pagamento na entrega, atendidas por uma IA vendedora.',
@@ -18,6 +19,7 @@ export const MCP_INSTRUCTIONS = [
     '(3) Cada campanha tem um produto: a ficha guarda os fatos, o manual guarda o jeito de vender.',
     '(4) Mostre ao dono o que vai mudar e confirme antes de salvar; só ligue uma campanha ou a IA quando ele pedir.',
     `(5) Mensagem para cliente: sempre mostre a prévia (enviar_mensagem sem "confirmado") e só envie com o ok do dono. Uma cliente por vez, nunca disparo em massa (máximo ${MAX_MESSAGES_PER_HOUR} por hora). Respeite quem pediu para não receber mensagens.`,
-    '(6) Estas ferramentas não apagam dados, não mostram chaves de API e não mexem em plano ou pagamento.',
+    '(6) Follow-up (lembrete automático para quem parou de responder): ver_followup mostra como está; salvar_followup muda. Mostre ao dono o que vai mudar e só ligue com o ok dele.',
+    '(7) Estas ferramentas não apagam dados, não mostram chaves de API e não mexem em plano ou pagamento.',
     'Responda ao dono em português do Brasil simples, sem termos técnicos.',
 ].join('\n');
