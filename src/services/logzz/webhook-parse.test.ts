@@ -1,0 +1,105 @@
+import { describe, it, expect } from 'vitest';
+import { mapLogzzStatus, extractLogzzFields, phoneKey, phoneTail, shouldApply, pickOrder, parseBody, type OrderLite } from './webhook-parse';
+
+describe('situação da Logzz', () => {
+    it('entende as palavras mais comuns', () => {
+        expect(mapLogzzStatus('Entregue')).toBe('entregue');
+        expect(mapLogzzStatus('PEDIDO ENTREGUE')).toBe('entregue');
+        expect(mapLogzzStatus('delivered')).toBe('entregue');
+        expect(mapLogzzStatus('Frustrado')).toBe('frustrado');
+        expect(mapLogzzStatus('Não entregue')).toBe('frustrado');
+        expect(mapLogzzStatus('nao_entregue')).toBe('frustrado');
+        expect(mapLogzzStatus('Devolvido ao remetente')).toBe('frustrado');
+        expect(mapLogzzStatus('Cancelado')).toBe('cancelado');
+        expect(mapLogzzStatus('Reembolsado')).toBe('cancelado');
+        expect(mapLogzzStatus('Agendado')).toBe('lancado');
+        expect(mapLogzzStatus('Reagendado')).toBe('lancado');
+        expect(mapLogzzStatus('Em rota de entrega')).toBe('lancado');
+        expect(mapLogzzStatus('Saiu com o entregador')).toBe('lancado'); // "entregador" não é "entregue"
+        expect(mapLogzzStatus('Em separação')).toBe('lancado');
+    });
+
+    it('situação desconhecida não muda nada', () => {
+        expect(mapLogzzStatus('Pendente')).toBeNull();
+        expect(mapLogzzStatus('3')).toBeNull();
+        expect(mapLogzzStatus('')).toBeNull();
+        expect(mapLogzzStatus(null)).toBeNull();
+    });
+});
+
+describe('leitura do aviso', () => {
+    it('acha situação, telefone da cliente e número do pedido em vários níveis', () => {
+        const f = extractLogzzFields({
+            event: 'order.updated',
+            producer: { phone: '11 3333-4444 ramal' },
+            order: { id: 'LZ-987', status: { id: 7, name: 'Entregue' } },
+            client: { name: 'Maria', phone: '+55 (21) 99876-5432' },
+        });
+        expect(f.statusRaw).toBe('Entregue');
+        expect(f.phone).toBe('+55 (21) 99876-5432');
+        expect(f.logzzOrderId).toBe('LZ-987');
+    });
+
+    it('prefere a situação por extenso ao código numérico', () => {
+        const f = extractLogzzFields({ status: 3, status_name: 'Frustrado', telefone: '21998765432', order_id: 55 });
+        expect(f.statusRaw).toBe('Frustrado');
+        expect(f.logzzOrderId).toBe('55');
+    });
+
+    it('formulário com colchetes e nomes em camelCase', () => {
+        expect(extractLogzzFields(parseBody('status=Agendado&client%5Bphone%5D=11999998888&orderId=ABC'))).toEqual({
+            statusRaw: 'Agendado', phone: '11999998888', logzzOrderId: 'ABC',
+        });
+        expect(extractLogzzFields({ statusName: 'Entregue', customerPhone: '11999998888' }).statusRaw).toBe('Entregue');
+    });
+
+    it('aviso estranho não quebra', () => {
+        expect(extractLogzzFields(parseBody('qualquer coisa'))).toEqual({ statusRaw: null, phone: null, logzzOrderId: null });
+        expect(extractLogzzFields(null)).toEqual({ statusRaw: null, phone: null, logzzOrderId: null });
+        expect(parseBody('')).toEqual({});
+    });
+});
+
+describe('telefone', () => {
+    it('compara com e sem 55, com e sem o 9', () => {
+        expect(phoneKey('+55 (11) 99999-8888')).toBe('1199998888');
+        expect(phoneKey('11999998888')).toBe('1199998888');
+        expect(phoneKey('551199998888')).toBe('1199998888');
+        expect(phoneKey('011999998888')).toBe('1199998888');
+        expect(phoneKey('99998888')).toBeNull();
+        expect(phoneTail('5521998765432')).toBe('(21) ****-5432');
+    });
+});
+
+describe('troca de situação', () => {
+    it('aviso atrasado não desfaz entrega; frustrado reagendado volta a lançado', () => {
+        expect(shouldApply('lancar', 'lancado')).toBe(true);
+        expect(shouldApply('lancado', 'entregue')).toBe(true);
+        expect(shouldApply('entregue', 'lancado')).toBe(false);
+        expect(shouldApply('frustrado', 'lancado')).toBe(true);
+        expect(shouldApply('lancado', 'lancado')).toBe(false);
+        expect(shouldApply('lancado', null)).toBe(false);
+        expect(shouldApply('entregue', 'frustrado')).toBe(true);
+    });
+});
+
+describe('qual pedido', () => {
+    const o = (id: string, status: string, phone: string, created: string, logzz: string | null = null): OrderLite =>
+        ({ id, status, customer_phone: phone, created_at: created, logzz_order_id: logzz });
+
+    it('pelo número da Logzz primeiro; senão pelo telefone, em andamento e mais novo', () => {
+        const orders = [
+            o('velho', 'entregue', '5511999998888', '2026-11-01T00:00:00Z'),
+            o('novo', 'lancado', '5511999998888', '2026-12-01T00:00:00Z'),
+            o('outra', 'lancado', '5521988887777', '2026-12-02T00:00:00Z', 'LZ-1'),
+        ];
+        expect(pickOrder(orders, { logzzOrderId: 'LZ-1', phone: null })?.id).toBe('outra');
+        expect(pickOrder(orders, { logzzOrderId: null, phone: '(11) 99999-8888' })?.id).toBe('novo');
+        expect(pickOrder(orders, { logzzOrderId: null, phone: '31911112222' })).toBeNull();
+    });
+
+    it('não pega pedido já ligado a outro pedido da Logzz', () => {
+        const orders = [o('a', 'lancado', '11999998888', '2026-12-01T00:00:00Z', 'LZ-A')];
+        expect(pickOrder(orders, { logzzOrderId: 'LZ-B', phone: '11999998888' })).toBeNull();
+    });
+});

@@ -1,0 +1,183 @@
+/**
+ * Leitura dos avisos (webhook) da Logzz. A Logzz não publica o formato do
+ * aviso, então aqui tudo é tolerante: procura a situação, o telefone e o
+ * número do pedido pelos nomes de campo mais comuns, em qualquer nível.
+ * Funções puras, para testar sem banco.
+ */
+
+export type OrderStatus = 'lancar' | 'lancado' | 'entregue' | 'frustrado' | 'cancelado';
+
+export const STATUS_LABEL: Record<OrderStatus, string> = {
+    lancar: 'Lançar na Logzz',
+    lancado: 'Lançado',
+    entregue: 'Entregue',
+    frustrado: 'Frustrado',
+    cancelado: 'Cancelado',
+};
+
+/** Minúsculo, sem acento, sem espaço sobrando. */
+export function norm(s: unknown): string {
+    return String(s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[_-]+/g, ' ').replace(/\s+/g, ' ').trim();
+}
+
+/**
+ * Situação escrita pela Logzz → situação do CRM. null = ainda não conhecida
+ * (o aviso fica guardado e nada muda). A ordem importa: "não entregue"
+ * precisa virar frustrado antes de "entregue" ser testado.
+ */
+export function mapLogzzStatus(raw: unknown): OrderStatus | null {
+    const s = norm(raw);
+    if (!s) return null;
+    if (/\bnao entreg|frustr|devolv|recusad|ausente|retornad|retorno|insucesso|extravi|\bfailed\b|\breturned\b|undeliver/.test(s)) return 'frustrado';
+    if (/cancel|reembols|estorn|chargeback|refund/.test(s)) return 'cancelado';
+    if (/\bentregue\b|\bentregado\b|entrega (realizada|efetuada|concluida|feita)|\bdelivered\b|\bconcluid|\bfinalizad|\bcompleted?\b/.test(s)) return 'entregue';
+    if (/agendad|reagend|em rota|a caminho|saiu|separa|confirmad|aprovad|enviad|colet|despach|transito|transit|expedid|postad|scheduled|shipped|approved|confirmed/.test(s)) return 'lancado';
+    return null;
+}
+
+type Json = unknown;
+
+const STATUS_KEYS = ['status', 'situacao', 'status name', 'statusname', 'order status', 'delivery status', 'status entrega', 'status pedido', 'event', 'evento', 'event name'];
+const PHONE_KEYS = ['phone', 'telefone', 'celular', 'whatsapp', 'client phone', 'customer phone', 'phone number', 'fone', 'tel', 'mobile', 'cellphone'];
+const ORDER_ID_KEYS = ['order id', 'pedido id', 'id pedido', 'order code', 'codigo pedido', 'order number', 'numero pedido', 'sale id', 'venda id', 'id venda', 'codigo', 'code', 'hash'];
+const ORDER_PARENTS = ['order', 'pedido', 'sale', 'venda', 'data'];
+const CUSTOMER_PARENTS = ['client', 'cliente', 'customer', 'comprador', 'buyer', 'destinatario', 'recipient', 'consumer', 'lead'];
+
+/** Último pedaço do nome do campo ("client[phone]" → "phone", "customer.phone" → "phone"). */
+function keyName(k: string): string {
+    const parts = k.split(/[[\].]+/).filter(Boolean);
+    // "clientPhone" → "client phone"
+    return norm((parts[parts.length - 1] || k).replace(/([a-z0-9])([A-Z])/g, '$1 $2'));
+}
+
+interface Found { key: string; parent: string; value: Json; depth: number }
+
+function walk(node: Json, parent: string, depth: number, out: Found[]) {
+    if (depth > 5 || node === null || typeof node !== 'object') return;
+    if (Array.isArray(node)) {
+        node.slice(0, 20).forEach(item => walk(item, parent, depth + 1, out));
+        return;
+    }
+    for (const [k, v] of Object.entries(node as Record<string, Json>)) {
+        const name = keyName(k);
+        out.push({ key: name, parent, value: v, depth });
+        if (v && typeof v === 'object') walk(v, name, depth + 1, out);
+    }
+}
+
+/** Texto de um valor simples, ou do nome/rótulo de um objeto ({ name: 'Entregue' }). */
+function asText(v: Json): string | null {
+    if (typeof v === 'string') return v.trim() || null;
+    if (typeof v === 'number') return String(v);
+    if (v && typeof v === 'object' && !Array.isArray(v)) {
+        const o = v as Record<string, Json>;
+        for (const k of ['name', 'label', 'nome', 'descricao', 'description', 'title', 'status']) {
+            if (typeof o[k] === 'string' && (o[k] as string).trim()) return (o[k] as string).trim();
+        }
+    }
+    return null;
+}
+
+function pick(found: Found[], keys: string[], accept: (v: Json) => string | null, parents?: string[]): string | null {
+    for (const key of keys) {
+        const hits = found
+            .filter(f => f.key === key && (!parents || f.depth === 0 || parents.includes(f.parent)))
+            .sort((a, b) => a.depth - b.depth);
+        for (const h of hits) {
+            const v = accept(h.value);
+            if (v) return v;
+        }
+    }
+    return null;
+}
+
+export interface LogzzFields { statusRaw: string | null; phone: string | null; logzzOrderId: string | null }
+
+export function extractLogzzFields(payload: Json): LogzzFields {
+    const found: Found[] = [];
+    walk(payload, '', 0, found);
+    // Situação escrita por extenso vale mais que um código numérico.
+    const statusRaw = pick(found, STATUS_KEYS, v => {
+        const t = asText(v);
+        return t && !/^\d+$/.test(t) ? t : null;
+    }) || pick(found, STATUS_KEYS, asText);
+    const phoneText = (v: Json) => {
+        const t = asText(v);
+        return t && t.replace(/\D/g, '').length >= 10 ? t : null;
+    };
+    // Telefone da cliente primeiro (não o do produtor ou do afiliado).
+    const phone = pick(found, PHONE_KEYS, phoneText, CUSTOMER_PARENTS) || pick(found, PHONE_KEYS, phoneText);
+    const idText = (v: Json) => {
+        const t = asText(v);
+        return t && t.length <= 80 ? t : null;
+    };
+    const logzzOrderId = pick(found, ORDER_ID_KEYS, idText) || pick(found, ['id'], idText, ORDER_PARENTS);
+    return { statusRaw: statusRaw ? statusRaw.slice(0, 120) : null, phone, logzzOrderId };
+}
+
+/**
+ * Chave para comparar telefones: DDD + 8 últimos dígitos. Assim
+ * "+55 (11) 99999-8888", "11999998888" e "551199998888" (sem o 9) batem.
+ */
+export function phoneKey(raw: string | null | undefined): string | null {
+    let d = String(raw || '').replace(/\D/g, '').replace(/^0+/, '');
+    if (d.length >= 12 && d.startsWith('55')) d = d.slice(2);
+    if (d.length < 10) return null;
+    return d.slice(0, 2) + d.slice(-8);
+}
+
+/** DDD + 4 últimos dígitos, para o dono conferir sem expor o número todo. */
+export function phoneTail(raw: string | null | undefined): string | null {
+    const k = phoneKey(raw);
+    return k ? `(${k.slice(0, 2)}) ****-${k.slice(-4)}` : null;
+}
+
+const FINAL: OrderStatus[] = ['entregue', 'frustrado', 'cancelado'];
+
+/**
+ * Pode trocar a situação? A Logzz manda a palavra final; avisos atrasados
+ * não desfazem uma entrega. "Lançado" só entra a partir de "a lançar" ou de
+ * um frustrado que foi reagendado.
+ */
+export function shouldApply(current: string, next: OrderStatus | null): boolean {
+    if (!next || current === next) return false;
+    if (FINAL.includes(next)) return true;
+    if (next === 'lancado') return current === 'lancar' || current === 'frustrado';
+    return false;
+}
+
+export interface OrderLite { id: string; status: string; customer_phone: string | null; created_at: string; logzz_order_id: string | null }
+
+/**
+ * Acha o pedido do CRM: primeiro pelo número do pedido da Logzz (se já foi
+ * ligado antes), depois pelo telefone. Entre vários da mesma cliente, prefere
+ * o que ainda está em andamento e o mais novo; nunca pega um pedido que já
+ * está ligado a outro pedido da Logzz.
+ */
+export function pickOrder(orders: OrderLite[], fields: Pick<LogzzFields, 'phone' | 'logzzOrderId'>): OrderLite | null {
+    if (fields.logzzOrderId) {
+        const byId = orders.find(o => o.logzz_order_id === fields.logzzOrderId);
+        if (byId) return byId;
+    }
+    const key = phoneKey(fields.phone);
+    if (!key) return null;
+    const open = (s: string) => (s === 'lancar' || s === 'lancado' ? 0 : 1);
+    const candidates = orders
+        .filter(o => phoneKey(o.customer_phone) === key)
+        .filter(o => !o.logzz_order_id || !fields.logzzOrderId || o.logzz_order_id === fields.logzzOrderId)
+        .sort((a, b) => open(a.status) - open(b.status) || b.created_at.localeCompare(a.created_at));
+    return candidates[0] || null;
+}
+
+/** Corpo do aviso: JSON, formulário (a=b&c=d) ou texto puro. */
+export function parseBody(raw: string): Json {
+    const text = raw.trim();
+    if (!text) return {};
+    try {
+        return JSON.parse(text);
+    } catch { /* não é JSON */ }
+    if (/^[^=&\s]+=[^&]*(&[^=&\s]+=[^&]*)*$/.test(text)) {
+        return Object.fromEntries(new URLSearchParams(text));
+    }
+    return { texto: text.slice(0, 5000) };
+}

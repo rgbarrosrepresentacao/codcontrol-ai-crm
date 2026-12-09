@@ -2,10 +2,11 @@
 
 import { useState, useEffect } from 'react'
 import { supabase } from '@/lib/supabase'
-import { ShoppingBag, Loader2, AlertCircle, Copy, MessageCircle, RefreshCw, BellOff } from 'lucide-react'
+import { ShoppingBag, Loader2, AlertCircle, Copy, MessageCircle, RefreshCw, BellOff, Link2 } from 'lucide-react'
 import { toast } from 'sonner'
 import { formatBRL } from '@/services/whatsapp/product-sheet'
 import { PageShell, PageHeader, StatCard, EmptyState, cardClass, buttonClass } from '@/components/ui/page'
+import LogzzWebhookCard from './LogzzWebhookCard'
 
 type OrderStatus = 'lancar' | 'lancado' | 'entregue' | 'frustrado' | 'cancelado'
 
@@ -75,6 +76,7 @@ export default function OrdersPage() {
   const [loading, setLoading] = useState(true)
   const [tableMissing, setTableMissing] = useState(false)
   const [filter, setFilter] = useState<OrderStatus | 'todos'>('lancar')
+  const [showLogzz, setShowLogzz] = useState(false)
 
   function load() {
     return supabase
@@ -129,12 +131,17 @@ export default function OrdersPage() {
       <PageHeader
         title="Pedidos"
         description="Vendas confirmadas pela cliente no WhatsApp. Lance na Logzz e atualize o status aqui."
-        actions={
+        actions={<>
+          <button onClick={() => setShowLogzz(v => !v)} className={buttonClass.secondary}>
+            <Link2 size={15} /> Ligar à Logzz
+          </button>
           <button onClick={() => { setLoading(true); load() }} className={buttonClass.secondary}>
             <RefreshCw size={15} /> Atualizar
           </button>
-        }
+        </>}
       />
+
+      {showLogzz && <LogzzWebhookCard onChanged={() => load()} />}
 
       {tableMissing && !loading && (
         <div className="bg-amber-50 border border-amber-200 text-amber-800 p-4 rounded-xl text-sm flex gap-3">
