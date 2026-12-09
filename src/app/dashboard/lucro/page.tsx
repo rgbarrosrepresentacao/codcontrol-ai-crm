@@ -280,7 +280,7 @@ function SettingsCard({ onSaved }: { onSaved: () => void }) {
                     <p className="text-xs text-slate-500 mt-2">Também escolhidas: {accounts.filter(a => !known.has(a)).join(', ')}
                         <button className="ml-2 underline" onClick={() => setAccounts(s => s.filter(x => known.has(x)))}>tirar</button></p>
                 )}
-                <input className={cn(inputClass, 'mt-2 max-w-sm')} placeholder="Ou digite o número da conta (ex.: 1746902220001067)"
+                <input className={cn(inputClass, 'mt-2 max-w-sm')} placeholder="Ou digite o número da conta de anúncio"
                     value={manualAccount} onChange={e => setManualAccount(e.target.value)} />
             </div>
 
@@ -304,7 +304,7 @@ function SettingsCard({ onSaved }: { onSaved: () => void }) {
                 </p>
                 <div className="mt-3 flex flex-col sm:flex-row gap-3 sm:items-end max-w-xl">
                     <label className="text-sm text-slate-700 flex-1">Número do conjunto de dados (Pixel)
-                        <input className={cn(inputClass, 'mt-1')} inputMode="numeric" placeholder="ex.: 1622448398959009" value={datasetId} onChange={e => setDatasetId(e.target.value)} />
+                        <input className={cn(inputClass, 'mt-1')} inputMode="numeric" placeholder="número do conjunto de dados" value={datasetId} onChange={e => setDatasetId(e.target.value)} />
                     </label>
                     <label className="flex items-center gap-2 text-sm text-slate-700 h-9">
                         <input type="checkbox" checked={sendPurchase} onChange={e => setSendPurchase(e.target.checked)} />
