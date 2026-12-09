@@ -53,6 +53,31 @@ describe('leitura do aviso', () => {
         expect(extractLogzzFields({ statusName: 'Entregue', customerPhone: '11999998888' }).statusRaw).toBe('Entregue');
     });
 
+    it('formato real da Logzz (aviso de teste do tipo Pedidos, 08/12/2026)', () => {
+        // Mesmos campos do aviso de teste da Logzz; dados de mentira.
+        const f = extractLogzzFields({
+            order_number: '1000S0123P1000',
+            order_status: 'Agendado',
+            order_status_description: 'Your order is being processed.',
+            client_name: 'John Doe',
+            client_phone: '(21) 99876-5432',
+            producer_phone: '(11) 98765-4321',
+            affiliate_phone: '11-1234-5678',
+            main_order_number: null,
+            first_order: true,
+            second_order: false,
+            external_id: 'venq000x10',
+            date_delivery: '2026-12-13 23:00:45',
+            delivery_estimate: '23:00',
+            logistic_fees: { total: '24,98', delivery_fee: '19,99', handling_fee: '4,99' },
+            products: { main: { quantity: '3', product_code: 'FP12345', product_name: 'Produto', variations: [{ product_code: 'FP123451' }] } },
+            utm: { utm_source: 'google', utm_campaign: 'summer-sale' },
+        });
+        // Telefone da cliente (não o do produtor nem do afiliado) e número do pedido.
+        expect(f).toEqual({ statusRaw: 'Agendado', phone: '(21) 99876-5432', logzzOrderId: '1000S0123P1000' });
+        expect(mapLogzzStatus(f.statusRaw)).toBe('lancado');
+    });
+
     it('aviso estranho não quebra', () => {
         expect(extractLogzzFields(parseBody('qualquer coisa'))).toEqual({ statusRaw: null, phone: null, logzzOrderId: null });
         expect(extractLogzzFields(null)).toEqual({ statusRaw: null, phone: null, logzzOrderId: null });
