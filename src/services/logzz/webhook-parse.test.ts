@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { mapLogzzStatus, extractLogzzFields, phoneKey, phoneTail, shouldApply, pickOrder, parseBody, type OrderLite } from './webhook-parse';
+import { mapLogzzStatus, extractLogzzFields, phoneKey, phoneTail, shouldApply, pickOrder, parseBody, secondaryOf, type OrderLite } from './webhook-parse';
 
 describe('situação da Logzz', () => {
     it('entende as palavras mais comuns', () => {
@@ -17,6 +17,17 @@ describe('situação da Logzz', () => {
         expect(mapLogzzStatus('Em rota de entrega')).toBe('lancado');
         expect(mapLogzzStatus('Saiu com o entregador')).toBe('lancado'); // "entregador" não é "entregue"
         expect(mapLogzzStatus('Em separação')).toBe('lancado');
+    });
+
+    it('nomes que aparecem na lista de status da Logzz', () => {
+        expect(mapLogzzStatus('Agendado')).toBe('lancado');
+        expect(mapLogzzStatus('Reagendado')).toBe('lancado');
+        expect(mapLogzzStatus('Atrasado')).toBe('lancado');
+        expect(mapLogzzStatus('Completo')).toBe('entregue'); // entregue e pago
+        expect(mapLogzzStatus('Frustrado')).toBe('frustrado');
+        expect(mapLogzzStatus('Cancelado')).toBe('cancelado');
+        expect(mapLogzzStatus('Reembolsado')).toBe('cancelado');
+        expect(mapLogzzStatus('Pedido incompleto')).toBeNull(); // não é "Completo"
     });
 
     it('situação desconhecida não muda nada', () => {
@@ -85,6 +96,16 @@ describe('leitura do aviso', () => {
     });
 });
 
+describe('pedido secundário', () => {
+    it('reconhece pelo número do principal ou pela marca de secundário', () => {
+        expect(secondaryOf({ second_order: true, main_order_number: 'M-1' })).toBe('M-1');
+        expect(secondaryOf({ second_order: true, main_order_number: null })).toBe('?');
+        expect(secondaryOf({ second_order: 'true' })).toBe('?');
+        expect(secondaryOf({ second_order: false, main_order_number: null })).toBeNull();
+        expect(secondaryOf(null)).toBeNull();
+    });
+});
+
 describe('telefone', () => {
     it('compara com e sem 55, com e sem o 9', () => {
         expect(phoneKey('+55 (11) 99999-8888')).toBe('1199998888');
@@ -101,7 +122,10 @@ describe('troca de situação', () => {
         expect(shouldApply('lancar', 'lancado')).toBe(true);
         expect(shouldApply('lancado', 'entregue')).toBe(true);
         expect(shouldApply('entregue', 'lancado')).toBe(false);
-        expect(shouldApply('frustrado', 'lancado')).toBe(true);
+        expect(shouldApply('frustrado', 'lancado', 'Reagendado')).toBe(true);
+        expect(shouldApply('frustrado', 'lancado', 'Atrasado')).toBe(false); // atraso não desfaz frustrado
+        expect(shouldApply('lancar', 'lancado', 'Atrasado')).toBe(true);
+        expect(shouldApply('frustrado', 'entregue', 'Completo')).toBe(true); // entregue na nova tentativa
         expect(shouldApply('lancado', 'lancado')).toBe(false);
         expect(shouldApply('lancado', null)).toBe(false);
         expect(shouldApply('entregue', 'frustrado')).toBe(true);

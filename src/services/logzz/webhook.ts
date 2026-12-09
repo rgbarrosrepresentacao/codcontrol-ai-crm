@@ -6,7 +6,7 @@
 import crypto from 'crypto';
 import { getSupabaseAdmin } from '@/lib/supabase-admin';
 import { encrypt, decrypt } from '@/lib/crypto';
-import { extractLogzzFields, mapLogzzStatus, phoneTail, pickOrder, shouldApply, STATUS_LABEL, type OrderLite, type OrderStatus } from './webhook-parse';
+import { extractLogzzFields, mapLogzzStatus, phoneTail, pickOrder, secondaryOf, shouldApply, STATUS_LABEL, type OrderLite, type OrderStatus } from './webhook-parse';
 
 const db = () => getSupabaseAdmin();
 const KEEP_DAYS = 60;
@@ -74,6 +74,7 @@ export interface EventResult { applied: boolean; result: string; mappedStatus: O
 export async function processLogzzEvent(userId: string, payload: unknown, autoUpdate: boolean): Promise<EventResult> {
     const fields = extractLogzzFields(payload);
     const mapped = mapLogzzStatus(fields.statusRaw);
+    const secondary = secondaryOf(payload);
 
     let order: OrderLite | null = null;
     if (fields.logzzOrderId || fields.phone) {
@@ -88,13 +89,18 @@ export async function processLogzzEvent(userId: string, payload: unknown, autoUp
 
     let applied = false;
     let result: string;
+    const currentLabel = order ? STATUS_LABEL[order.status as OrderStatus] || order.status : '';
     if (!fields.statusRaw) result = 'Aviso sem situação reconhecida.';
+    // Pedido secundário (ligado a outro pedido da Logzz): só guarda, para não confundir o pedido principal.
+    else if (secondary) result = `Pedido secundário da Logzz${secondary !== '?' ? ` (do pedido ${secondary})` : ''}: só guardado, nada mudou.`;
     else if (!mapped) result = `Situação "${fields.statusRaw}" ainda não é conhecida pelo CRM; nada mudou.`;
     else if (!order) result = `Nenhum pedido do CRM com esse telefone (situação: ${STATUS_LABEL[mapped]}).`;
-    else if (!autoUpdate) result = `Só escutando: o pedido iria para "${STATUS_LABEL[mapped]}".`;
-    else if (!shouldApply(order.status, mapped)) {
-        result = `O pedido já está "${STATUS_LABEL[order.status as OrderStatus] || order.status}"; nada mudou.`;
-    } else {
+    else if (!shouldApply(order.status, mapped, fields.statusRaw)) {
+        result = autoUpdate
+            ? `O pedido já está "${currentLabel}"; nada mudou.`
+            : `Só escutando: o pedido já está "${currentLabel}"; nada mudaria.`;
+    } else if (!autoUpdate) result = `Só escutando: o pedido iria para "${STATUS_LABEL[mapped]}".`;
+    else {
         const patch: Record<string, unknown> = { status: mapped };
         if (fields.logzzOrderId && !order.logzz_order_id) patch.logzz_order_id = fields.logzzOrderId;
         const { error } = await db().from('orders').update(patch).eq('id', order.id).eq('user_id', userId);
@@ -105,7 +111,7 @@ export async function processLogzzEvent(userId: string, payload: unknown, autoUp
         }
     }
     // Mesmo sem mudar a situação, liga o pedido ao da Logzz para os próximos avisos.
-    if (autoUpdate && order && !applied && fields.logzzOrderId && !order.logzz_order_id) {
+    if (autoUpdate && order && !applied && !secondary && fields.logzzOrderId && !order.logzz_order_id) {
         await db().from('orders').update({ logzz_order_id: fields.logzzOrderId }).eq('id', order.id).eq('user_id', userId);
     }
 

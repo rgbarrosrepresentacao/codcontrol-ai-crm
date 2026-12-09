@@ -61,6 +61,20 @@ describe('aviso da Logzz', () => {
         expect(updates(calls)).toHaveLength(0);
     });
 
+    it('pedido secundário: só guarda, mesmo com atualizar sozinho ligado', async () => {
+        const calls = fakeDb(c => ({ data: isSelectOrders(c) ? [ORDER] : null, error: null }));
+        const r = await processLogzzEvent(USER, { order_status: 'Cancelado', order_number: 'S-2', main_order_number: 'M-1', second_order: true, client_phone: '11999998888' }, true);
+        expect(r.applied).toBe(false);
+        expect(r.result).toContain('secundário');
+        expect(updates(calls)).toHaveLength(0);
+    });
+
+    it('só escutando, pedido já entregue: avisa que nada mudaria', async () => {
+        fakeDb(c => ({ data: isSelectOrders(c) ? [{ ...ORDER, status: 'entregue' }] : null, error: null }));
+        const r = await processLogzzEvent(USER, { order_status: 'Agendado', client_phone: '11999998888' }, false);
+        expect(r.result).toBe('Só escutando: o pedido já está "Entregue"; nada mudaria.');
+    });
+
     it('link com formato certo', () => {
         expect(looksLikeWebhookToken('a'.repeat(43))).toBe(true);
         expect(looksLikeWebhookToken('curto')).toBe(false);

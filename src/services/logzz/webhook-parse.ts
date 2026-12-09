@@ -30,8 +30,9 @@ export function mapLogzzStatus(raw: unknown): OrderStatus | null {
     if (!s) return null;
     if (/\bnao entreg|frustr|devolv|recusad|ausente|retornad|retorno|insucesso|extravi|\bfailed\b|\breturned\b|undeliver/.test(s)) return 'frustrado';
     if (/cancel|reembols|estorn|chargeback|refund/.test(s)) return 'cancelado';
-    if (/\bentregue\b|\bentregado\b|entrega (realizada|efetuada|concluida|feita)|\bdelivered\b|\bconcluid|\bfinalizad|\bcompleted?\b/.test(s)) return 'entregue';
-    if (/agendad|reagend|em rota|a caminho|saiu|separa|confirmad|aprovad|enviad|colet|despach|transito|transit|expedid|postad|scheduled|shipped|approved|confirmed/.test(s)) return 'lancado';
+    // "Completo" é como a Logzz chama o pedido entregue e pago.
+    if (/\bentregue\b|\bentregado\b|entrega (realizada|efetuada|concluida|feita)|\bdelivered\b|\bconcluid|\bfinalizad|\bcomplet(o|a|e|ed)?\b/.test(s)) return 'entregue';
+    if (/agendad|reagend|atrasad|em rota|a caminho|saiu|separa|confirmad|aprovad|enviad|colet|despach|transito|transit|expedid|postad|scheduled|shipped|approved|confirmed|delayed/.test(s)) return 'lancado';
     return null;
 }
 
@@ -134,16 +135,34 @@ export function phoneTail(raw: string | null | undefined): string | null {
 
 const FINAL: OrderStatus[] = ['entregue', 'frustrado', 'cancelado'];
 
+/** Nova tentativa de entrega (agendado, reagendado, reenviado): traz um frustrado de volta. */
+export function isRetry(raw: unknown): boolean {
+    return /agendad|reenvi/.test(norm(raw));
+}
+
 /**
  * Pode trocar a situação? A Logzz manda a palavra final; avisos atrasados
  * não desfazem uma entrega. "Lançado" só entra a partir de "a lançar" ou de
- * um frustrado que foi reagendado.
+ * um frustrado que foi reagendado (um "Atrasado" não tira o frustrado).
  */
-export function shouldApply(current: string, next: OrderStatus | null): boolean {
+export function shouldApply(current: string, next: OrderStatus | null, raw?: unknown): boolean {
     if (!next || current === next) return false;
     if (FINAL.includes(next)) return true;
-    if (next === 'lancado') return current === 'lancar' || current === 'frustrado';
+    if (next === 'lancado') return current === 'lancar' || (current === 'frustrado' && isRetry(raw));
     return false;
+}
+
+/**
+ * Pedido secundário da Logzz (ligado a um pedido principal)? Devolve o número
+ * do principal, '?' se a Logzz não mandar o número, ou null se for principal.
+ */
+export function secondaryOf(payload: Json): string | null {
+    if (!payload || typeof payload !== 'object' || Array.isArray(payload)) return null;
+    const o = payload as Record<string, Json>;
+    const main = asText(o.main_order_number);
+    if (main) return main;
+    const flag = o.second_order;
+    return flag === true || flag === 1 || /^(true|1|sim)$/i.test(String(flag ?? '')) ? '?' : null;
 }
 
 export interface OrderLite { id: string; status: string; customer_phone: string | null; created_at: string; logzz_order_id: string | null }
