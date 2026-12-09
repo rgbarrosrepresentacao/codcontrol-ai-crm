@@ -51,7 +51,9 @@ const schema = z.object({
     dataset_id: z.string().trim().regex(/^\d{5,25}$/, 'Número do conjunto de dados inválido').or(z.literal('')).optional(),
     send_purchase: z.boolean().optional(),
     /** Chave própria da Meta. "" apaga e volta a usar a da API Oficial. */
-    token: z.string().trim().max(1000).optional(),
+    token: z.string().trim().max(1000)
+        .refine(t => t === '' || /^[A-Za-z0-9_|-]{60,}$/.test(t), 'Isso não parece uma chave da Meta. A chave é um texto bem comprido (mais de 100 letras), que começa normalmente com "EAA". Não é o número da conta nem do Pixel.')
+        .optional(),
 }).strict();
 
 export async function POST(req: NextRequest) {
