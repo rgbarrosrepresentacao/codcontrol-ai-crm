@@ -112,6 +112,19 @@ export async function listAdAccounts(token: string): Promise<GraphResult<AdAccou
     return { ok: true, data: (r.data.data || []).map(a => ({ id: a.account_id, name: a.name, currency: a.currency || null, status: a.account_status ?? null })) };
 }
 
+/** Permissões que o Lucro por anúncio precisa, e para quê. */
+export const NEEDED_PERMISSIONS: { name: string; why: string }[] = [
+    { name: 'ads_read', why: 'ver o gasto dos anúncios' },
+    { name: 'whatsapp_business_manage_events', why: 'avisar as vendas à Meta' },
+];
+
+/** Permissões que a chave tem (para mostrar o que falta). null = a Meta não respondeu. */
+export async function tokenPermissions(token: string): Promise<string[] | null> {
+    const r = await graphGet<{ data: { permission: string; status: string }[] }>(token, 'me/permissions', {}, 'ver as permissões da chave');
+    if (!r.ok) return null;
+    return (r.data.data || []).filter(p => p.status === 'granted').map(p => p.permission);
+}
+
 interface InsightRow {
     ad_id: string; ad_name?: string; adset_name?: string; campaign_name?: string;
     spend?: string; impressions?: string; clicks?: string; date_start: string;

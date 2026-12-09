@@ -24,7 +24,7 @@ interface Report {
 }
 interface SettingsData {
     settings: { ad_account_ids: string[]; cost_per_delivered: number; cost_per_frustrated: number; dataset_id: string | null; send_purchase: boolean; last_sync_at: string | null; last_sync_error: string | null }
-    token: { source: 'proprio' | 'whatsapp'; hasWaba: boolean } | null
+    token: { source: 'proprio' | 'whatsapp'; hasWaba: boolean; permissions: { name: string; why: string; ok: boolean }[] | null } | null
     accounts: { id: string; name: string; currency: string | null; status: number | null }[]
     accountsError: string | null
 }
@@ -325,6 +325,18 @@ function SettingsCard({ onSaved }: { onSaved: () => void }) {
                             ? 'Usando a mesma chave da API Oficial do WhatsApp. Se a conta de anúncio não aparecer, cole aqui uma chave com as permissões "ads_read" e "whatsapp_business_manage_events".'
                             : 'Cole uma chave de acesso da Meta com as permissões "ads_read" e "whatsapp_business_manage_events".'}
                 </p>
+                {data.token?.permissions && (
+                    <ul className="mt-2 space-y-1 text-sm">
+                        {data.token.permissions.map(p => (
+                            <li key={p.name} className={p.ok ? 'text-emerald-700' : 'text-rose-600'}>
+                                {p.ok ? '✓' : '✗'} <b>{p.name}</b> — {p.why}{p.ok ? '' : ' (falta nesta chave)'}
+                            </li>
+                        ))}
+                        {data.token.permissions.every(p => p.ok) && data.accounts.length === 0 && (
+                            <li className="text-amber-700">As permissões estão certas, mas a chave não enxerga nenhuma conta de anúncio. No Gerenciador de Negócios, em Usuários do sistema, atribua a conta de anúncio a este usuário e gere a chave de novo.</li>
+                        )}
+                    </ul>
+                )}
                 <div className="mt-3 flex gap-2 max-w-xl">
                     <input type="password" autoComplete="off" className={inputClass} placeholder="Colar nova chave (fica guardada com segurança)" value={token} onChange={e => setToken(e.target.value)} />
                     {data.token?.source === 'proprio' && <button onClick={clearOwnToken} className={buttonClass.secondary}>Usar a da API Oficial</button>}

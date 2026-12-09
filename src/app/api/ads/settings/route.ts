@@ -8,7 +8,7 @@ import { z } from 'zod';
 import { getAuthenticatedUser } from '@/lib/supabase-server';
 import { getSupabaseAdmin } from '@/lib/supabase-admin';
 import { encrypt } from '@/lib/crypto';
-import { listAdAccounts, loadAdsSettings, normalizeAccountId, resolveAdsToken, syncAdSpend } from '@/services/ads/meta-ads';
+import { listAdAccounts, loadAdsSettings, normalizeAccountId, resolveAdsToken, syncAdSpend, tokenPermissions, NEEDED_PERMISSIONS } from '@/services/ads/meta-ads';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 120;
@@ -26,7 +26,7 @@ export async function GET() {
     if (!userId) return NextResponse.json({ error: 'Não autorizado' }, { status: 401 });
     const settings = await loadAdsSettings(userId);
     const tok = await resolveAdsToken(userId, settings);
-    const accounts = tok ? await listAdAccounts(tok.token) : null;
+    const [accounts, granted] = tok ? await Promise.all([listAdAccounts(tok.token), tokenPermissions(tok.token)]) : [null, null];
     return NextResponse.json({
         settings: {
             ad_account_ids: settings.ad_account_ids,
@@ -37,7 +37,11 @@ export async function GET() {
             last_sync_at: settings.last_sync_at,
             last_sync_error: settings.last_sync_error,
         },
-        token: tok ? { source: tok.source, hasWaba: !!tok.wabaId } : null,
+        token: tok ? {
+            source: tok.source,
+            hasWaba: !!tok.wabaId,
+            permissions: granted === null ? null : NEEDED_PERMISSIONS.map(p => ({ ...p, ok: granted.includes(p.name) })),
+        } : null,
         accounts: accounts?.ok ? accounts.data : [],
         accountsError: accounts && !accounts.ok ? accounts.error : null,
     });
