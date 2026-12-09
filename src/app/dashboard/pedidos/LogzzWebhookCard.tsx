@@ -18,28 +18,57 @@ interface Info { url: string | null; autoUpdate: boolean; lastReceivedAt: string
 const when = (iso: string) =>
   new Date(iso).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })
 
+const NO_CONNECTION = 'Não consegui falar com o CRM agora. Confira a internet e tente de novo.'
+
+/** Mensagem simples: falha de conexão do navegador vira um texto em português. */
+function friendly(err: unknown, fallback: string): string {
+  if (err instanceof TypeError) return NO_CONNECTION
+  return err instanceof Error && err.message ? err.message : fallback
+}
+
+const wait = (ms: number) => new Promise(r => setTimeout(r, ms))
+
 /** "Ligar à Logzz": a Logzz avisa o CRM quando o pedido muda de situação. */
 export default function LogzzWebhookCard({ onChanged }: { onChanged: () => void }) {
   const [info, setInfo] = useState<Info | null>(null)
+  const [loadFailed, setLoadFailed] = useState(false)
   const [busy, setBusy] = useState(false)
 
-  const load = useCallback(async () => {
-    const res = await fetch('/api/logzz/webhook-settings')
-    if (res.ok) setInfo(await res.json())
+  /** Busca o link e os avisos. Se a conexão falhar, tenta mais uma vez. Nunca lança erro. */
+  const load = useCallback(async (): Promise<boolean> => {
+    for (let attempt = 0; attempt < 2; attempt++) {
+      try {
+        const res = await fetch('/api/logzz/webhook-settings', { cache: 'no-store' })
+        if (res.ok) {
+          setInfo(await res.json())
+          setLoadFailed(false)
+          return true
+        }
+      } catch { /* conexão falhou: tenta de novo */ }
+      if (attempt === 0) await wait(800)
+    }
+    setLoadFailed(true)
+    return false
   }, [])
   useEffect(() => { load() }, [load])
+
+  const refresh = async () => {
+    if (!(await load())) toast.error('Não consegui atualizar agora. Tente de novo.')
+  }
 
   const create = async (rotate: boolean) => {
     if (rotate && !confirm('Gerar um link novo? O link antigo para de funcionar e você vai precisar colar o novo na Logzz.')) return
     setBusy(true)
     try {
       const res = await fetch('/api/logzz/webhook-settings', { method: 'POST' })
-      const d = await res.json()
-      if (!res.ok) throw new Error(d.error)
+      const d = await res.json().catch(() => ({}))
+      if (!res.ok || !d.url) throw new Error(d.error || 'Não foi possível criar o link.')
+      // Mostra o link na hora, sem depender de outra busca.
+      setInfo(prev => ({ url: d.url, autoUpdate: prev?.autoUpdate ?? false, lastReceivedAt: prev?.lastReceivedAt ?? null, events: prev?.events ?? [] }))
+      setLoadFailed(false)
       toast.success(rotate ? 'Link novo criado. Cole na Logzz no lugar do antigo.' : 'Link criado. Agora cole na Logzz.')
-      await load()
     } catch (err) {
-      toast.error(err instanceof Error && err.message ? err.message : 'Não foi possível criar o link.')
+      toast.error(friendly(err, 'Não foi possível criar o link.'))
     } finally {
       setBusy(false)
     }
@@ -49,13 +78,13 @@ export default function LogzzWebhookCard({ onChanged }: { onChanged: () => void 
     setBusy(true)
     try {
       const res = await fetch('/api/logzz/webhook-settings', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ autoUpdate: on }) })
-      const d = await res.json()
-      if (!res.ok) throw new Error(d.error)
+      const d = await res.json().catch(() => ({}))
+      if (!res.ok) throw new Error(d.error || 'Não foi possível mudar.')
+      setInfo(prev => (prev ? { ...prev, autoUpdate: on } : prev))
       toast.success(on ? 'Pronto: a situação dos pedidos agora muda sozinha.' : 'Desligado: o CRM só escuta os avisos.')
-      await load()
       onChanged()
     } catch (err) {
-      toast.error(err instanceof Error && err.message ? err.message : 'Não foi possível mudar.')
+      toast.error(friendly(err, 'Não foi possível mudar.'))
     } finally {
       setBusy(false)
     }
@@ -67,11 +96,26 @@ export default function LogzzWebhookCard({ onChanged }: { onChanged: () => void 
       await navigator.clipboard.writeText(info.url)
       toast.success('Link copiado. Cole na Logzz.')
     } catch {
-      toast.error('Não foi possível copiar.')
+      toast.error('Não foi possível copiar. Selecione o link e copie com Ctrl+C.')
     }
   }
 
-  if (!info) return <div className={cn(cardClass, 'p-5 flex justify-center')}><Loader2 className="w-5 h-5 animate-spin text-slate-400" /></div>
+  if (!info) {
+    return (
+      <div className={cn(cardClass, 'p-5 flex flex-col items-center gap-3 text-center')}>
+        {loadFailed ? (
+          <>
+            <p className="text-sm text-slate-600">{NO_CONNECTION}</p>
+            <button onClick={() => { setLoadFailed(false); load() }} className={buttonClass.secondary}>
+              <RefreshCw className="w-4 h-4" /> Tentar de novo
+            </button>
+          </>
+        ) : (
+          <Loader2 className="w-5 h-5 animate-spin text-slate-400" />
+        )}
+      </div>
+    )
+  }
 
   return (
     <div className={cn(cardClass, 'p-5 space-y-5')}>
@@ -123,7 +167,7 @@ export default function LogzzWebhookCard({ onChanged }: { onChanged: () => void 
             <div className="flex items-center justify-between">
               <p className="text-sm font-medium text-slate-700">Últimos avisos da Logzz</p>
               <div className="flex gap-2">
-                <button onClick={load} className={buttonClass.secondary}><RefreshCw className="w-4 h-4" /> Atualizar</button>
+                <button onClick={refresh} className={buttonClass.secondary}><RefreshCw className="w-4 h-4" /> Atualizar</button>
                 <button onClick={() => create(true)} disabled={busy} className={buttonClass.secondary}>Gerar link novo</button>
               </div>
             </div>
