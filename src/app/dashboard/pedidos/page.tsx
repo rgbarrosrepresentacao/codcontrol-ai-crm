@@ -2,11 +2,13 @@
 
 import { useState, useEffect } from 'react'
 import { supabase } from '@/lib/supabase'
-import { ShoppingBag, Loader2, AlertCircle, Copy, MessageCircle, RefreshCw, BellOff, Link2 } from 'lucide-react'
+import { ShoppingBag, Loader2, AlertCircle, Copy, MessageCircle, RefreshCw, BellOff, Link2, Truck } from 'lucide-react'
 import { toast } from 'sonner'
 import { formatBRL } from '@/services/whatsapp/product-sheet'
 import { PageShell, PageHeader, StatCard, EmptyState, cardClass, buttonClass } from '@/components/ui/page'
 import LogzzWebhookCard from './LogzzWebhookCard'
+import DeliveryNoticesCard from './DeliveryNoticesCard'
+import { formatDateBr, weekdayPt } from '@/services/delivery/notice-text'
 
 type OrderStatus = 'lancar' | 'lancado' | 'entregue' | 'frustrado' | 'cancelado'
 
@@ -34,6 +36,8 @@ interface Order {
   status: OrderStatus
   notification_status: 'pendente' | 'enviado' | 'falhou' | 'desligado'
   created_at: string
+  delivery_date?: string | null
+  logzz_status?: string | null
 }
 
 const STATUS: { value: OrderStatus; label: string; cls: string }[] = [
@@ -77,6 +81,7 @@ export default function OrdersPage() {
   const [tableMissing, setTableMissing] = useState(false)
   const [filter, setFilter] = useState<OrderStatus | 'todos'>('lancar')
   const [showLogzz, setShowLogzz] = useState(false)
+  const [showNotices, setShowNotices] = useState(false)
 
   function load() {
     return supabase
@@ -135,6 +140,9 @@ export default function OrdersPage() {
           <button onClick={() => setShowLogzz(v => !v)} className={buttonClass.secondary}>
             <Link2 size={15} /> Ligar à Logzz
           </button>
+          <button onClick={() => setShowNotices(v => !v)} className={buttonClass.secondary}>
+            <Truck size={15} /> Avisos de entrega
+          </button>
           <button onClick={() => { setLoading(true); load() }} className={buttonClass.secondary}>
             <RefreshCw size={15} /> Atualizar
           </button>
@@ -142,6 +150,7 @@ export default function OrdersPage() {
       />
 
       {showLogzz && <LogzzWebhookCard onChanged={() => load()} />}
+      {showNotices && <DeliveryNoticesCard />}
 
       {tableMissing && !loading && (
         <div className="bg-amber-50 border border-amber-200 text-amber-800 p-4 rounded-xl text-sm flex gap-3">
@@ -214,6 +223,11 @@ export default function OrdersPage() {
                   {o.reference && <Field label="Referência" wide>{o.reference}</Field>}
                   {o.cpf && <Field label="CPF">{o.cpf}</Field>}
                   {o.delivery_preference && <Field label="Preferência de entrega">{o.delivery_preference}</Field>}
+                  {(o.delivery_date || o.logzz_status) && (
+                    <Field label="Entrega (Logzz)">
+                      {[o.delivery_date ? `${weekdayPt(o.delivery_date)}, ${formatDateBr(o.delivery_date)}` : null, o.logzz_status].filter(Boolean).join(' · ')}
+                    </Field>
+                  )}
                   {o.notes && <Field label="Observações" wide>{o.notes}</Field>}
                 </dl>
 

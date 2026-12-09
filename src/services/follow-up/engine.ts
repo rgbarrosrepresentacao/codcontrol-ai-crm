@@ -1,5 +1,6 @@
 import { getSupabaseAdmin } from '@/lib/supabase-admin';
 import { touchWaitReason } from './schedule';
+import { deliveryFollowUpBlock, supportInstanceOf } from '@/services/delivery/guards';
 
 /** Só olha conversas que tiveram movimento recente (o follow-up grátis vive dentro de 24 h). */
 const LOOKBACK_HOURS = 72;
@@ -104,6 +105,8 @@ export class FollowUpEngine {
                 }
 
                 const instanceIds = instances.map(i => i.id);
+                // Número de suporte (avisos de entrega): não faz follow-up de vendas.
+                const supportInstanceId = await supportInstanceOf(supabase, userId);
                 const metaInstances = new Set(instances.filter(i => i.provider_type === 'META').map(i => i.id));
 
                 // 5. Buscar conversas abertas e paradas (delay_minutes)
@@ -217,6 +220,19 @@ export class FollowUpEngine {
                     }
                     const lastMsg = lastMessages?.[0];
                     if (!lastMsg || !lastMsg.from_me || !lastInbound) continue;
+
+                    // E2. Avisos de entrega: o número de suporte não faz follow-up de vendas, e quem recebeu
+                    //     um aviso de entrega (e não respondeu depois) não recebe lembrete de venda.
+                    const deliveryBlock = await deliveryFollowUpBlock(supabase, {
+                        supportInstanceId,
+                        conversationInstanceId: conv.instance_id,
+                        contactId: conv.contact_id,
+                        lastInboundAt: lastInbound.created_at,
+                    });
+                    if (deliveryBlock) {
+                        console.log(`[FOLLOWUP_ENGINE_SKIPPED] Conversa ${conv.id} ignorada. ${deliveryBlock}`);
+                        continue;
+                    }
 
                     // F. Tentativas deste "sumiço": só conta o que foi agendado depois da última mensagem da cliente.
                     //    Se ela respondeu e sumiu de novo, a régua recomeça.

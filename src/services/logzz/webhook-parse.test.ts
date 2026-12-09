@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { mapLogzzStatus, extractLogzzFields, phoneKey, phoneTail, shouldApply, pickOrder, parseBody, secondaryOf, attentionNote, type OrderLite } from './webhook-parse';
+import { mapLogzzStatus, extractLogzzFields, phoneKey, phoneTail, shouldApply, pickOrder, parseBody, secondaryOf, attentionNote, parseDeliveryDate, toIsoDay, type OrderLite } from './webhook-parse';
 
 describe('situação da Logzz', () => {
     it('entende as palavras mais comuns', () => {
@@ -166,5 +166,19 @@ describe('qual pedido', () => {
     it('não pega pedido já ligado a outro pedido da Logzz', () => {
         const orders = [o('a', 'lancado', '11999998888', '2026-12-01T00:00:00Z', 'LZ-A')];
         expect(pickOrder(orders, { logzzOrderId: 'LZ-B', phone: '11999998888' })).toBeNull();
+    });
+});
+
+describe('data da entrega no aviso da Logzz', () => {
+    it('lê o date_delivery (horário de Brasília)', () => {
+        expect(parseDeliveryDate({ date_delivery: '2026-12-13 23:00:45', date_delivery_day: null, delivery_estimate: '23:00' })).toBe('2026-12-13');
+        expect(parseDeliveryDate({ date_delivery: null, date_delivery_day: '13/12/2026' })).toBe('2026-12-13');
+    });
+
+    it('data vazia ou impossível não vale', () => {
+        expect(parseDeliveryDate({ date_delivery: '0000-00-00 00:00:00' })).toBeNull();
+        expect(parseDeliveryDate({})).toBeNull();
+        expect(parseDeliveryDate('texto')).toBeNull();
+        expect(toIsoDay('2026-02-30')).toBeNull();
     });
 });

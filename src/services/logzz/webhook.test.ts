@@ -3,6 +3,8 @@ import { describe, it, expect, vi } from 'vitest';
 // Banco falso: grava cada consulta e responde o que o teste mandar.
 const holder = vi.hoisted(() => ({ client: null as unknown }));
 vi.mock('@/lib/supabase-admin', () => ({ getSupabaseAdmin: () => holder.client }));
+const deliveryMock = vi.hoisted(() => vi.fn<(input: unknown) => Promise<string | null>>(async () => null));
+vi.mock('@/services/delivery/notices', () => ({ onLogzzOrderEvent: deliveryMock }));
 
 import { processLogzzEvent, looksLikeWebhookToken, webhookUrl } from './webhook';
 
@@ -81,6 +83,23 @@ describe('aviso da Logzz', () => {
         expect(r.applied).toBe(false);
         expect(r.result).toContain('falta estoque');
         expect(updates(calls).filter(c => c.ops.some(([o, a]) => o === 'update' && (a[0] as Record<string, unknown>).status))).toHaveLength(0);
+    });
+
+    it('avisos de entrega: com atualizar sozinho ligado, passa a data e a situação nova', async () => {
+        deliveryMock.mockClear();
+        deliveryMock.mockResolvedValueOnce('Mensagem "Pedido agendado" na fila.');
+        fakeDb(c => ({ data: isSelectOrders(c) ? [{ ...ORDER, status: 'lancar' }] : null, error: null }));
+        const r = await processLogzzEvent(USER, { order_status: 'Agendado', order_number: 'LZ-7', client_phone: '11999998888', date_delivery: '2026-12-13 23:00:45' }, true);
+        expect(deliveryMock).toHaveBeenCalledWith({ userId: USER, orderId: 'pedido-1', raw: 'Agendado', orderStatus: 'lancado', deliveryDate: '2026-12-13' });
+        expect(r.result).toBe('Pedido marcado como "Lançado". Mensagem "Pedido agendado" na fila.');
+    });
+
+    it('avisos de entrega: só escutando ou pedido secundário não mexem na fila', async () => {
+        deliveryMock.mockClear();
+        fakeDb(c => ({ data: isSelectOrders(c) ? [ORDER] : null, error: null }));
+        await processLogzzEvent(USER, { order_status: 'Agendado', client_phone: '11999998888', date_delivery: '2026-12-13 10:00:00' }, false);
+        await processLogzzEvent(USER, { order_status: 'Agendado', second_order: true, main_order_number: 'M-1', client_phone: '11999998888' }, true);
+        expect(deliveryMock).not.toHaveBeenCalled();
     });
 
     it('link com formato certo', () => {

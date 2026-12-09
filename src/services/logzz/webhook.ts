@@ -6,7 +6,8 @@
 import crypto from 'crypto';
 import { getSupabaseAdmin } from '@/lib/supabase-admin';
 import { encrypt, decrypt } from '@/lib/crypto';
-import { attentionNote, extractLogzzFields, mapLogzzStatus, phoneTail, pickOrder, secondaryOf, shouldApply, STATUS_LABEL, type OrderLite, type OrderStatus } from './webhook-parse';
+import { attentionNote, extractLogzzFields, mapLogzzStatus, parseDeliveryDate, phoneTail, pickOrder, secondaryOf, shouldApply, STATUS_LABEL, type OrderLite, type OrderStatus } from './webhook-parse';
+import { onLogzzOrderEvent } from '@/services/delivery/notices';
 
 const db = () => getSupabaseAdmin();
 const KEEP_DAYS = 60;
@@ -115,6 +116,18 @@ export async function processLogzzEvent(userId: string, payload: unknown, autoUp
     // Mesmo sem mudar a situação, liga o pedido ao da Logzz para os próximos avisos.
     if (autoUpdate && order && !applied && !secondary && fields.logzzOrderId && !order.logzz_order_id) {
         await db().from('orders').update({ logzz_order_id: fields.logzzOrderId }).eq('id', order.id).eq('user_id', userId);
+    }
+    // Avisos de entrega: guarda a data e a situação da Logzz no pedido e põe as mensagens na fila
+    // (cada mensagem tem seu interruptor, todos começam desligados).
+    if (autoUpdate && order && !secondary && fields.statusRaw) {
+        const note = await onLogzzOrderEvent({
+            userId,
+            orderId: order.id,
+            raw: fields.statusRaw,
+            orderStatus: applied && mapped ? mapped : order.status,
+            deliveryDate: parseDeliveryDate(payload),
+        });
+        if (note) result = `${result} ${note}`;
     }
 
     await db().from('logzz_webhook_events').insert({

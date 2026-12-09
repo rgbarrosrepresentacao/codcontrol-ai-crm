@@ -1,6 +1,7 @@
 import { getSupabaseAdmin } from '@/lib/supabase-admin';
 import { FollowUpAIService } from './ai';
 import { followUpChannelSkip } from './channel';
+import { deliveryFollowUpBlock, supportInstanceOf } from '@/services/delivery/guards';
 
 const MAX_ATTEMPTS_TO_PROCESS = 10;
 
@@ -143,6 +144,21 @@ export class FollowUpProcessor {
                         if (!lastMsg.from_me) {
                             skipReason = 'A cliente respondeu: o lembrete não é mais necessário.';
                         }
+                    }
+
+                    // 7b. Avisos de entrega: o número de suporte não faz follow-up de vendas, e quem recebeu
+                    //     um aviso de entrega (e não respondeu depois) não recebe lembrete de venda.
+                    if (!skipReason && conversation) {
+                        const { data: lastIn } = await supabase.from('messages').select('created_at')
+                            .eq('conversation_id', attempt.conversation_id).eq('from_me', false)
+                            .order('created_at', { ascending: false }).limit(1).maybeSingle();
+                        const deliveryBlock = await deliveryFollowUpBlock(supabase, {
+                            supportInstanceId: await supportInstanceOf(supabase, attempt.user_id),
+                            conversationInstanceId: conversation.instance_id,
+                            contactId: attempt.contact_id,
+                            lastInboundAt: lastIn?.created_at || null,
+                        });
+                        if (deliveryBlock) skipReason = deliveryBlock;
                     }
 
                     // 8. Validar regras de negócio adicionais com base nos dados carregados

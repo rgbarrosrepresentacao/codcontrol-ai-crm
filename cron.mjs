@@ -115,6 +115,26 @@ cron.schedule('*/5 * * * *', async () => {
     }
 });
 
+// ── Avisos de entrega (número de suporte) — a cada 5 minutos ──────────────────
+// Só manda das 8h às 21h; cada aviso tem seu interruptor (todos começam desligados).
+cron.schedule('*/5 * * * *', async () => {
+    try {
+        const port = process.env.PORT || 3000;
+        const res = await fetch(`http://127.0.0.1:${port}/api/cron/delivery-notices`, {
+            headers: {
+                'Content-Type': 'application/json',
+                'Authorization': `Bearer ${process.env.CRON_SECRET}`
+            }
+        });
+        const data = await res.text();
+        if (res.status !== 200 || !data.includes('"sent":0,"skipped":0,"failed":0,"later":0')) {
+            console.log(`[CRON-DELIVERY-NOTICES] Response (${res.status}):`, data);
+        }
+    } catch (error) {
+        console.error('[CRON-DELIVERY-NOTICES] Error:', error.message);
+    }
+});
+
 // ── Lucro por anúncio: puxa o gasto dos anúncios da Meta — de hora em hora, no minuto 15 ──
 cron.schedule('15 * * * *', async () => {
     try {

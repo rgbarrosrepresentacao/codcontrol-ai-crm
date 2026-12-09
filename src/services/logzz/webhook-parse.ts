@@ -209,3 +209,29 @@ export function parseBody(raw: string): Json {
     }
     return { texto: text.slice(0, 5000) };
 }
+
+/** "2026-12-13 23:00:45", "2026-12-13" ou "13/12/2026" → "2026-12-13". Data impossível → null. */
+export function toIsoDay(v: unknown): string | null {
+    if (typeof v !== 'string') return null;
+    const s = v.trim();
+    let y: string, m: string, d: string;
+    const iso = s.match(/^(\d{4})-(\d{2})-(\d{2})/);
+    const br = s.match(/^(\d{2})\/(\d{2})\/(\d{4})/);
+    if (iso) [, y, m, d] = iso;
+    else if (br) [, d, m, y] = br;
+    else return null;
+    const date = new Date(Date.UTC(Number(y), Number(m) - 1, Number(d)));
+    if (Number(y) < 2020 || Number(y) > 2100 || date.getUTCMonth() !== Number(m) - 1 || date.getUTCDate() !== Number(d)) return null;
+    return `${y}-${m}-${d}`;
+}
+
+/** Data da entrega no aviso da Logzz (campo date_delivery, já no horário de Brasília). */
+export function parseDeliveryDate(payload: Json): string | null {
+    if (!payload || typeof payload !== 'object' || Array.isArray(payload)) return null;
+    const p = payload as Record<string, unknown>;
+    for (const key of ['date_delivery', 'delivery_date', 'dateDelivery', 'deliveryDate', 'date_delivery_day', 'data_entrega']) {
+        const day = toIsoDay(p[key]);
+        if (day) return day;
+    }
+    return null;
+}
