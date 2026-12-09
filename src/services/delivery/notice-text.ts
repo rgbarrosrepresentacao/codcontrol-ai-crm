@@ -127,3 +127,19 @@ export function nextSendTime(now: Date = new Date()): Date {
     const day = spHour(now) >= SEND_END_HOUR ? addDays(spToday(now), 1) : spToday(now);
     return spAt(day, SEND_START_HOUR);
 }
+
+/** Telefone do Brasil só com números e com o 55 na frente ("(11) 91234-5678" → "5511912345678"). Inválido → null. */
+export function phoneDigits(raw: string | null | undefined): string | null {
+    let d = String(raw || '').replace(/@.*$/, '').replace(/\D/g, '');
+    if (d.length === 10 || d.length === 11) d = `55${d}`;
+    return /^55\d{10,11}$/.test(d) ? d : null;
+}
+
+/** "5511912345678" → "(11) 91234-5678". Celular antigo, com 8 números, ganha o 9 na frente. */
+export function formatPhoneBr(raw: string | null | undefined): string {
+    const d = phoneDigits(raw);
+    if (!d) return String(raw || '');
+    let local = d.slice(4);
+    if (local.length === 8 && /^[6-9]/.test(local)) local = `9${local}`;
+    return `(${d.slice(2, 4)}) ${local.slice(0, local.length - 4)}-${local.slice(-4)}`;
+}

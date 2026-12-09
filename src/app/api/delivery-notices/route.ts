@@ -25,12 +25,15 @@ export async function GET() {
 }
 
 const text = z.string().max(MAX_NOTICE_TEXT, `Texto muito grande (máximo ${MAX_NOTICE_TEXT} letras).`);
+const phone = z.string().trim().max(30, 'Número muito grande.').nullish().transform(v => v || null);
 const schema = z.object({
     supportInstanceId: z.string().regex(/^[0-9a-f-]{36}$/i, 'Número de suporte inválido.').nullable(),
     companyName: z.string().trim().max(60, 'Nome da empresa muito grande (máximo 60 letras).'),
     on: z.object({ agendado: z.boolean(), dia_entrega: z.boolean(), nao_entregue: z.boolean() }),
     alertOwner: z.boolean(),
     texts: z.object({ agendado: text, dia_entrega: text, nao_entregue: text }),
+    supportPhone: phone,
+    salesPhone: phone,
 });
 
 export async function PATCH(req: NextRequest) {

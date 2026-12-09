@@ -28,6 +28,7 @@ import {
 } from '@/services/orders/order-data';
 import { OrderService, ORDERS_PAGE_URL, chatPageUrl } from '@/services/orders/orders';
 import { sendPurchaseToMeta } from '@/services/ads/meta-ads';
+import { answerAsSupport, getSupportConfig, needsSupportAnnouncement, supportAnnouncement, type SupportConfig } from '@/services/delivery/support-ai';
 
 // ── Utilitário: limpa texto antes de converter em áudio ────────────────────
 function cleanTextForAudio(text: string): string {
@@ -388,6 +389,33 @@ async function handleWebhookLogic(body: any, correlationId: string, isRetry: boo
 
         if (!aiConfig || !aiConfig.is_active) {
             console.log(`[CLIENT_WITHOUT_REPLY] [${correlationIdFinal}] IA desativada ou não configurada para este usuário. Mensagem recebida persistida no histórico.`);
+            return;
+        }
+
+        // ── NÚMERO DE SUPORTE (avisos de entrega) ──
+        // Mensagem que chegou no número escolhido como suporte: quem responde é a IA do
+        // suporte (pedido, entrega, remarcação, pagamento). Ela não vende: sem campanha,
+        // funil ou pedido novo. O número de vendas segue igual.
+        let supportConfig: SupportConfig | null = null;
+        try {
+            supportConfig = await getSupportConfig(profile.id);
+        } catch (supportErr: unknown) {
+            console.warn(`[SUPPORT_AI] [${correlationIdFinal}] Configuração do suporte não lida:`, supportErr instanceof Error ? supportErr.message : supportErr);
+        }
+        if (supportConfig && supportConfig.instanceId === instance.id) {
+            await answerAsSupport({
+                profile: { id: profile.id, openai_api_key: profile.openai_api_key, notification_whatsapp: profile.notification_whatsapp },
+                instanceId: instance.id,
+                contact: { id: contact.id, ai_tag: contact.ai_tag, name: contact.name || body.data?.pushName || null },
+                conversationId,
+                remoteJid,
+                phone,
+                textMessage,
+                messageKeyId: key.id,
+                alertChannel,
+                correlationId: correlationIdFinal,
+                config: supportConfig,
+            });
             return;
         }
 
@@ -977,6 +1005,13 @@ async function handleWebhookLogic(body: any, correlationId: string, isRetry: boo
         const { item: mediaItem, cleanReply } = KnowledgeService.detectMediaTrigger(reply, knowledgeItems);
         reply = toWhatsAppFormat(cleanReply);
 
+        // Avisos de entrega ligados: quando a resposta confirma o pedido, sai logo depois
+        // um balão com o WhatsApp do suporte (uma vez só na conversa).
+        const orderIsRegistered = wasBuyerAtStart || gate?.status === 'created' || gate?.status === 'already';
+        const supportLine = orderIsRegistered && needsSupportAnnouncement(reply, formattedHistory)
+            ? supportAnnouncement(supportConfig, instance.id)
+            : null;
+
         const canSendAudio = shouldReplyWithAudio({
             audioEnabled: aiConfig.audio_enabled,
             customerSentAudio: isAudioMessage,
@@ -1098,6 +1133,32 @@ async function handleWebhookLogic(body: any, correlationId: string, isRetry: boo
                 if (index < messageBlocks.length - 1) {
                     await new Promise(r => setTimeout(r, 400)); // P2.3: Reduzido delay entre blocos
                 }
+            }
+        }
+
+        // Balão extra: se falhar, não pode fazer a mensagem toda ser processada de novo.
+        if (supportLine) {
+            try {
+                await new Promise(r => setTimeout(r, 1200));
+                if (isMetaProvider) void MessageService.markMetaReadTyping(instance.id, key.id);
+                else await evolutionApi.sendPresence(instanceName, remoteJid, 'composing').catch(() => null);
+                await new Promise(r => setTimeout(r, 1500));
+                const supportLineResult = await MessageService.send(instance.id, remoteJid, supportLine);
+                await supabase.from('messages').insert({
+                    user_id: profile.id,
+                    conversation_id: conversationId,
+                    instance_id: instance.id,
+                    contact_id: contact.id,
+                    from_me: true,
+                    content: supportLine,
+                    type: 'text',
+                    status: sendStatus(supportLineResult),
+                    ai_generated: true,
+                    message_id: supportLineResult?.messageId
+                });
+                console.log(`[SUPPORT_LINE] [${correlationId}] WhatsApp do suporte passado para a cliente | enviado=${!!supportLineResult?.success}`);
+            } catch (supportLineErr: unknown) {
+                console.error(`[SUPPORT_LINE] [${correlationId}] Falha ao passar o WhatsApp do suporte:`, supportLineErr instanceof Error ? supportLineErr.message : supportLineErr);
             }
         }
 

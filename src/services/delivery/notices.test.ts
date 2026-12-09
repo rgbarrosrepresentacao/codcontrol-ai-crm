@@ -9,7 +9,7 @@ vi.mock('@/services/whatsapp/messages', () => ({ MessageService: { send: sendMoc
 const ownerMock = vi.hoisted(() => vi.fn(async () => true));
 vi.mock('@/services/whatsapp/notifications', () => ({ NotificationService: { sendSaleNotification: ownerMock } }));
 
-import { onLogzzOrderEvent, processDueNotices } from './notices';
+import { onLogzzOrderEvent, processDueNotices, saveNoticeSettings, settingsFromRow, settingsProblem } from './notices';
 
 type Op = [string, unknown[]];
 interface Call { table: string; ops: Op[] }
@@ -193,5 +193,22 @@ describe('envio da fila (cron)', () => {
         world({ claimed: false });
         await processDueNotices({ now: NOW, pauseMs: () => 0 });
         expect(sendMock).not.toHaveBeenCalled();
+    });
+});
+
+describe('números do suporte e de vendas', () => {
+    it('salva só os números, com o 55 na frente', async () => {
+        const calls = fakeDb(() => null);
+        const s = { ...settingsFromRow(null), supportPhone: '(11) 91234-5678', salesPhone: '' };
+        expect(await settingsProblem(USER, s)).toBeNull();
+        await saveNoticeSettings(USER, s);
+        const up = calls.find(c => c.table === 'delivery_notice_settings' && has(c, 'upsert'))!;
+        expect(arg(up, 'upsert')).toMatchObject({ support_phone: '5511912345678', sales_phone: null });
+        expect(settingsFromRow({ support_phone: '5511912345678', sales_phone: 'lixo' })).toMatchObject({ supportPhone: '5511912345678', salesPhone: null });
+    });
+
+    it('recusa número errado', async () => {
+        fakeDb(() => null);
+        expect(await settingsProblem(USER, { ...settingsFromRow(null), salesPhone: '1234' })).toContain('WhatsApp de vendas parece errado');
     });
 });

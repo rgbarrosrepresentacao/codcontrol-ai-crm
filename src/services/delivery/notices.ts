@@ -4,13 +4,15 @@
  * sozinho" da Logzz ligado. Nunca manda para quem pediu para parar.
  */
 import { getSupabaseAdmin } from '@/lib/supabase-admin';
+import { evolutionApi } from '@/lib/evolution';
+import { MetaProvider, type MetaConfig } from '@/services/whatsapp/MetaProvider';
 import { MessageService } from '@/services/whatsapp/messages';
 import { NotificationService, type AlertChannel } from '@/services/whatsapp/notifications';
 import { formatBRL } from '@/services/whatsapp/product-sheet';
 import { toWhatsAppJid } from '@/services/whatsapp/rules';
 import {
     DEFAULT_TEXTS, NOTICE_KINDS, NOTICE_LABEL, addDays, firstName, formatDateBr, greeting, isSendHour,
-    renderNotice, spAt, spToday, weekdayPt, type NoticeKind,
+    phoneDigits, renderNotice, spAt, spToday, weekdayPt, type NoticeKind,
 } from './notice-text';
 import { checkBeforeSend, planOnEvent, type NoticeSwitches } from './plan';
 
@@ -23,6 +25,10 @@ export interface NoticeSettings {
     alertOwner: boolean;
     /** Texto de cada aviso; vazio = texto padrão. */
     texts: Record<NoticeKind, string>;
+    /** WhatsApp do suporte (a vendedora passa para a cliente). Só números, com 55. */
+    supportPhone: string | null;
+    /** WhatsApp de vendas (o suporte passa para quem quer comprar de novo). */
+    salesPhone: string | null;
 }
 
 const COLS: Record<NoticeKind, { on: string; text: string }> = {
@@ -39,6 +45,8 @@ export function settingsFromRow(row: Record<string, unknown> | null | undefined)
         on: { agendado: false, dia_entrega: false, nao_entregue: false },
         alertOwner: r.alert_owner === true,
         texts: { agendado: '', dia_entrega: '', nao_entregue: '' },
+        supportPhone: typeof r.support_phone === 'string' ? phoneDigits(r.support_phone) : null,
+        salesPhone: typeof r.sales_phone === 'string' ? phoneDigits(r.sales_phone) : null,
     };
     for (const kind of NOTICE_KINDS) {
         s.on[kind] = r[COLS[kind].on] === true;
@@ -63,6 +71,8 @@ export async function settingsProblem(userId: string, s: NoticeSettings): Promis
     const anyOn = NOTICE_KINDS.some(k => s.on[k]);
     if (anyOn && !s.supportInstanceId) return 'Escolha o número de suporte antes de ligar os avisos.';
     if (anyOn && !s.companyName.trim()) return 'Escreva o nome da empresa (ele aparece nas mensagens).';
+    if (s.supportPhone && !phoneDigits(s.supportPhone)) return 'O WhatsApp do suporte parece errado. Escreva com DDD, por exemplo (11) 91234-5678.';
+    if (s.salesPhone && !phoneDigits(s.salesPhone)) return 'O WhatsApp de vendas parece errado. Escreva com DDD, por exemplo (11) 91234-5678.';
     if (s.supportInstanceId) {
         const { data } = await db().from('whatsapp_instances').select('id, provider_type').eq('id', s.supportInstanceId).eq('user_id', userId).maybeSingle();
         if (!data) return 'Número de suporte não encontrado.';
@@ -77,6 +87,8 @@ export async function saveNoticeSettings(userId: string, s: NoticeSettings): Pro
         support_instance_id: s.supportInstanceId,
         company_name: s.companyName.trim() || null,
         alert_owner: s.alertOwner,
+        support_phone: phoneDigits(s.supportPhone),
+        sales_phone: phoneDigits(s.salesPhone),
         updated_at: new Date().toISOString(),
     };
     for (const kind of NOTICE_KINDS) {
@@ -435,16 +447,62 @@ export interface NoticeOverview {
     autoUpdate: boolean;
     ownerPhoneSet: boolean;
     instances: { id: string; name: string; phone: string | null; provider: string | null; connected: boolean }[];
+    /** Números lidos direto do WhatsApp conectado, para preencher a tela (só quando ainda estão vazios). */
+    suggested: { supportPhone: string | null; salesPhone: string | null };
     recent: RecentNotice[];
 }
 
+interface InstanceRow {
+    id: string;
+    instance_name: string;
+    display_name: string | null;
+    phone_number: string | null;
+    provider_type: string | null;
+    status: string | null;
+    meta_config: unknown;
+    meta_access_token_encrypted: string | null;
+}
+
+const withTimeout = <T>(p: Promise<T>, ms: number): Promise<T | null> =>
+    Promise.race([p.catch(() => null), new Promise<null>(r => setTimeout(() => r(null), ms))]);
+
+const field = (o: unknown, key: string): unknown => (o && typeof o === 'object' ? (o as Record<string, unknown>)[key] : undefined);
+const text = (v: unknown): string | null => (typeof v === 'string' && v ? v : null);
+
+/** Número do WhatsApp conectado na Evolution (v2: name/ownerJid; v1: instance.instanceName/owner). Nunca lança erro. */
+async function evolutionPhone(instanceName: string): Promise<string | null> {
+    const list = await withTimeout(evolutionApi.fetchInstances() as Promise<unknown>, 4000);
+    if (!Array.isArray(list)) return null;
+    const item = list.find(x => field(x, 'name') === instanceName || field(x, 'instanceName') === instanceName || field(field(x, 'instance'), 'instanceName') === instanceName);
+    if (!item) return null;
+    return phoneDigits(text(field(item, 'ownerJid')) || text(field(item, 'owner')) || text(field(item, 'number')) || text(field(field(item, 'instance'), 'owner')));
+}
+
+/** Número do WhatsApp da API Oficial, lido na Meta. Nunca lança erro. */
+async function metaPhone(i: InstanceRow): Promise<string | null> {
+    if (!i.meta_config || !i.meta_access_token_encrypted) return null;
+    const r = await withTimeout(new MetaProvider(i.meta_config as MetaConfig, i.meta_access_token_encrypted).validateCredentials(), 4000);
+    return phoneDigits(r?.phone || null);
+}
+
 export async function noticeOverview(userId: string): Promise<NoticeOverview> {
-    const [settings, hook, instances, profile, recent] = await Promise.all([
+    const [settings, hook, instancesData, profile, recent] = await Promise.all([
         getNoticeSettings(userId),
         db().from('logzz_webhooks').select('auto_update').eq('user_id', userId).maybeSingle().then(r => r.data),
-        db().from('whatsapp_instances').select('id, instance_name, display_name, phone_number, provider_type, status').eq('user_id', userId).order('created_at').then(r => r.data || []),
+        db().from('whatsapp_instances')
+            .select('id, instance_name, display_name, phone_number, provider_type, status, meta_config, meta_access_token_encrypted')
+            .eq('user_id', userId).order('created_at').then(r => r.data || []),
         db().from('profiles').select('notification_whatsapp').eq('id', userId).maybeSingle().then(r => r.data),
         recentNotices(userId),
+    ]);
+    const instances = instancesData as InstanceRow[];
+    const evolution = instances.filter(i => i.provider_type !== 'META');
+    const supportInst = instances.find(i => i.id === settings.supportInstanceId) || (evolution.length === 1 ? evolution[0] : null);
+    const metaInst = instances.find(i => i.provider_type === 'META') || null;
+    const [supportPhone, salesPhone] = await Promise.all([
+        !settings.supportPhone && supportInst && supportInst.provider_type !== 'META'
+            ? (phoneDigits(supportInst.phone_number) || evolutionPhone(supportInst.instance_name)) : null,
+        !settings.salesPhone && metaInst ? (phoneDigits(metaInst.phone_number) || metaPhone(metaInst)) : null,
     ]);
     return {
         settings,
@@ -459,6 +517,7 @@ export async function noticeOverview(userId: string): Promise<NoticeOverview> {
             provider: i.provider_type,
             connected: i.status === 'connected',
         })),
+        suggested: { supportPhone, salesPhone },
         recent,
     };
 }

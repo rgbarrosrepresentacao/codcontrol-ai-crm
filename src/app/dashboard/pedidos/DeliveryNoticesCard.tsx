@@ -4,7 +4,7 @@ import { toast } from 'sonner'
 import { AlertTriangle, Check, Clock, Loader2, RefreshCw, RotateCcw, Send, X } from 'lucide-react'
 import { cardClass, buttonClass } from '@/components/ui/page'
 import { cn } from '@/lib/utils'
-import { MAX_NOTICE_TEXT, NOTICE_KINDS, NOTICE_LABEL, NOTICE_PLACEHOLDERS, NOTICE_WHEN, type NoticeKind } from '@/services/delivery/notice-text'
+import { MAX_NOTICE_TEXT, NOTICE_KINDS, NOTICE_LABEL, NOTICE_PLACEHOLDERS, NOTICE_WHEN, formatPhoneBr, type NoticeKind } from '@/services/delivery/notice-text'
 
 interface Settings {
   supportInstanceId: string | null
@@ -12,6 +12,8 @@ interface Settings {
   on: Record<NoticeKind, boolean>
   alertOwner: boolean
   texts: Record<NoticeKind, string>
+  supportPhone: string | null
+  salesPhone: string | null
 }
 interface Recent {
   kind: NoticeKind
@@ -31,6 +33,8 @@ interface Overview {
   autoUpdate: boolean
   ownerPhoneSet: boolean
   instances: { id: string; name: string; phone: string | null; provider: string | null; connected: boolean }[]
+  /** Números lidos do WhatsApp conectado (só quando ainda não foram salvos). */
+  suggested?: { supportPhone: string | null; salesPhone: string | null }
   recent: Recent[]
 }
 
@@ -41,11 +45,16 @@ const NO_CONNECTION = 'Não consegui falar com o CRM agora. Confira a internet e
 const friendly = (err: unknown, fallback: string) =>
   err instanceof TypeError ? NO_CONNECTION : err instanceof Error && err.message ? err.message : fallback
 
-/** Texto vazio no banco = texto padrão (a tela sempre mostra o texto que vai sair). */
+/** Texto vazio no banco = texto padrão (a tela sempre mostra o texto que vai sair). Número vazio = o lido do WhatsApp. */
 function toForm(o: Overview): Settings {
   const texts = { ...o.settings.texts }
   for (const k of NOTICE_KINDS) texts[k] = texts[k]?.trim() || o.defaults[k]
-  return { ...o.settings, texts }
+  return {
+    ...o.settings,
+    texts,
+    supportPhone: formatPhoneBr(o.settings.supportPhone || o.suggested?.supportPhone) || null,
+    salesPhone: formatPhoneBr(o.settings.salesPhone || o.suggested?.salesPhone) || null,
+  }
 }
 
 function statusLine(r: Recent): { icon: React.ReactNode; text: string } {
@@ -72,7 +81,11 @@ export default function DeliveryNoticesCard() {
         if (res.ok) {
           const o: Overview = await res.json()
           setData(o)
-          if (!keepForm) { setForm(toForm(o)); setDirty(false) }
+          if (!keepForm) {
+            setForm(toForm(o))
+            // Número lido do WhatsApp e ainda não salvo: o botão Salvar fica disponível.
+            setDirty((!o.settings.supportPhone && !!o.suggested?.supportPhone) || (!o.settings.salesPhone && !!o.suggested?.salesPhone))
+          }
           setLoadFailed(false)
           return true
         }
@@ -182,12 +195,29 @@ export default function DeliveryNoticesCard() {
             ))}
           </select>
           {evolution.length === 0 && <span className="block text-xs text-slate-400 mt-1">Nenhum número da Evolution cadastrado.</span>}
+          <span className="block text-xs text-slate-500 mt-1">
+            Depois de salvar, a IA deste número vira <b>suporte</b>: responde sobre o pedido e a entrega, não vende e passa o WhatsApp de vendas para quem quer comprar. A IA dele precisa estar ligada.
+          </span>
         </label>
         <label className="block">
           <span className="text-sm font-medium text-slate-700">Nome da empresa (aparece nas mensagens)</span>
           <input value={form.companyName} maxLength={60} placeholder="Ex.: RG Representações"
             onChange={e => change({ companyName: e.target.value })}
             className="mt-1 w-full h-9 rounded-lg border border-slate-200 px-3 text-sm" />
+        </label>
+        <label className="block">
+          <span className="text-sm font-medium text-slate-700">WhatsApp do suporte (com DDD)</span>
+          <input value={form.supportPhone || ''} maxLength={30} inputMode="tel" placeholder="Ex.: (11) 91234-5678"
+            onChange={e => change({ supportPhone: e.target.value })}
+            className="mt-1 w-full h-9 rounded-lg border border-slate-200 px-3 text-sm" />
+          <span className="block text-xs text-slate-500 mt-1">Com algum aviso ligado, a vendedora passa este número para a cliente quando confirma o pedido.</span>
+        </label>
+        <label className="block">
+          <span className="text-sm font-medium text-slate-700">WhatsApp de vendas (com DDD)</span>
+          <input value={form.salesPhone || ''} maxLength={30} inputMode="tel" placeholder="Ex.: (11) 91234-5678"
+            onChange={e => change({ salesPhone: e.target.value })}
+            className="mt-1 w-full h-9 rounded-lg border border-slate-200 px-3 text-sm" />
+          <span className="block text-xs text-slate-500 mt-1">O suporte passa este número para quem quer comprar de novo ou tirar dúvida do produto.</span>
         </label>
       </div>
 

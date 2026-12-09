@@ -58,3 +58,24 @@ describe('horário dos avisos (São Paulo)', () => {
         expect(nextSendTime(tarde)).toBe(tarde);
     });
 });
+
+describe('telefones do suporte e de vendas', () => {
+    it('guarda só os números, com o 55 na frente', async () => {
+        const { phoneDigits } = await import('./notice-text');
+        expect(phoneDigits('(11) 91234-5678')).toBe('5511912345678');
+        expect(phoneDigits('+55 11 91234-5678')).toBe('5511912345678');
+        expect(phoneDigits('5511912345678@s.whatsapp.net')).toBe('5511912345678');
+        expect(phoneDigits('551112345678')).toBe('551112345678');
+        expect(phoneDigits('12345')).toBeNull();
+        expect(phoneDigits('')).toBeNull();
+        expect(phoneDigits(null)).toBeNull();
+    });
+
+    it('mostra no jeito brasileiro e põe o 9 no celular antigo', async () => {
+        const { formatPhoneBr } = await import('./notice-text');
+        expect(formatPhoneBr('5511912345678')).toBe('(11) 91234-5678');
+        expect(formatPhoneBr('551191234567')).toBe('(11) 99123-4567');
+        expect(formatPhoneBr('551132345678')).toBe('(11) 3234-5678');
+        expect(formatPhoneBr(null)).toBe('');
+    });
+});
