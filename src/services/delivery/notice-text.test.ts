@@ -1,22 +1,47 @@
 import { describe, it, expect } from 'vitest';
-import { DEFAULT_TEXTS, addDays, firstName, formatDateBr, greeting, isSendHour, nextSendTime, renderNotice, spHour, spToday, weekdayPt } from './notice-text';
+import {
+    NOTICE_KINDS, TEMPLATE_EXAMPLE, addDays, companyForTemplate, fillTemplate, firstName, formatDateBr, isSendHour,
+    nextSendTime, spHour, spToday, templateBody, templateParams, weekdayPt,
+} from './notice-text';
 
-describe('textos dos avisos de entrega', () => {
-    it('troca as palavras pelos dados do pedido', () => {
-        const t = renderNotice(DEFAULT_TEXTS.agendado, {
-            saudacao: 'Bom dia', nome: 'Ana', produto: 'Body Modelador', valor: 'R$ 197,00', dia: 'domingo', data: '13/12', empresa: 'RG Representações',
-        });
-        expect(t).toBe('Bom dia, Ana! Aqui é do suporte da RG Representações. 😊 Seu pedido de Body Modelador foi agendado para domingo, 13/12. O pagamento é na entrega: R$ 197,00. Vai ter alguém no endereço para receber?');
+describe('textos dos modelos da Meta', () => {
+    it('pedido agendado com os dados do pedido', () => {
+        const body = templateBody('agendado', 'RG Representações');
+        const params = templateParams('agendado', { nome: 'ana souza', produto: 'Body Modelador', valor: 'R$ 197,00', dia: '2026-12-11' });
+        expect(params).toEqual(['Ana', 'Body Modelador', 'sexta-feira, 11/12', 'R$ 197,00']);
+        expect(fillTemplate(body, params)).toBe('Olá, Ana! Aqui é da RG Representações. 😊 Seu pedido de Body Modelador foi agendado para sexta-feira, 11/12. O pagamento é na entrega: R$ 197,00. Vai ter alguém no endereço para receber?');
     });
 
-    it('sem nome não fica "Bom dia, !"', () => {
-        expect(renderNotice('{saudacao}, {nome}! Tudo bem?', { saudacao: 'Bom dia' })).toBe('Bom dia! Tudo bem?');
-        expect(renderNotice(DEFAULT_TEXTS.nao_entregue, { saudacao: 'Boa tarde', produto: 'Body', empresa: 'RG' }))
-            .toMatch(/^Boa tarde! Aqui é do suporte da RG\. O entregador não conseguiu entregar o seu Body\./);
+    it('dia da entrega e não conseguiu entregar', () => {
+        const d = { nome: 'Ana', produto: 'Body Modelador', valor: 'R$ 197,00', dia: '2026-12-11' };
+        expect(fillTemplate(templateBody('dia_entrega', 'RG Representações'), templateParams('dia_entrega', d)))
+            .toBe('Olá, Ana! Aqui é da RG Representações. Hoje é o dia da entrega do seu Body Modelador. 📦 Deixe R$ 197,00 separado para pagar na entrega. Se tiver algum imprevisto, é só responder esta mensagem.');
+        expect(fillTemplate(templateBody('nao_entregue', 'RG Representações'), templateParams('nao_entregue', d)))
+            .toBe('Olá, Ana! Aqui é da RG Representações. O entregador não conseguiu entregar o seu Body Modelador. 😕 Você ainda quer receber? Responda com o melhor dia que a gente remarca para você.');
     });
 
-    it('sem valor, sem produto e sem empresa usa um texto neutro', () => {
-        expect(renderNotice('{produto} · {valor} · {empresa}', {})).toBe('pedido · o valor combinado · loja');
+    it('cada {{n}} do modelo tem um dado, e o exemplo também', () => {
+        for (const kind of NOTICE_KINDS) {
+            const count = (templateBody(kind, 'RG').match(/\{\{\d+\}\}/g) || []).length;
+            expect(templateParams(kind, { nome: 'Ana', produto: 'X', valor: 'R$ 1,00', dia: '2026-12-11' })).toHaveLength(count);
+            expect(TEMPLATE_EXAMPLE[kind]).toHaveLength(count);
+        }
+    });
+
+    it('sem nome, produto, valor ou data usa um texto neutro (a Meta recusa dado vazio)', () => {
+        expect(templateParams('agendado', { nome: '5511999998888', produto: '', valor: null, dia: null }))
+            .toEqual(['cliente', 'pedido', 'o dia combinado', 'o valor combinado']);
+    });
+
+    it('dado com quebra de linha ou {{ }} vira uma linha só', () => {
+        expect(templateParams('nao_entregue', { nome: 'Ana', produto: 'Body\nModelador  {{1}}', valor: null, dia: null })[1]).toBe('Body Modelador 1');
+        expect(templateParams('dia_entrega', { nome: 'Ana', produto: 'Body', valor: 'R$ 197,00', dia: null })[2]).toBe('R$ 197,00');
+    });
+
+    it('nome da empresa vai fixo no texto', () => {
+        expect(companyForTemplate('  RG   Representações ')).toBe('RG Representações');
+        expect(companyForTemplate('')).toBe('nossa loja');
+        expect(templateBody('nao_entregue', '')).toContain('Aqui é da nossa loja.');
     });
 
     it('primeiro nome, nunca o telefone no lugar do nome', () => {
@@ -34,12 +59,6 @@ describe('textos dos avisos de entrega', () => {
 });
 
 describe('horário dos avisos (São Paulo)', () => {
-    it('saudação pela hora', () => {
-        expect(greeting(new Date('2026-12-10T11:00:00Z'))).toBe('Bom dia'); // 8h
-        expect(greeting(new Date('2026-12-10T16:00:00Z'))).toBe('Boa tarde'); // 13h
-        expect(greeting(new Date('2026-12-10T22:30:00Z'))).toBe('Boa noite'); // 19h30
-    });
-
     it('só manda das 8h às 21h', () => {
         expect(spHour(new Date('2026-12-10T10:59:00Z'))).toBe(7);
         expect(isSendHour(new Date('2026-12-10T10:59:00Z'))).toBe(false); // 7h59
@@ -56,26 +75,5 @@ describe('horário dos avisos (São Paulo)', () => {
         expect(nextSendTime(noite).toISOString()).toBe('2026-12-11T11:00:00.000Z');
         const tarde = new Date('2026-12-10T17:00:00Z'); // 14h
         expect(nextSendTime(tarde)).toBe(tarde);
-    });
-});
-
-describe('telefones do suporte e de vendas', () => {
-    it('guarda só os números, com o 55 na frente', async () => {
-        const { phoneDigits } = await import('./notice-text');
-        expect(phoneDigits('(11) 91234-5678')).toBe('5511912345678');
-        expect(phoneDigits('+55 11 91234-5678')).toBe('5511912345678');
-        expect(phoneDigits('5511912345678@s.whatsapp.net')).toBe('5511912345678');
-        expect(phoneDigits('551112345678')).toBe('551112345678');
-        expect(phoneDigits('12345')).toBeNull();
-        expect(phoneDigits('')).toBeNull();
-        expect(phoneDigits(null)).toBeNull();
-    });
-
-    it('mostra no jeito brasileiro e põe o 9 no celular antigo', async () => {
-        const { formatPhoneBr } = await import('./notice-text');
-        expect(formatPhoneBr('5511912345678')).toBe('(11) 91234-5678');
-        expect(formatPhoneBr('551191234567')).toBe('(11) 99123-4567');
-        expect(formatPhoneBr('551132345678')).toBe('(11) 3234-5678');
-        expect(formatPhoneBr(null)).toBe('');
     });
 });

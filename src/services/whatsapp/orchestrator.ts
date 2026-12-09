@@ -28,7 +28,7 @@ import {
 } from '@/services/orders/order-data';
 import { OrderService, ORDERS_PAGE_URL, chatPageUrl } from '@/services/orders/orders';
 import { sendPurchaseToMeta } from '@/services/ads/meta-ads';
-import { answerAsSupport, getSupportConfig, needsSupportAnnouncement, supportAnnouncement, type SupportConfig } from '@/services/delivery/support-ai';
+import { afterDeliveryReply, deliveryChatContext, findDeliveryOrder, takeDeliveryMarkers } from '@/services/delivery/delivery-chat';
 
 // ── Utilitário: limpa texto antes de converter em áudio ────────────────────
 function cleanTextForAudio(text: string): string {
@@ -392,33 +392,6 @@ async function handleWebhookLogic(body: any, correlationId: string, isRetry: boo
             return;
         }
 
-        // ── NÚMERO DE SUPORTE (avisos de entrega) ──
-        // Mensagem que chegou no número escolhido como suporte: quem responde é a IA do
-        // suporte (pedido, entrega, remarcação, pagamento). Ela não vende: sem campanha,
-        // funil ou pedido novo. O número de vendas segue igual.
-        let supportConfig: SupportConfig | null = null;
-        try {
-            supportConfig = await getSupportConfig(profile.id);
-        } catch (supportErr: unknown) {
-            console.warn(`[SUPPORT_AI] [${correlationIdFinal}] Configuração do suporte não lida:`, supportErr instanceof Error ? supportErr.message : supportErr);
-        }
-        if (supportConfig && supportConfig.instanceId === instance.id) {
-            await answerAsSupport({
-                profile: { id: profile.id, openai_api_key: profile.openai_api_key, notification_whatsapp: profile.notification_whatsapp },
-                instanceId: instance.id,
-                contact: { id: contact.id, ai_tag: contact.ai_tag, name: contact.name || body.data?.pushName || null },
-                conversationId,
-                remoteJid,
-                phone,
-                textMessage,
-                messageKeyId: key.id,
-                alertChannel,
-                correlationId: correlationIdFinal,
-                config: supportConfig,
-            });
-            return;
-        }
-
         const FunnelService = (await import('@/services/whatsapp/funnels')).FunnelService;
 
         let campaignId = contact.active_campaign_id;
@@ -725,6 +698,9 @@ async function handleWebhookLogic(body: any, correlationId: string, isRetry: boo
         // "Já comprou" = tem pedido esperando ser lançado na Logzz. Depois de lançado,
         // ela pode comprar de novo normalmente.
         const wasBuyerAtStart = await OrderService.hasPending(contact.id);
+        // Pedido já enviado para a entrega (Logzz): a Camila recebe os dados da entrega
+        // e, depois da resposta, avisa o dono ou chama uma pessoa quando precisa.
+        const deliveryOrder = wasBuyerAtStart ? null : await findDeliveryOrder(supabase, profile.id, contact.id);
 
         // Ficha: cidades atendidas, tamanhos/cores obrigatórios e preços (para detectar promoção).
         let productInfo: { delivery_cities: string | null; sizes: string | null; colors: string | null; regular_price: number | string | null; promo_price: number | string | null } | null = null;
@@ -912,7 +888,10 @@ async function handleWebhookLogic(body: any, correlationId: string, isRetry: boo
             }
             const gateContext = orderGateContext(confirmState, gate);
             if (gateContext) customLeadContext += `\n${gateContext}`;
+            if (deliveryOrder) customLeadContext += `\n${deliveryChatContext(deliveryOrder)}`;
         }
+        // Cliente com pedido na entrega falando dele: "pedido confirmado" é verdade, não é erro.
+        const deliveryTopic = !!deliveryOrder && confirmState === 'none';
 
         // ── RESPOSTA EM DOBRO ──
         // Se a cliente mandou outra mensagem enquanto esta era processada, quem responde é
@@ -969,7 +948,7 @@ async function handleWebhookLogic(body: any, correlationId: string, isRetry: boo
             problems: !orderRegistered && isOrderSummary(text)
                 ? summaryProblems(text, { ...productOptions, history: formattedHistory })
                 : [],
-            falseConfirm: !orderRegistered && claimsOrderConfirmed(text),
+            falseConfirm: !orderRegistered && !deliveryTopic && claimsOrderConfirmed(text),
         });
         let replyCheck = checkReply(reply);
         if (replyCheck.problems.length || replyCheck.falseConfirm) {
@@ -1002,15 +981,12 @@ async function handleWebhookLogic(body: any, correlationId: string, isRetry: boo
 
         if (!(await isStillLatest('antes de enviar'))) return;
 
+        // Marcadores da Camila para avisar o dono ou chamar uma pessoa: a cliente nunca vê.
+        const deliveryMarks = takeDeliveryMarkers(reply);
+        reply = deliveryMarks.text;
+
         const { item: mediaItem, cleanReply } = KnowledgeService.detectMediaTrigger(reply, knowledgeItems);
         reply = toWhatsAppFormat(cleanReply);
-
-        // Avisos de entrega ligados: quando a resposta confirma o pedido, sai logo depois
-        // um balão com o WhatsApp do suporte (uma vez só na conversa).
-        const orderIsRegistered = wasBuyerAtStart || gate?.status === 'created' || gate?.status === 'already';
-        const supportLine = orderIsRegistered && needsSupportAnnouncement(reply, formattedHistory)
-            ? supportAnnouncement(supportConfig, instance.id)
-            : null;
 
         const canSendAudio = shouldReplyWithAudio({
             audioEnabled: aiConfig.audio_enabled,
@@ -1136,34 +1112,28 @@ async function handleWebhookLogic(body: any, correlationId: string, isRetry: boo
             }
         }
 
-        // Balão extra: se falhar, não pode fazer a mensagem toda ser processada de novo.
-        if (supportLine) {
-            try {
-                await new Promise(r => setTimeout(r, 1200));
-                if (isMetaProvider) void MessageService.markMetaReadTyping(instance.id, key.id);
-                else await evolutionApi.sendPresence(instanceName, remoteJid, 'composing').catch(() => null);
-                await new Promise(r => setTimeout(r, 1500));
-                const supportLineResult = await MessageService.send(instance.id, remoteJid, supportLine);
-                await supabase.from('messages').insert({
-                    user_id: profile.id,
-                    conversation_id: conversationId,
-                    instance_id: instance.id,
-                    contact_id: contact.id,
-                    from_me: true,
-                    content: supportLine,
-                    type: 'text',
-                    status: sendStatus(supportLineResult),
-                    ai_generated: true,
-                    message_id: supportLineResult?.messageId
-                });
-                console.log(`[SUPPORT_LINE] [${correlationId}] WhatsApp do suporte passado para a cliente | enviado=${!!supportLineResult?.success}`);
-            } catch (supportLineErr: unknown) {
-                console.error(`[SUPPORT_LINE] [${correlationId}] Falha ao passar o WhatsApp do suporte:`, supportLineErr instanceof Error ? supportLineErr.message : supportLineErr);
-            }
-        }
-
         if (mediaItem) {
             await KnowledgeService.sendMedia(instance.id, remoteJid, mediaItem, profile.id, conversationId, contact.id);
+        }
+
+        // Pedido na entrega: remarcar, endereço ou pagamento → aviso ao dono; cancelar ou
+        // reclamação → chama uma pessoa (a IA pausa nesta conversa). Nunca lança erro.
+        if (deliveryOrder) {
+            await afterDeliveryReply({
+                db: supabase,
+                userId: profile.id,
+                order: deliveryOrder,
+                contact: { id: contact.id, name: contact.name || body.data?.pushName || null },
+                phone,
+                conversationId,
+                textMessage,
+                reply,
+                marks: deliveryMarks,
+                alertChannel,
+                ownerPhone: profile.notification_whatsapp || null,
+                chatUrl: chatPageUrl(contact.id),
+                correlationId,
+            });
         }
 
         // ── BLOCO 4: Análise Secundária Inteligente e Paralela ──────────────────────────────────
@@ -1302,7 +1272,7 @@ async function handleWebhookLogic(body: any, correlationId: string, isRetry: boo
                     finalGate = await runOrderGate('nova-tentativa');
                     console.log(`[ORDER_GATE] [${correlationId}] Nova tentativa de registrar o pedido | resultado=${finalGate.status}`);
                 }
-                const registered = wasBuyerAtStart || finalGate?.status === 'created' || finalGate?.status === 'already';
+                const registered = wasBuyerAtStart || deliveryTopic || finalGate?.status === 'created' || finalGate?.status === 'already';
 
                 // Classificador achou que já comprou, mas não há pedido registrado: lead quente.
                 if ((newTag === 'COMPRADOR' || newTag === 'FECHADO') && !registered && contact.ai_tag !== 'COMPRADOR') {

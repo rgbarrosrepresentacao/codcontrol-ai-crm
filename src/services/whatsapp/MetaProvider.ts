@@ -20,6 +20,15 @@ export interface MetaSendResult {
     error?: string
 }
 
+export interface MetaTemplateInfo {
+    name: string
+    status: string
+    category: string
+    language: string
+    /** Texto do corpo, com {{1}}, {{2}}... */
+    body: string | null
+}
+
 export class MetaProvider {
     private phoneNumberId: string
     private wabaId: string
@@ -66,6 +75,36 @@ export class MetaProvider {
             return { success: true }
         } catch (error) {
             return { success: false, error: error instanceof Error ? error.message : 'Erro interno' }
+        }
+    }
+
+    /**
+     * Modelos da conta: nome, situação (APPROVED, PENDING, REJECTED...), categoria,
+     * idioma e o texto do corpo. Nunca lança erro: sem resposta da Meta, devolve null.
+     */
+    async listTemplates(): Promise<MetaTemplateInfo[] | null> {
+        try {
+            const url = `${GRAPH_API_BASE}/${this.wabaId}/message_templates?fields=name,status,category,language,components&limit=200`
+            const response = await fetch(url, { headers: { 'Authorization': `Bearer ${this.accessToken}` } })
+            const data = await response.json()
+            if (!response.ok) {
+                console.error(`[MetaProvider] Não consegui ler os modelos: ${data?.error?.message || response.status}`)
+                return null
+            }
+            const list: unknown[] = Array.isArray(data?.data) ? data.data : []
+            return list.map(raw => {
+                const t = raw as { name?: string; status?: string; category?: string; language?: string; components?: { type?: string; text?: string }[] }
+                return {
+                    name: t.name || '',
+                    status: t.status || '',
+                    category: t.category || '',
+                    language: t.language || '',
+                    body: (t.components || []).find(c => c.type === 'BODY')?.text ?? null,
+                }
+            })
+        } catch (error) {
+            console.error('[MetaProvider] Erro ao ler os modelos:', error instanceof Error ? error.message : error)
+            return null
         }
     }
 

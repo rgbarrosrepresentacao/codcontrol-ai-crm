@@ -99,7 +99,7 @@ export class FollowUpSender {
                         skipReason = `Conversa está fechada (status: ${conversation.status}).`;
                     }
 
-                    // 5. Revalidar se a instância é EVOLUTION e está conectada
+                    // 5. Revalidar: só o número oficial (Meta), dentro da janela de 24 h
                     const { data: instance, error: instErr } = await supabase
                         .from('whatsapp_instances')
                         .select('*')
@@ -109,8 +109,8 @@ export class FollowUpSender {
                     if (instErr || !instance) {
                         skipReason = 'Instância do WhatsApp não encontrada.';
                     } else {
-                        // Evolution conectada, ou Meta dentro da janela de 24 h.
-                        const channelSkip = await followUpChannelSkip(supabase, instance, attempt.conversation_id, true);
+                        // Só o número oficial (Meta), dentro da janela de 24 h.
+                        const channelSkip = await followUpChannelSkip(supabase, instance, attempt.conversation_id);
                         if (channelSkip) skipReason = channelSkip;
                     }
 

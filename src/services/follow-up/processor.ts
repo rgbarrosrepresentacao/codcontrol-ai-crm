@@ -1,7 +1,7 @@
 import { getSupabaseAdmin } from '@/lib/supabase-admin';
 import { FollowUpAIService } from './ai';
 import { followUpChannelSkip } from './channel';
-import { deliveryFollowUpBlock, supportInstanceOf } from '@/services/delivery/guards';
+import { deliveryFollowUpBlock } from '@/services/delivery/guards';
 
 const MAX_ATTEMPTS_TO_PROCESS = 10;
 
@@ -122,8 +122,8 @@ export class FollowUpProcessor {
                     if (instErr || !instance) {
                         skipReason = 'Instância do WhatsApp não encontrada.';
                     } else {
-                        // Evolution ou Meta (Meta só dentro da janela de 24 h).
-                        const channelSkip = await followUpChannelSkip(supabase, instance, attempt.conversation_id, false);
+                        // Só o número oficial (Meta), dentro da janela de 24 h.
+                        const channelSkip = await followUpChannelSkip(supabase, instance, attempt.conversation_id);
                         if (channelSkip) skipReason = channelSkip;
                     }
 
@@ -153,8 +153,6 @@ export class FollowUpProcessor {
                             .eq('conversation_id', attempt.conversation_id).eq('from_me', false)
                             .order('created_at', { ascending: false }).limit(1).maybeSingle();
                         const deliveryBlock = await deliveryFollowUpBlock(supabase, {
-                            supportInstanceId: await supportInstanceOf(supabase, attempt.user_id),
-                            conversationInstanceId: conversation.instance_id,
                             contactId: attempt.contact_id,
                             lastInboundAt: lastIn?.created_at || null,
                         });

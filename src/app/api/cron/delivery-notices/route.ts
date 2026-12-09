@@ -15,7 +15,7 @@ export async function GET(req: NextRequest) {
     try {
         const result = await processDueNotices();
         if (result.sent || result.failed || result.skipped || result.later) {
-            console.log(`[DELIVERY_NOTICES] Rodada: ${result.sent} enviado(s), ${result.skipped} pulado(s), ${result.failed} com falha, ${result.later} para depois, ${result.waiting} esperando o número voltar.`);
+            console.log(`[DELIVERY_NOTICES] Rodada: ${result.sent} enviado(s) (${result.free} grátis, ${result.paid} pelo modelo pago), ${result.skipped} pulado(s), ${result.failed} com falha, ${result.later} para depois, ${result.waiting} esperando o número voltar.`);
         }
         return NextResponse.json({ success: true, ...result });
     } catch (err) {

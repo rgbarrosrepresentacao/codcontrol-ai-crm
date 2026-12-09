@@ -1,58 +1,47 @@
 /**
- * Avisos de entrega pelo número de suporte (Evolution): configuração, fila,
- * envio e teste. Tudo começa desligado e só funciona com o "atualizar
- * sozinho" da Logzz ligado. Nunca manda para quem pediu para parar.
+ * Avisos de entrega para a cliente, pelo número oficial (API da Meta):
+ * configuração, fila, envio, teste e modelos da Meta. Tudo começa desligado e
+ * só funciona com o "atualizar sozinho" da Logzz ligado. Nunca manda para
+ * quem pediu para parar.
+ * Economia: se a cliente falou com o número oficial nas últimas 24 horas, o
+ * aviso sai como mensagem normal (grátis); senão, sai pelo modelo aprovado
+ * (pago). O texto é o mesmo nos dois casos.
  */
 import { getSupabaseAdmin } from '@/lib/supabase-admin';
-import { evolutionApi } from '@/lib/evolution';
 import { MetaProvider, type MetaConfig } from '@/services/whatsapp/MetaProvider';
 import { MessageService } from '@/services/whatsapp/messages';
 import { NotificationService, type AlertChannel } from '@/services/whatsapp/notifications';
 import { formatBRL } from '@/services/whatsapp/product-sheet';
-import { toWhatsAppJid } from '@/services/whatsapp/rules';
+import { isWithinServiceWindow, phoneKey, toWhatsAppJid } from '@/services/whatsapp/rules';
 import {
-    DEFAULT_TEXTS, NOTICE_KINDS, NOTICE_LABEL, addDays, firstName, formatDateBr, greeting, isSendHour,
-    phoneDigits, renderNotice, spAt, spToday, weekdayPt, type NoticeKind,
+    NOTICE_KINDS, NOTICE_LABEL, TEMPLATE_EXAMPLE, TEMPLATE_LANGUAGE, TEMPLATE_NAME, addDays, fillTemplate,
+    isSendHour, spAt, spToday, templateBody, templateParams, type NoticeKind,
 } from './notice-text';
 import { checkBeforeSend, planOnEvent, type NoticeSwitches } from './plan';
 
 const db = () => getSupabaseAdmin();
 
 export interface NoticeSettings {
-    supportInstanceId: string | null;
+    /** Vai fixo no texto dos modelos da Meta. */
     companyName: string;
     on: NoticeSwitches;
     alertOwner: boolean;
-    /** Texto de cada aviso; vazio = texto padrão. */
-    texts: Record<NoticeKind, string>;
-    /** WhatsApp do suporte (a vendedora passa para a cliente). Só números, com 55. */
-    supportPhone: string | null;
-    /** WhatsApp de vendas (o suporte passa para quem quer comprar de novo). */
-    salesPhone: string | null;
 }
 
-const COLS: Record<NoticeKind, { on: string; text: string }> = {
-    agendado: { on: 'send_scheduled', text: 'text_scheduled' },
-    dia_entrega: { on: 'send_delivery_day', text: 'text_delivery_day' },
-    nao_entregue: { on: 'send_not_delivered', text: 'text_not_delivered' },
+const ON_COLS: Record<NoticeKind, string> = {
+    agendado: 'send_scheduled',
+    dia_entrega: 'send_delivery_day',
+    nao_entregue: 'send_not_delivered',
 };
 
 export function settingsFromRow(row: Record<string, unknown> | null | undefined): NoticeSettings {
     const r = row || {};
     const s: NoticeSettings = {
-        supportInstanceId: typeof r.support_instance_id === 'string' ? r.support_instance_id : null,
         companyName: typeof r.company_name === 'string' ? r.company_name : '',
         on: { agendado: false, dia_entrega: false, nao_entregue: false },
         alertOwner: r.alert_owner === true,
-        texts: { agendado: '', dia_entrega: '', nao_entregue: '' },
-        supportPhone: typeof r.support_phone === 'string' ? phoneDigits(r.support_phone) : null,
-        salesPhone: typeof r.sales_phone === 'string' ? phoneDigits(r.sales_phone) : null,
     };
-    for (const kind of NOTICE_KINDS) {
-        s.on[kind] = r[COLS[kind].on] === true;
-        const t = r[COLS[kind].text];
-        s.texts[kind] = typeof t === 'string' ? t : '';
-    }
+    for (const kind of NOTICE_KINDS) s.on[kind] = r[ON_COLS[kind]] === true;
     return s;
 }
 
@@ -61,22 +50,114 @@ export async function getNoticeSettings(userId: string): Promise<NoticeSettings>
     return settingsFromRow(data as Record<string, unknown> | null);
 }
 
-/** Texto que vai sair: o do dono ou, se vazio, o padrão. */
-export function textFor(s: NoticeSettings, kind: NoticeKind): string {
-    return s.texts[kind]?.trim() || DEFAULT_TEXTS[kind];
+// ── Número oficial e modelos da Meta ──
+
+export interface OfficialNumber {
+    id: string;
+    name: string;
+    status: string | null;
+    meta_config: unknown;
+    meta_access_token_encrypted: string | null;
+}
+
+/** Número oficial (API da Meta) do dono: é por ele que os avisos saem. */
+export async function officialNumber(userId: string): Promise<OfficialNumber | null> {
+    const { data } = await db().from('whatsapp_instances')
+        .select('id, instance_name, display_name, status, meta_config, meta_access_token_encrypted')
+        .eq('user_id', userId).eq('provider_type', 'META')
+        .order('created_at', { ascending: true }).limit(1).maybeSingle();
+    if (!data) return null;
+    const row = data as { id: string; instance_name: string; display_name: string | null; status: string | null; meta_config: unknown; meta_access_token_encrypted: string | null };
+    return { id: row.id, name: row.display_name || row.instance_name, status: row.status, meta_config: row.meta_config, meta_access_token_encrypted: row.meta_access_token_encrypted };
+}
+
+function providerFor(n: OfficialNumber | null): MetaProvider | null {
+    if (!n?.meta_config || !n.meta_access_token_encrypted) return null;
+    try {
+        return new MetaProvider(n.meta_config as MetaConfig, n.meta_access_token_encrypted);
+    } catch {
+        return null;
+    }
+}
+
+export type TemplateState = 'aprovado' | 'em_analise' | 'recusado' | 'bloqueado' | 'nao_pedido' | 'desconhecido';
+
+export interface TemplateInfo {
+    name: string;
+    state: TemplateState;
+    /** Categoria que a Meta deu (UTILITY é a mais barata; MARKETING custa bem mais). */
+    category: string | null;
+    /** Texto aprovado, com {{1}}, {{2}}... */
+    body: string | null;
+}
+
+function stateOf(status: string): TemplateState {
+    if (status === 'APPROVED') return 'aprovado';
+    if (status === 'PENDING' || status === 'IN_APPEAL') return 'em_analise';
+    if (status === 'REJECTED') return 'recusado';
+    return 'bloqueado';
+}
+
+/** Situação dos 3 modelos na Meta. Sem resposta da Meta, todos ficam "desconhecido". */
+export async function templateStates(provider: MetaProvider | null): Promise<Record<NoticeKind, TemplateInfo>> {
+    const list = provider ? await provider.listTemplates() : null;
+    const out = {} as Record<NoticeKind, TemplateInfo>;
+    for (const kind of NOTICE_KINDS) {
+        const name = TEMPLATE_NAME[kind];
+        if (!list) {
+            out[kind] = { name, state: 'desconhecido', category: null, body: null };
+            continue;
+        }
+        const t = list.find(x => x.name === name && x.language === TEMPLATE_LANGUAGE);
+        out[kind] = t
+            ? { name, state: stateOf(t.status), category: t.category || null, body: t.body }
+            : { name, state: 'nao_pedido', category: null, body: null };
+    }
+    return out;
+}
+
+/** Texto que vai sair: o aprovado pela Meta (se tiver) ou o que foi pedido. */
+function bodyFor(kind: NoticeKind, tpl: TemplateInfo | undefined, companyName: string): string {
+    return tpl?.state === 'aprovado' && tpl.body ? tpl.body : templateBody(kind, companyName);
+}
+
+/** "Pedir aprovação à Meta": cria os modelos que ainda não existem na conta. */
+export async function requestTemplates(userId: string): Promise<{ ok: boolean; created: NoticeKind[]; error?: string }> {
+    const settings = await getNoticeSettings(userId);
+    if (!settings.companyName.trim()) return { ok: false, created: [], error: 'Escreva e salve o nome da empresa primeiro: ele vai no texto das mensagens.' };
+    const provider = providerFor(await officialNumber(userId));
+    if (!provider) return { ok: false, created: [], error: 'Conecte o número oficial (API da Meta) primeiro.' };
+    const states = await templateStates(provider);
+    if (NOTICE_KINDS.some(k => states[k].state === 'desconhecido')) {
+        return { ok: false, created: [], error: 'Não consegui falar com a Meta agora. Tente de novo em alguns minutos.' };
+    }
+    const created: NoticeKind[] = [];
+    const errors: string[] = [];
+    for (const kind of NOTICE_KINDS) {
+        if (states[kind].state !== 'nao_pedido') continue;
+        const r = await provider.createTemplate(TEMPLATE_NAME[kind], 'UTILITY', TEMPLATE_LANGUAGE, [
+            { type: 'BODY', text: templateBody(kind, settings.companyName), example: { body_text: [TEMPLATE_EXAMPLE[kind]] } },
+        ]);
+        if (r.success) created.push(kind);
+        else errors.push(`${NOTICE_LABEL[kind]}: ${r.error || 'a Meta recusou'}`);
+    }
+    console.log(`[DELIVERY_NOTICES] Usuário ${userId} pediu aprovação dos modelos | criados=${created.join(', ') || 'nenhum'} | erros=${errors.length}`);
+    if (errors.length) return { ok: false, created, error: `A Meta não aceitou: ${errors.join(' · ')}`.slice(0, 400) };
+    return { ok: true, created };
 }
 
 /** Confere a configuração antes de salvar. Devolve o problema em português, ou null. */
 export async function settingsProblem(userId: string, s: NoticeSettings): Promise<string | null> {
-    const anyOn = NOTICE_KINDS.some(k => s.on[k]);
-    if (anyOn && !s.supportInstanceId) return 'Escolha o número de suporte antes de ligar os avisos.';
-    if (anyOn && !s.companyName.trim()) return 'Escreva o nome da empresa (ele aparece nas mensagens).';
-    if (s.supportPhone && !phoneDigits(s.supportPhone)) return 'O WhatsApp do suporte parece errado. Escreva com DDD, por exemplo (11) 91234-5678.';
-    if (s.salesPhone && !phoneDigits(s.salesPhone)) return 'O WhatsApp de vendas parece errado. Escreva com DDD, por exemplo (11) 91234-5678.';
-    if (s.supportInstanceId) {
-        const { data } = await db().from('whatsapp_instances').select('id, provider_type').eq('id', s.supportInstanceId).eq('user_id', userId).maybeSingle();
-        if (!data) return 'Número de suporte não encontrado.';
-        if (data.provider_type === 'META') return 'O número de suporte precisa ser o da Evolution, não o da API Oficial.';
+    const kindsOn = NOTICE_KINDS.filter(k => s.on[k]);
+    if (!kindsOn.length) return null;
+    if (!s.companyName.trim()) return 'Escreva o nome da empresa (ele aparece nas mensagens).';
+    const official = await officialNumber(userId);
+    if (!official) return 'Conecte o número oficial (API da Meta) antes de ligar os avisos.';
+    const states = await templateStates(providerFor(official));
+    for (const kind of kindsOn) {
+        const st = states[kind].state;
+        if (st === 'desconhecido') return 'Não consegui confirmar com a Meta se as mensagens estão aprovadas. Tente de novo em alguns minutos.';
+        if (st !== 'aprovado') return `A mensagem "${NOTICE_LABEL[kind]}" ainda não foi aprovada pela Meta. Ligue quando aparecer "Aprovada".`;
     }
     return null;
 }
@@ -84,19 +165,11 @@ export async function settingsProblem(userId: string, s: NoticeSettings): Promis
 export async function saveNoticeSettings(userId: string, s: NoticeSettings): Promise<void> {
     const row: Record<string, unknown> = {
         user_id: userId,
-        support_instance_id: s.supportInstanceId,
         company_name: s.companyName.trim() || null,
         alert_owner: s.alertOwner,
-        support_phone: phoneDigits(s.supportPhone),
-        sales_phone: phoneDigits(s.salesPhone),
         updated_at: new Date().toISOString(),
     };
-    for (const kind of NOTICE_KINDS) {
-        row[COLS[kind].on] = s.on[kind];
-        const t = s.texts[kind].trim();
-        // Igual ao padrão = guarda vazio, para receber as melhorias do texto padrão.
-        row[COLS[kind].text] = t && t !== DEFAULT_TEXTS[kind] ? t : null;
-    }
+    for (const kind of NOTICE_KINDS) row[ON_COLS[kind]] = s.on[kind];
     const { error } = await db().from('delivery_notice_settings').upsert(row, { onConflict: 'user_id' });
     if (error) throw new Error(error.message);
 }
@@ -114,18 +187,18 @@ interface OrderRow {
 }
 const ORDER_COLS = 'id, status, delivery_date, logzz_status, contact_id, customer_name, customer_phone, product_name, total_price';
 
-/** Número para avisar o dono: o de suporte; senão outro conectado (a Meta tem seus próprios caminhos). */
-async function ownerChannel(userId: string, supportInstanceId: string | null): Promise<AlertChannel | null> {
+/** Número para avisar o dono: o da Evolution conectado (como os avisos de venda); senão outro conectado. */
+async function ownerChannel(userId: string): Promise<AlertChannel | null> {
     const { data } = await db().from('whatsapp_instances').select('id, user_id, instance_name, provider_type, status').eq('user_id', userId);
     const connected = (data || []).filter(x => x.status === 'connected');
-    const pick = connected.find(x => x.id === supportInstanceId) || connected.find(x => x.provider_type !== 'META') || connected[0];
+    const pick = connected.find(x => x.provider_type !== 'META') || connected[0];
     return pick ? { id: pick.id, user_id: pick.user_id, instance_name: pick.instance_name, provider_type: pick.provider_type } : null;
 }
 
 async function alertOwnerFailure(userId: string, s: NoticeSettings, order: OrderRow, raw: string): Promise<boolean> {
     const { data: profile } = await db().from('profiles').select('notification_whatsapp').eq('id', userId).maybeSingle();
     if (!profile?.notification_whatsapp) return false;
-    const channel = await ownerChannel(userId, s.supportInstanceId);
+    const channel = await ownerChannel(userId);
     if (!channel) return false;
     const message = [
         '⚠️ *Entrega não deu certo*',
@@ -136,7 +209,7 @@ async function alertOwnerFailure(userId: string, s: NoticeSettings, order: Order
         `🚚 *Logzz:* ${raw}`,
         '',
         s.on.nao_entregue && order.contact_id
-            ? 'O suporte vai mandar mensagem para a cliente remarcar.'
+            ? 'A cliente vai receber a mensagem para remarcar pelo número oficial.'
             : 'Fale com a cliente para remarcar a entrega.',
     ].join('\n');
     return NotificationService.sendSaleNotification(channel, message, profile.notification_whatsapp, 'Aviso de entrega não feita');
@@ -218,24 +291,26 @@ export async function onLogzzOrderEvent(i: DeliveryEventInput): Promise<string |
 }
 
 interface DueNotice { id: string; user_id: string; order_id: string; kind: NoticeKind; ref: string; scheduled_for: string }
-interface Instance { id: string; instance_name: string; provider_type: string | null; status: string | null }
-interface UserCtx { settings: NoticeSettings; autoUpdate: boolean; instance: Instance | null }
+interface UserCtx {
+    settings: NoticeSettings;
+    autoUpdate: boolean;
+    official: OfficialNumber | null;
+    provider: MetaProvider | null;
+    templates: Record<NoticeKind, TemplateInfo> | null;
+}
 
 /** No máximo isso por rodada (o cron roda a cada 5 minutos): espalha os envios. */
 export const MAX_PER_RUN = 15;
 const KIND_ORDER: Record<NoticeKind, number> = { nao_entregue: 0, dia_entrega: 1, agendado: 2 };
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms));
+/** Erro da Meta de conversa fechada (mais de 24 horas sem a cliente escrever). */
+const WINDOW_CLOSED = /131047|re-engagement|24 ?hours?/i;
 
 async function loadUserCtx(userId: string): Promise<UserCtx> {
     const settings = await getNoticeSettings(userId);
     const { data: hook } = await db().from('logzz_webhooks').select('auto_update').eq('user_id', userId).maybeSingle();
-    let instance: Instance | null = null;
-    if (settings.supportInstanceId) {
-        const { data } = await db().from('whatsapp_instances').select('id, instance_name, provider_type, status')
-            .eq('id', settings.supportInstanceId).eq('user_id', userId).maybeSingle();
-        instance = (data as Instance | null) || null;
-    }
-    return { settings, autoUpdate: !!hook?.auto_update, instance };
+    const official = await officialNumber(userId);
+    return { settings, autoUpdate: !!hook?.auto_update, official, provider: providerFor(official), templates: null };
 }
 
 async function finish(id: string, status: 'enviado' | 'falhou' | 'pulado', detail: string | null, sentAt?: string) {
@@ -244,8 +319,50 @@ async function finish(id: string, status: 'enviado' | 'falhou' | 'pulado', detai
     await db().from('delivery_notices').update(patch).eq('id', id);
 }
 
+/** A cliente escreveu para este número nas últimas 24 horas? (aí a mensagem normal é grátis) */
+async function windowOpen(contactId: string, instanceId: string, now: Date): Promise<boolean> {
+    const { data } = await db().from('messages').select('created_at')
+        .eq('contact_id', contactId).eq('instance_id', instanceId).eq('from_me', false)
+        .order('created_at', { ascending: false }).limit(1).maybeSingle();
+    return isWithinServiceWindow((data as { created_at?: string } | null)?.created_at, now);
+}
+
+type Via = 'gratis' | 'modelo';
+
+/**
+ * Manda o aviso: conversa aberta → mensagem normal (grátis); senão → modelo aprovado (pago).
+ * Devolve o que saiu, ou o motivo de não ter saído.
+ */
+async function deliver(a: {
+    official: OfficialNumber;
+    provider: MetaProvider | null;
+    tpl: TemplateInfo | undefined;
+    kind: NoticeKind;
+    jid: string;
+    params: string[];
+    text: string;
+    open: boolean;
+}): Promise<{ ok: true; via: Via; messageId?: string } | { ok: false; error: string }> {
+    if (a.open) {
+        const r = await MessageService.send(a.official.id, a.jid, a.text);
+        if (r.success) return { ok: true, via: 'gratis', messageId: r.messageId };
+        if (!WINDOW_CLOSED.test(r.error || '')) return { ok: false, error: r.error || 'erro desconhecido' };
+    }
+    if (a.tpl?.state !== 'aprovado') return { ok: false, error: 'a mensagem ainda não foi aprovada pela Meta e a cliente não falou com você nas últimas 24 horas' };
+    if (!a.provider) return { ok: false, error: 'número oficial sem conexão com a Meta' };
+    const r = await a.provider.sendTemplate(a.jid, TEMPLATE_NAME[a.kind], TEMPLATE_LANGUAGE, [
+        { type: 'body', parameters: a.params.map(text => ({ type: 'text', text })) },
+    ]);
+    return r.success ? { ok: true, via: 'modelo', messageId: r.message_id } : { ok: false, error: r.error || 'erro desconhecido' };
+}
+
+const VIA_DETAIL: Record<Via, string> = {
+    gratis: 'Grátis: a cliente falou com você nas últimas 24 horas.',
+    modelo: 'Pelo modelo da Meta (pago).',
+};
+
 /** Grava a mensagem na conversa da cliente (aparece no Chat ao Vivo). Nunca lança erro. */
-async function recordInChat(userId: string, instanceId: string, contactId: string, text: string, messageId: string | undefined, kind: NoticeKind) {
+async function recordInChat(userId: string, instanceId: string, contactId: string, text: string, messageId: string | undefined, kind: NoticeKind, via: Via) {
     try {
         let { data: conv } = await db().from('conversations').select('id').eq('user_id', userId).eq('contact_id', contactId).maybeSingle();
         if (!conv) {
@@ -263,14 +380,14 @@ async function recordInChat(userId: string, instanceId: string, contactId: strin
             content: text,
             type: 'text',
             ai_generated: false,
-            payload: { source: 'delivery_notice', kind },
+            payload: { source: 'delivery_notice', kind, via },
         });
     } catch (err) {
         console.error('[DELIVERY_NOTICES] Mensagem enviada, mas não foi gravada na conversa:', err instanceof Error ? err.message : err);
     }
 }
 
-export interface RunResult { sent: number; skipped: number; failed: number; later: number; waiting: number; note?: string }
+export interface RunResult { sent: number; free: number; paid: number; skipped: number; failed: number; later: number; waiting: number; note?: string }
 
 /**
  * Cron (a cada 5 minutos): manda os avisos da fila que já estão na hora.
@@ -279,7 +396,7 @@ export interface RunResult { sent: number; skipped: number; failed: number; late
 export async function processDueNotices(opts: { now?: Date; pauseMs?: () => number } = {}): Promise<RunResult> {
     const now = opts.now || new Date();
     const pauseMs = opts.pauseMs || (() => 4000 + Math.floor(Math.random() * 4000));
-    const res: RunResult = { sent: 0, skipped: 0, failed: 0, later: 0, waiting: 0 };
+    const res: RunResult = { sent: 0, free: 0, paid: 0, skipped: 0, failed: 0, later: 0, waiting: 0 };
     if (!isSendHour(now)) return { ...res, note: 'Fora do horário (só das 8h às 21h).' };
 
     // Envio que parou no meio (o servidor reiniciou): marca para o dono conferir.
@@ -308,12 +425,12 @@ export async function processDueNotices(opts: { now?: Date; pauseMs?: () => numb
             res.skipped++;
             continue;
         }
-        if (!ctx.instance || ctx.instance.provider_type === 'META') {
-            await finish(n.id, 'pulado', 'Sem número de suporte da Evolution escolhido.');
+        if (!ctx.official) {
+            await finish(n.id, 'pulado', 'Sem número oficial (API da Meta) conectado.');
             res.skipped++;
             continue;
         }
-        if (ctx.instance.status !== 'connected') {
+        if (ctx.official.status !== 'connected') {
             // Fica na fila: sai quando o número voltar (ou é descartado depois de 2 dias).
             res.waiting++;
             continue;
@@ -363,26 +480,44 @@ export async function processDueNotices(opts: { now?: Date; pauseMs?: () => numb
             continue;
         }
 
-        const text = renderNotice(textFor(ctx.settings, n.kind), {
-            saudacao: greeting(now),
-            nome: firstName(order.customer_name || contact!.name),
+        if (!ctx.templates) ctx.templates = await templateStates(ctx.provider);
+        const tpl = ctx.templates[n.kind];
+        const params = templateParams(n.kind, {
+            nome: order.customer_name || contact!.name,
             produto: order.product_name,
             valor: formatBRL(order.total_price),
-            dia: weekdayPt(n.ref),
-            data: formatDateBr(n.ref),
-            empresa: ctx.settings.companyName,
+            dia: n.ref || order.delivery_date,
         });
+        const text = fillTemplate(bodyFor(n.kind, tpl, ctx.settings.companyName), params);
+        const open = await windowOpen(contact!.id, ctx.official.id, now);
+        if (!open && tpl.state === 'desconhecido') {
+            // A Meta não respondeu agora: o aviso volta para a fila e sai na próxima rodada.
+            await db().from('delivery_notices').update({ status: 'pendente', sent_at: null, detail: 'Não consegui falar com a Meta; tento de novo em alguns minutos.' }).eq('id', n.id);
+            res.waiting++;
+            continue;
+        }
         if (res.sent > 0) await sleep(pauseMs());
-        const sent = await MessageService.send(ctx.instance.id, contact!.whatsapp_id, text);
-        if (!sent.success) {
-            await finish(n.id, 'falhou', `Não saiu pelo número de suporte: ${sent.error || 'erro desconhecido'}`.slice(0, 200));
+        const out = await deliver({
+            official: ctx.official,
+            provider: ctx.provider,
+            tpl,
+            kind: n.kind,
+            jid: contact!.whatsapp_id,
+            params,
+            text,
+            open,
+        });
+        if (!out.ok) {
+            await finish(n.id, 'falhou', `Não saiu: ${out.error}`.slice(0, 200));
             res.failed++;
             continue;
         }
-        await recordInChat(n.user_id, ctx.instance.id, contact!.id, text, sent.messageId, n.kind);
-        await finish(n.id, 'enviado', null, new Date().toISOString());
+        await recordInChat(n.user_id, ctx.official.id, contact!.id, text, out.messageId, n.kind, out.via);
+        await finish(n.id, 'enviado', VIA_DETAIL[out.via], new Date().toISOString());
         res.sent++;
-        console.log(`[DELIVERY_NOTICES] "${NOTICE_LABEL[n.kind]}" enviado (pedido ${order.id}).`);
+        if (out.via === 'gratis') res.free++;
+        else res.paid++;
+        console.log(`[DELIVERY_NOTICES] "${NOTICE_LABEL[n.kind]}" enviado (pedido ${order.id}) | ${out.via === 'gratis' ? 'grátis' : 'modelo pago'}.`);
     }
 
     // Histórico: não fica para sempre.
@@ -392,32 +527,54 @@ export async function processDueNotices(opts: { now?: Date; pauseMs?: () => numb
 
 const lastTest = new Map<string, number>();
 
-/** "Testar no meu número": manda o texto, com dados de exemplo, para o WhatsApp de avisos do dono. */
-export async function sendTestNotice(userId: string, input: { kind: NoticeKind; text: string; companyName: string; instanceId: string }): Promise<{ ok: boolean; error?: string }> {
+/** O dono escreveu para o número oficial nas últimas 24 horas? (aí o teste sai de graça) */
+async function ownerWindowOpen(userId: string, instanceId: string, ownerPhone: string): Promise<boolean> {
+    const key = phoneKey(ownerPhone);
+    if (!key) return false;
+    const { data: contacts } = await db().from('contacts').select('id, phone').eq('user_id', userId).ilike('phone', `%${key.slice(-8)}`).limit(5);
+    const ids = ((contacts || []) as { id: string; phone: string | null }[]).filter(c => phoneKey(c.phone) === key).map(c => c.id);
+    for (const id of ids) if (await windowOpen(id, instanceId, new Date())) return true;
+    return false;
+}
+
+/** "Testar no meu número": manda o aviso, com dados de exemplo, para o WhatsApp de avisos do dono. */
+export async function sendTestNotice(userId: string, kind: NoticeKind): Promise<{ ok: boolean; via?: Via; error?: string }> {
     const last = lastTest.get(userId) || 0;
     if (Date.now() - last < 10_000) return { ok: false, error: 'Espere alguns segundos antes de testar de novo.' };
     const { data: profile } = await db().from('profiles').select('notification_whatsapp').eq('id', userId).maybeSingle();
     if (!profile?.notification_whatsapp) return { ok: false, error: 'Cadastre o seu WhatsApp de avisos em Configurações primeiro.' };
-    const { data: inst } = await db().from('whatsapp_instances').select('id, provider_type, status').eq('id', input.instanceId).eq('user_id', userId).maybeSingle();
-    if (!inst) return { ok: false, error: 'Escolha o número de suporte.' };
-    if (inst.provider_type === 'META') return { ok: false, error: 'O número de suporte precisa ser o da Evolution.' };
-    if (inst.status !== 'connected') return { ok: false, error: 'O número de suporte está desconectado.' };
+    const official = await officialNumber(userId);
+    if (!official) return { ok: false, error: 'Conecte o número oficial (API da Meta) primeiro.' };
+    if (official.status !== 'connected') return { ok: false, error: 'O número oficial está desconectado.' };
 
     lastTest.set(userId, Date.now());
+    const settings = await getNoticeSettings(userId);
+    const provider = providerFor(official);
+    const templates = await templateStates(provider);
+    const tpl = templates[kind];
     const { data: lastOrder } = await db().from('orders').select('product_name, total_price').eq('user_id', userId)
         .order('created_at', { ascending: false }).limit(1).maybeSingle();
-    const tomorrow = addDays(spToday(), 1);
-    const text = renderNotice(input.text.trim() || DEFAULT_TEXTS[input.kind], {
-        saudacao: greeting(),
+    const params = templateParams(kind, {
         nome: 'Maria',
         produto: lastOrder?.product_name || 'Produto de exemplo',
         valor: formatBRL(lastOrder?.total_price) || 'R$ 197,00',
-        dia: weekdayPt(tomorrow),
-        data: formatDateBr(tomorrow),
-        empresa: input.companyName,
+        dia: addDays(spToday(), 1),
     });
-    const sent = await MessageService.send(inst.id, toWhatsAppJid(profile.notification_whatsapp), text);
-    return sent.success ? { ok: true } : { ok: false, error: 'O número de suporte não conseguiu enviar. Confira se ele está conectado.' };
+    const out = await deliver({
+        official,
+        provider,
+        tpl,
+        kind,
+        jid: toWhatsAppJid(profile.notification_whatsapp),
+        params,
+        text: fillTemplate(bodyFor(kind, tpl, settings.companyName), params),
+        open: await ownerWindowOpen(userId, official.id, profile.notification_whatsapp),
+    });
+    if (out.ok) return { ok: true, via: out.via };
+    if (tpl.state !== 'aprovado') {
+        return { ok: false, error: 'A Meta ainda não aprovou esta mensagem. Para testar antes, mande um "oi" do seu celular para o número oficial e clique de novo: aí o teste sai de graça.' };
+    }
+    return { ok: false, error: `O teste não saiu: ${out.error}`.slice(0, 200) };
 }
 
 export interface RecentNotice {
@@ -432,92 +589,48 @@ export interface RecentNotice {
     produto: string | null;
 }
 
+const firstNameOf = (name: string | null | undefined) => String(name || '').trim().split(/\s+/)[0] || 'Cliente';
+
 export async function recentNotices(userId: string, limit = 20): Promise<RecentNotice[]> {
     const { data } = await db().from('delivery_notices')
         .select('kind, ref, status, detail, scheduled_for, sent_at, created_at, orders(customer_name, product_name)')
         .eq('user_id', userId).order('created_at', { ascending: false }).limit(limit);
     return ((data || []) as unknown as (Omit<RecentNotice, 'cliente' | 'produto'> & { orders: { customer_name: string | null; product_name: string | null } | null })[])
-        .map(({ orders, ...r }) => ({ ...r, cliente: firstName(orders?.customer_name) || 'Cliente', produto: orders?.product_name || null }));
+        .map(({ orders, ...r }) => ({ ...r, cliente: firstNameOf(orders?.customer_name), produto: orders?.product_name || null }));
 }
 
 export interface NoticeOverview {
     settings: NoticeSettings;
-    defaults: Record<NoticeKind, string>;
     hasWebhook: boolean;
     autoUpdate: boolean;
     ownerPhoneSet: boolean;
-    instances: { id: string; name: string; phone: string | null; provider: string | null; connected: boolean }[];
-    /** Números lidos direto do WhatsApp conectado, para preencher a tela (só quando ainda estão vazios). */
-    suggested: { supportPhone: string | null; salesPhone: string | null };
+    official: { name: string; connected: boolean } | null;
+    /** Cada mensagem: situação na Meta e o texto com dados de exemplo. */
+    templates: Record<NoticeKind, TemplateInfo & { preview: string }>;
     recent: RecentNotice[];
 }
 
-interface InstanceRow {
-    id: string;
-    instance_name: string;
-    display_name: string | null;
-    phone_number: string | null;
-    provider_type: string | null;
-    status: string | null;
-    meta_config: unknown;
-    meta_access_token_encrypted: string | null;
-}
-
-const withTimeout = <T>(p: Promise<T>, ms: number): Promise<T | null> =>
-    Promise.race([p.catch(() => null), new Promise<null>(r => setTimeout(() => r(null), ms))]);
-
-const field = (o: unknown, key: string): unknown => (o && typeof o === 'object' ? (o as Record<string, unknown>)[key] : undefined);
-const text = (v: unknown): string | null => (typeof v === 'string' && v ? v : null);
-
-/** Número do WhatsApp conectado na Evolution (v2: name/ownerJid; v1: instance.instanceName/owner). Nunca lança erro. */
-async function evolutionPhone(instanceName: string): Promise<string | null> {
-    const list = await withTimeout(evolutionApi.fetchInstances() as Promise<unknown>, 4000);
-    if (!Array.isArray(list)) return null;
-    const item = list.find(x => field(x, 'name') === instanceName || field(x, 'instanceName') === instanceName || field(field(x, 'instance'), 'instanceName') === instanceName);
-    if (!item) return null;
-    return phoneDigits(text(field(item, 'ownerJid')) || text(field(item, 'owner')) || text(field(item, 'number')) || text(field(field(item, 'instance'), 'owner')));
-}
-
-/** Número do WhatsApp da API Oficial, lido na Meta. Nunca lança erro. */
-async function metaPhone(i: InstanceRow): Promise<string | null> {
-    if (!i.meta_config || !i.meta_access_token_encrypted) return null;
-    const r = await withTimeout(new MetaProvider(i.meta_config as MetaConfig, i.meta_access_token_encrypted).validateCredentials(), 4000);
-    return phoneDigits(r?.phone || null);
-}
-
 export async function noticeOverview(userId: string): Promise<NoticeOverview> {
-    const [settings, hook, instancesData, profile, recent] = await Promise.all([
+    const [settings, hook, profile, recent, official] = await Promise.all([
         getNoticeSettings(userId),
         db().from('logzz_webhooks').select('auto_update').eq('user_id', userId).maybeSingle().then(r => r.data),
-        db().from('whatsapp_instances')
-            .select('id, instance_name, display_name, phone_number, provider_type, status, meta_config, meta_access_token_encrypted')
-            .eq('user_id', userId).order('created_at').then(r => r.data || []),
         db().from('profiles').select('notification_whatsapp').eq('id', userId).maybeSingle().then(r => r.data),
         recentNotices(userId),
+        officialNumber(userId),
     ]);
-    const instances = instancesData as InstanceRow[];
-    const evolution = instances.filter(i => i.provider_type !== 'META');
-    const supportInst = instances.find(i => i.id === settings.supportInstanceId) || (evolution.length === 1 ? evolution[0] : null);
-    const metaInst = instances.find(i => i.provider_type === 'META') || null;
-    const [supportPhone, salesPhone] = await Promise.all([
-        !settings.supportPhone && supportInst && supportInst.provider_type !== 'META'
-            ? (phoneDigits(supportInst.phone_number) || evolutionPhone(supportInst.instance_name)) : null,
-        !settings.salesPhone && metaInst ? (phoneDigits(metaInst.phone_number) || metaPhone(metaInst)) : null,
-    ]);
+    const states = await templateStates(providerFor(official));
+    const templates = {} as NoticeOverview['templates'];
+    for (const kind of NOTICE_KINDS) {
+        const t: TemplateInfo = official ? states[kind] : { ...states[kind], state: 'nao_pedido' };
+        templates[kind] = { ...t, preview: fillTemplate(bodyFor(kind, t, settings.companyName), TEMPLATE_EXAMPLE[kind]) };
+    }
     return {
         settings,
-        defaults: DEFAULT_TEXTS,
         hasWebhook: !!hook,
         autoUpdate: !!hook?.auto_update,
         ownerPhoneSet: !!profile?.notification_whatsapp,
-        instances: instances.map(i => ({
-            id: i.id,
-            name: i.display_name || i.instance_name,
-            phone: i.phone_number || null,
-            provider: i.provider_type,
-            connected: i.status === 'connected',
-        })),
-        suggested: { supportPhone, salesPhone },
+        official: official ? { name: official.name, connected: official.status === 'connected' } : null,
+        templates,
         recent,
     };
 }

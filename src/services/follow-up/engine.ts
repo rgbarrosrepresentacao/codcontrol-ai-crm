@@ -1,6 +1,6 @@
 import { getSupabaseAdmin } from '@/lib/supabase-admin';
 import { touchWaitReason } from './schedule';
-import { deliveryFollowUpBlock, supportInstanceOf } from '@/services/delivery/guards';
+import { deliveryFollowUpBlock } from '@/services/delivery/guards';
 
 /** Só olha conversas que tiveram movimento recente (o follow-up grátis vive dentro de 24 h). */
 const LOOKBACK_HOURS = 72;
@@ -86,13 +86,13 @@ export class FollowUpEngine {
                     continue;
                 }
 
-                // 4. Números do usuário que podem mandar lembrete: Evolution conectada ou API oficial da Meta
-                //    (na Meta, o envio confere a janela de 24 h antes de sair).
+                // 4. Números do usuário que podem mandar lembrete: só o número oficial (API da Meta),
+                //    e só dentro da janela de 24 h (grátis). A Evolution virou o suporte do CodControl.
                 const { data: instances, error: instErr } = await supabase
                     .from('whatsapp_instances')
                     .select('id, instance_name, provider_type')
                     .eq('user_id', userId)
-                    .or('and(provider_type.eq.EVOLUTION,status.eq.connected),provider_type.eq.META');
+                    .eq('provider_type', 'META');
 
                 if (instErr) {
                     console.error(`[FOLLOWUP_ENGINE_ERROR] Erro ao buscar instâncias do usuário ${userId}:`, instErr.message);
@@ -100,13 +100,11 @@ export class FollowUpEngine {
                 }
 
                 if (!instances || instances.length === 0) {
-                    console.log(`[FOLLOWUP_ENGINE_SKIPPED] Usuário ${userId} não possui número conectado (Evolution) nem API oficial da Meta.`);
+                    console.log(`[FOLLOWUP_ENGINE_SKIPPED] Usuário ${userId} não possui número oficial (API da Meta).`);
                     continue;
                 }
 
                 const instanceIds = instances.map(i => i.id);
-                // Número de suporte (avisos de entrega): não faz follow-up de vendas.
-                const supportInstanceId = await supportInstanceOf(supabase, userId);
                 const metaInstances = new Set(instances.filter(i => i.provider_type === 'META').map(i => i.id));
 
                 // 5. Buscar conversas abertas e paradas (delay_minutes)
@@ -221,11 +219,9 @@ export class FollowUpEngine {
                     const lastMsg = lastMessages?.[0];
                     if (!lastMsg || !lastMsg.from_me || !lastInbound) continue;
 
-                    // E2. Avisos de entrega: o número de suporte não faz follow-up de vendas, e quem recebeu
-                    //     um aviso de entrega (e não respondeu depois) não recebe lembrete de venda.
+                    // E2. Avisos de entrega: quem recebeu um aviso de entrega (e não respondeu depois)
+                    //     não recebe lembrete de venda.
                     const deliveryBlock = await deliveryFollowUpBlock(supabase, {
-                        supportInstanceId,
-                        conversationInstanceId: conv.instance_id,
                         contactId: conv.contact_id,
                         lastInboundAt: lastInbound.created_at,
                     });
