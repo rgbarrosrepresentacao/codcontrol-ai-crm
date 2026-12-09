@@ -2,6 +2,7 @@ export const dynamic = 'force-dynamic'
 import { NextRequest, NextResponse } from 'next/server'
 import { createSupabaseServerClient } from '@/lib/supabase-server'
 import { sendMetaCapiEvent } from '@/lib/capi'
+import { sendPurchaseToMeta } from '@/services/ads/meta-ads'
 import { randomUUID } from 'crypto'
 
 export async function POST(req: NextRequest) {
@@ -81,10 +82,27 @@ export async function POST(req: NextRequest) {
             console.warn('[close-sale] Warning: could not update contact tag:', updateError)
         }
 
-        let capiResult = null
+        let capiResult: { success: boolean } | null = null
 
-        // 5) Optionally send Purchase event to Meta CAPI
+        // 5a) Aviso de venda do "Lucro por anúncio" (o mesmo das vendas da IA):
+        //     cliente que veio de anúncio → Meta sabe qual anúncio vendeu.
+        let newFlow: 'sent' | 'skipped' | 'failed' = 'skipped'
         if (sendToFacebook) {
+            newFlow = await sendPurchaseToMeta({
+                userId: user.id,
+                orderId: saleData.id,
+                saleId: saleData.id,
+                eventId,
+                contactId,
+                conversationId: conversationId || null,
+                value: parseFloat(value),
+                productName,
+            })
+            if (newFlow !== 'skipped') capiResult = { success: newFlow === 'sent' }
+        }
+
+        // 5b) Jeito antigo (menu "Pixel & Conversões"), só se o novo não mandou nada
+        if (sendToFacebook && newFlow === 'skipped') {
             const { data: pixelSettings } = await supabase
                 .from('facebook_tracking_settings')
                 .select('*')

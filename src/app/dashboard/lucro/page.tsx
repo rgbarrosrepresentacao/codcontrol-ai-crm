@@ -190,6 +190,74 @@ export default function LucroPorAnuncioPage() {
     )
 }
 
+interface PurchaseCheck { ready: boolean; steps: { label: string; ok: boolean; detail?: string }[]; linkedDatasets: string[] }
+
+/** "Testar aviso": confere se a Meta vai aceitar o aviso de venda, sem mandar venda nenhuma. */
+function PurchaseCheckBox({ onChanged }: { onChanged: () => void }) {
+    const [check, setCheck] = useState<PurchaseCheck | null>(null)
+    const [busy, setBusy] = useState(false)
+
+    const test = async () => {
+        setBusy(true)
+        try {
+            const res = await fetch('/api/ads/purchase-check')
+            const d = await res.json()
+            if (!res.ok) throw new Error(d.error)
+            setCheck(d)
+        } catch (err) {
+            toast.error(err instanceof Error && err.message ? err.message : 'Não foi possível testar.')
+        } finally {
+            setBusy(false)
+        }
+    }
+
+    const link = async () => {
+        setBusy(true)
+        try {
+            const res = await fetch('/api/ads/purchase-check', { method: 'POST' })
+            const d = await res.json()
+            if (!res.ok) throw new Error(d.error)
+            toast.success(`Pronto: o aviso agora usa o conjunto de dados do WhatsApp (${d.datasetId}).`)
+            setCheck(d.check)
+            onChanged()
+        } catch (err) {
+            toast.error(err instanceof Error && err.message ? err.message : 'Não foi possível ligar.')
+        } finally {
+            setBusy(false)
+        }
+    }
+
+    const datasetStep = check?.steps.find(s => s.label === 'Conjunto de dados ligado ao WhatsApp')
+    return (
+        <div className="mt-3">
+            <button onClick={test} disabled={busy} className={buttonClass.secondary}>
+                {busy ? <Loader2 className="w-4 h-4 animate-spin" /> : null}
+                Testar aviso
+            </button>
+            <span className="ml-2 text-xs text-slate-400">Só confere; não manda venda nenhuma para a Meta.</span>
+            {check && (
+                <div className={cn('mt-3 rounded-lg border p-3 text-sm max-w-xl', check.ready ? 'border-emerald-200 bg-emerald-50' : 'border-amber-200 bg-amber-50')}>
+                    <p className={cn('font-medium', check.ready ? 'text-emerald-800' : 'text-amber-800')}>
+                        {check.ready ? 'Tudo certo: a Meta vai receber as vendas.' : 'Falta acertar:'}
+                    </p>
+                    <ul className="mt-1 space-y-1">
+                        {check.steps.map(s => (
+                            <li key={s.label} className={s.ok ? 'text-emerald-700' : 'text-rose-600'}>
+                                {s.ok ? '✓' : '✗'} {s.label}{s.detail ? ` — ${s.detail}` : ''}
+                            </li>
+                        ))}
+                    </ul>
+                    {datasetStep && !datasetStep.ok && (
+                        <button onClick={link} disabled={busy} className={cn(buttonClass.primary, 'mt-3')}>
+                            {check.linkedDatasets.length ? 'Usar o do WhatsApp' : 'Ligar agora'}
+                        </button>
+                    )}
+                </div>
+            )}
+        </div>
+    )
+}
+
 function SettingsCard({ onSaved }: { onSaved: () => void }) {
     const [data, setData] = useState<SettingsData | null>(null)
     const [accounts, setAccounts] = useState<string[]>([])
@@ -314,6 +382,7 @@ function SettingsCard({ onSaved }: { onSaved: () => void }) {
                 {data.token && !data.token.hasWaba && (
                     <p className="text-xs text-amber-700 mt-2">O aviso só funciona com a API Oficial do WhatsApp conectada.</p>
                 )}
+                <PurchaseCheckBox onChanged={load} />
             </div>
 
             <div>

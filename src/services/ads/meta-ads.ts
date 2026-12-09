@@ -227,6 +227,9 @@ export async function sendPurchaseToMeta(p: {
     conversationId: string | null;
     value: number | null;
     productName: string | null;
+    /** Venda fechada à mão no chat (crm_sales). */
+    saleId?: string | null;
+    eventId?: string;
 }): Promise<'sent' | 'skipped' | 'failed'> {
     try {
         const settings = await loadAdsSettings(p.userId);
@@ -237,10 +240,15 @@ export async function sendPurchaseToMeta(p: {
         const tok = await resolveAdsToken(p.userId, settings);
         if (!tok || !tok.wabaId) return 'skipped';
 
-        const eventId = `order_${p.orderId}`;
+        const eventId = p.eventId || `order_${p.orderId}`;
         const { data: already } = await db().from('conversion_events').select('id')
             .eq('user_id', p.userId).eq('event_id', eventId).eq('status', 'sent').limit(1);
         if (already && already.length) return 'skipped';
+        // A mesma cliente não conta duas compras no mesmo dia (a IA fechou e a pessoa marcou de novo no chat).
+        const { data: sameDay } = await db().from('conversion_events').select('id')
+            .eq('user_id', p.userId).eq('contact_id', p.contactId).eq('event_name', 'Purchase').eq('status', 'sent')
+            .gte('created_at', new Date(Date.now() - 24 * 3_600_000).toISOString()).limit(1);
+        if (sameDay && sameDay.length) return 'skipped';
 
         const payload = {
             data: [{
@@ -275,6 +283,7 @@ export async function sendPurchaseToMeta(p: {
         }
         await db().from('conversion_events').insert({
             user_id: p.userId,
+            sale_id: p.saleId || null,
             contact_id: p.contactId,
             conversation_id: p.conversationId,
             event_name: 'Purchase',
@@ -292,4 +301,78 @@ export async function sendPurchaseToMeta(p: {
         console.error('[ADS_PURCHASE] Falha ao avisar a venda:', err instanceof Error ? err.message : err);
         return 'failed';
     }
+}
+
+export interface PurchaseCheck {
+    ready: boolean;
+    steps: { label: string; ok: boolean; detail?: string }[];
+    /** Conjuntos de dados ligados ao WhatsApp oficial (onde a Meta aceita o aviso de venda). */
+    linkedDatasets: string[];
+}
+
+/** Ids de conjunto de dados que a Meta devolve (lista ou um só). */
+export function datasetIdsFrom(body: unknown): string[] {
+    const b = body as { id?: string; data?: { id?: string; dataset_id?: string }[] } | null;
+    if (!b) return [];
+    if (Array.isArray(b.data)) return b.data.map(d => String(d.id || d.dataset_id || '')).filter(Boolean);
+    return b.id ? [String(b.id)] : [];
+}
+
+/**
+ * Confere, sem mandar venda nenhuma, se o aviso de compra vai ser aceito:
+ * chave com a permissão certa, WhatsApp oficial conectado e o conjunto de
+ * dados escolhido ligado a esse WhatsApp.
+ */
+export async function checkPurchaseSetup(userId: string): Promise<PurchaseCheck> {
+    const settings = await loadAdsSettings(userId);
+    const steps: PurchaseCheck['steps'] = [];
+    const tok = await resolveAdsToken(userId, settings);
+    steps.push({ label: 'Chave da Meta', ok: !!tok, ...(tok ? {} : { detail: 'Falta a chave da Meta (item 4).' }) });
+    if (!tok) return { ready: false, steps, linkedDatasets: [] };
+
+    const granted = await tokenPermissions(tok.token);
+    const hasEvents = !!granted?.includes('whatsapp_business_manage_events');
+    steps.push({ label: 'Permissão para avisar vendas', ok: hasEvents, ...(hasEvents ? {} : { detail: 'A chave precisa da permissão "whatsapp_business_manage_events".' }) });
+
+    steps.push({ label: 'WhatsApp oficial conectado', ok: !!tok.wabaId, ...(tok.wabaId ? {} : { detail: 'O aviso só funciona com a API Oficial do WhatsApp.' }) });
+    if (!tok.wabaId) return { ready: false, steps, linkedDatasets: [] };
+
+    const r = await graphGet<unknown>(tok.token, `${tok.wabaId}/dataset`, {}, 'ver o conjunto de dados do WhatsApp');
+    const linked = r.ok ? datasetIdsFrom(r.data) : [];
+    if (!r.ok) steps.push({ label: 'Conjunto de dados ligado ao WhatsApp', ok: false, detail: r.error });
+    else if (!linked.length) steps.push({ label: 'Conjunto de dados ligado ao WhatsApp', ok: false, detail: 'O seu WhatsApp ainda não tem um conjunto de dados ligado. Use o botão "Ligar agora".' });
+    else if (!settings.dataset_id || !linked.includes(settings.dataset_id)) {
+        steps.push({ label: 'Conjunto de dados ligado ao WhatsApp', ok: false, detail: `O WhatsApp está ligado ao conjunto ${linked.join(', ')}, e não ao escolhido aqui. Use o botão "Usar o do WhatsApp".` });
+    } else steps.push({ label: 'Conjunto de dados ligado ao WhatsApp', ok: true });
+
+    steps.push({ label: 'Aviso de vendas ligado', ok: settings.send_purchase, ...(settings.send_purchase ? {} : { detail: 'Marque "Avisar as vendas" e salve.' }) });
+    return { ready: steps.every(s => s.ok), steps, linkedDatasets: linked };
+}
+
+/**
+ * Liga o WhatsApp oficial a um conjunto de dados (a Meta devolve o que já
+ * existe ou cria um) e passa a usar esse conjunto no aviso de vendas.
+ */
+export async function linkWhatsappDataset(userId: string): Promise<{ ok: boolean; datasetId?: string; error?: string }> {
+    const tok = await resolveAdsToken(userId);
+    if (!tok?.wabaId) return { ok: false, error: 'Precisa da API Oficial do WhatsApp conectada e da chave da Meta.' };
+    let datasetId: string | undefined;
+    const existing = await graphGet<unknown>(tok.token, `${tok.wabaId}/dataset`, {}, 'ver o conjunto de dados do WhatsApp');
+    if (existing.ok) datasetId = datasetIdsFrom(existing.data)[0];
+    if (!datasetId) {
+        try {
+            const res = await fetch(`${GRAPH_API_BASE}/${tok.wabaId}/dataset`, { method: 'POST', headers: { Authorization: `Bearer ${tok.token}` } });
+            const body = await res.json().catch(() => null);
+            if (!res.ok || body?.error) return { ok: false, error: explainMetaError(body?.error, 'ligar o WhatsApp a um conjunto de dados') };
+            datasetId = datasetIdsFrom(body)[0];
+        } catch {
+            return { ok: false, error: 'Sem conexão com a Meta. Tente de novo.' };
+        }
+    }
+    if (!datasetId) return { ok: false, error: 'A Meta não devolveu o conjunto de dados.' };
+    const { error } = await db().from('ad_profit_settings').upsert(
+        { user_id: userId, dataset_id: datasetId, updated_at: new Date().toISOString() }, { onConflict: 'user_id' });
+    if (error) return { ok: false, error: 'Não foi possível salvar.' };
+    console.log(`[ADS_PURCHASE] Usuário ${userId}: aviso de vendas usando o conjunto do WhatsApp ${datasetId}.`);
+    return { ok: true, datasetId };
 }

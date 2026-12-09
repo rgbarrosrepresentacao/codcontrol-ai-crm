@@ -97,3 +97,13 @@ describe('lucro por anúncio', () => {
         expect(explainMetaError({ code: 200 }, 'ler o gasto')).toContain('ads_read');
     });
 });
+
+describe('conjunto de dados do WhatsApp', () => {
+    it('lê o id na lista ou sozinho', async () => {
+        const { datasetIdsFrom } = await import('./meta-ads');
+        expect(datasetIdsFrom({ data: [{ id: '111' }, { dataset_id: '222' }] })).toEqual(['111', '222']);
+        expect(datasetIdsFrom({ id: '333' })).toEqual(['333']);
+        expect(datasetIdsFrom(null)).toEqual([]);
+        expect(datasetIdsFrom({ data: [] })).toEqual([]);
+    });
+});
