@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { mapLogzzStatus, extractLogzzFields, phoneKey, phoneTail, shouldApply, pickOrder, parseBody, secondaryOf, type OrderLite } from './webhook-parse';
+import { mapLogzzStatus, extractLogzzFields, phoneKey, phoneTail, shouldApply, pickOrder, parseBody, secondaryOf, attentionNote, type OrderLite } from './webhook-parse';
 
 describe('situação da Logzz', () => {
     it('entende as palavras mais comuns', () => {
@@ -17,6 +17,19 @@ describe('situação da Logzz', () => {
         expect(mapLogzzStatus('Em rota de entrega')).toBe('lancado');
         expect(mapLogzzStatus('Saiu com o entregador')).toBe('lancado'); // "entregador" não é "entregue"
         expect(mapLogzzStatus('Em separação')).toBe('lancado');
+    });
+
+    it('lista oficial de status da Logzz (documentação do webhook de Pedidos, 08/12/2026)', () => {
+        const expected: Record<string, string | null> = {
+            'Agendado': 'lancado', 'Reagendado': 'lancado', 'Atrasado': 'lancado', 'Completo': 'entregue',
+            'Frustrado': 'frustrado', 'Cancelado': 'cancelado', 'A enviar': 'lancado', 'Enviando': 'lancado',
+            'Enviado': 'lancado', 'Reembolsado': 'cancelado', 'Confirmado': 'lancado', 'Em aberto': 'lancado',
+            'A reagendar': 'lancado', 'Em separação': 'lancado', 'Em rota': 'lancado', 'A caminho': 'lancado',
+            'Estoque insuficiente': null, 'Separado': 'lancado',
+        };
+        for (const [raw, status] of Object.entries(expected)) expect(mapLogzzStatus(raw), raw).toBe(status);
+        expect(attentionNote('Estoque insuficiente')).toContain('estoque');
+        expect(attentionNote('Agendado')).toBeNull();
     });
 
     it('nomes que aparecem na lista de status da Logzz', () => {
@@ -124,6 +137,9 @@ describe('troca de situação', () => {
         expect(shouldApply('entregue', 'lancado')).toBe(false);
         expect(shouldApply('frustrado', 'lancado', 'Reagendado')).toBe(true);
         expect(shouldApply('frustrado', 'lancado', 'Atrasado')).toBe(false); // atraso não desfaz frustrado
+        expect(shouldApply('frustrado', 'lancado', 'A reagendar')).toBe(false); // ainda sem data nova
+        expect(shouldApply('frustrado', 'lancado', 'Agendado')).toBe(true);
+        expect(shouldApply('lancar', 'lancado', 'Em aberto')).toBe(true); // o dono lançou na Logzz
         expect(shouldApply('lancar', 'lancado', 'Atrasado')).toBe(true);
         expect(shouldApply('frustrado', 'entregue', 'Completo')).toBe(true); // entregue na nova tentativa
         expect(shouldApply('lancado', 'lancado')).toBe(false);

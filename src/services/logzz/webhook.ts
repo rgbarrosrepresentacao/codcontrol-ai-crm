@@ -6,7 +6,7 @@
 import crypto from 'crypto';
 import { getSupabaseAdmin } from '@/lib/supabase-admin';
 import { encrypt, decrypt } from '@/lib/crypto';
-import { extractLogzzFields, mapLogzzStatus, phoneTail, pickOrder, secondaryOf, shouldApply, STATUS_LABEL, type OrderLite, type OrderStatus } from './webhook-parse';
+import { attentionNote, extractLogzzFields, mapLogzzStatus, phoneTail, pickOrder, secondaryOf, shouldApply, STATUS_LABEL, type OrderLite, type OrderStatus } from './webhook-parse';
 
 const db = () => getSupabaseAdmin();
 const KEEP_DAYS = 60;
@@ -75,6 +75,7 @@ export async function processLogzzEvent(userId: string, payload: unknown, autoUp
     const fields = extractLogzzFields(payload);
     const mapped = mapLogzzStatus(fields.statusRaw);
     const secondary = secondaryOf(payload);
+    const attention = attentionNote(fields.statusRaw);
 
     let order: OrderLite | null = null;
     if (fields.logzzOrderId || fields.phone) {
@@ -93,6 +94,7 @@ export async function processLogzzEvent(userId: string, payload: unknown, autoUp
     if (!fields.statusRaw) result = 'Aviso sem situação reconhecida.';
     // Pedido secundário (ligado a outro pedido da Logzz): só guarda, para não confundir o pedido principal.
     else if (secondary) result = `Pedido secundário da Logzz${secondary !== '?' ? ` (do pedido ${secondary})` : ''}: só guardado, nada mudou.`;
+    else if (attention) result = attention;
     else if (!mapped) result = `Situação "${fields.statusRaw}" ainda não é conhecida pelo CRM; nada mudou.`;
     else if (!order) result = `Nenhum pedido do CRM com esse telefone (situação: ${STATUS_LABEL[mapped]}).`;
     else if (!shouldApply(order.status, mapped, fields.statusRaw)) {

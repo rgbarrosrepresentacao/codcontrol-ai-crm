@@ -32,7 +32,16 @@ export function mapLogzzStatus(raw: unknown): OrderStatus | null {
     if (/cancel|reembols|estorn|chargeback|refund/.test(s)) return 'cancelado';
     // "Completo" é como a Logzz chama o pedido entregue e pago.
     if (/\bentregue\b|\bentregado\b|entrega (realizada|efetuada|concluida|feita)|\bdelivered\b|\bconcluid|\bfinalizad|\bcomplet(o|a|e|ed)?\b/.test(s)) return 'entregue';
-    if (/agendad|reagend|atrasad|em rota|a caminho|saiu|separa|confirmad|aprovad|enviad|colet|despach|transito|transit|expedid|postad|scheduled|shipped|approved|confirmed|delayed/.test(s)) return 'lancado';
+    // Em andamento: "Em aberto", "A enviar", "Enviando", "Enviado", "A reagendar", "Em rota"...
+    if (/agendad|reagend|atrasad|\baberto\b|envi(ar|and|ad)|em rota|a caminho|saiu|separa|confirmad|aprovad|colet|despach|transito|transit|expedid|postad|scheduled|shipped|approved|confirmed|delayed/.test(s)) return 'lancado';
+    return null;
+}
+
+/** Situações que pedem atenção do dono mas não mudam o pedido no CRM. */
+export function attentionNote(raw: unknown): string | null {
+    if (/estoque insuficiente|sem estoque/.test(norm(raw))) {
+        return 'A Logzz avisou que falta estoque para este pedido. Nada mudou no CRM; confira na Logzz.';
+    }
     return null;
 }
 

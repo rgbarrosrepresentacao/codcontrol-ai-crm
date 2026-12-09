@@ -75,6 +75,14 @@ describe('aviso da Logzz', () => {
         expect(r.result).toBe('Só escutando: o pedido já está "Entregue"; nada mudaria.');
     });
 
+    it('estoque insuficiente: avisa e não mexe no pedido', async () => {
+        const calls = fakeDb(c => ({ data: isSelectOrders(c) ? [ORDER] : null, error: null }));
+        const r = await processLogzzEvent(USER, { order_status: 'Estoque insuficiente', order_number: 'LZ-5', client_phone: '11999998888' }, true);
+        expect(r.applied).toBe(false);
+        expect(r.result).toContain('falta estoque');
+        expect(updates(calls).filter(c => c.ops.some(([o, a]) => o === 'update' && (a[0] as Record<string, unknown>).status))).toHaveLength(0);
+    });
+
     it('link com formato certo', () => {
         expect(looksLikeWebhookToken('a'.repeat(43))).toBe(true);
         expect(looksLikeWebhookToken('curto')).toBe(false);
