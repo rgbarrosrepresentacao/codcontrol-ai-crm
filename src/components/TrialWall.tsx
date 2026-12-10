@@ -174,7 +174,7 @@ export function TrialWall({
                 </div>
 
                 <p className="text-xs text-muted-foreground">
-                    Assim que o pagamento for confirmado, seu acesso será liberado automaticamente. ⚡
+                    Pague com o mesmo e-mail que você usa para entrar no CodControl. Assim que o pagamento for confirmado, seu acesso é liberado sozinho. ⚡
                 </p>
             </div>
         </div>

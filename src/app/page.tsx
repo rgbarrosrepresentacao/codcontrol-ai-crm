@@ -526,7 +526,7 @@ export default function HomePage() {
                     <li className="flex items-center gap-3 text-sm font-semibold text-slate-600"><CheckCircle2 className="w-4 h-4 text-primary" /> Multi-Campanhas</li>
                     <li className="flex items-center gap-3 text-sm font-semibold text-slate-600"><CheckCircle2 className="w-4 h-4 text-primary" /> CRM Kanban Completo</li>
                  </ul>
-                 <Link href="https://pay.kiwify.com.br/i7DjjOL" className="w-full border-2 border-slate-200 text-slate-700 font-black py-5 rounded-2xl hover:bg-slate-50 transition-all text-center">COMEÇAR TESTE</Link>
+                 <Link href="/register?plan=basico" className="w-full border-2 border-slate-200 text-slate-700 font-black py-5 rounded-2xl hover:bg-slate-50 transition-all text-center">COMEÇAR TESTE</Link>
               </div>
 
               <div className="bg-white p-14 rounded-[50px] flex flex-col transform lg:-translate-y-12 relative border-2 border-primary shadow-xl z-20">
@@ -545,7 +545,7 @@ export default function HomePage() {
                     <li className="flex items-center gap-4 text-lg font-black text-slate-900"><CheckCircle2 className="w-6 h-6 text-primary" /> Multi-Campanhas</li>
                     <li className="flex items-center gap-4 text-lg font-black text-primary"><CheckCircle2 className="w-6 h-6 text-primary" /> Treinamento Prioritário</li>
                  </ul>
-                 <Link href="https://pay.kiwify.com.br/unGMIpe" className="w-full gradient-primary text-white font-black py-6 rounded-3xl text-2xl hover:scale-105 transition-all glow-primary shadow-2xl text-center leading-none">QUERO ESCALAR AGORA</Link>
+                 <Link href="/register?plan=pro" className="w-full gradient-primary text-white font-black py-6 rounded-3xl text-2xl hover:scale-105 transition-all glow-primary shadow-2xl text-center leading-none">QUERO ESCALAR AGORA</Link>
               </div>
 
               <div className="bg-white p-12 rounded-[44px] flex flex-col border border-slate-200 hover:border-primary/30 transition-all duration-500 shadow-sm">

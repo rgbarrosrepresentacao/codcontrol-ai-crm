@@ -1,0 +1,85 @@
+import { describe, it, expect, vi, beforeEach } from 'vitest'
+
+const sendText = vi.fn()
+vi.mock('@/lib/evolution', () => ({ evolutionApi: { sendTextMessage: (...a: unknown[]) => sendText(...a) } }))
+
+import { sendSignupCode, signupCodeText, supportInstance } from './signup-code'
+
+type Rows = Record<string, any[]>
+
+/** Banco falso: guarda os filtros e devolve as linhas da tabela que passam neles. */
+function fakeDb(rows: Rows) {
+    return {
+        from(table: string) {
+            const filters: Array<(r: any) => boolean> = []
+            const q: any = {
+                select: () => q,
+                eq: (k: string, v: unknown) => { filters.push(r => r[k] === v); return q },
+                in: (k: string, v: unknown[]) => { filters.push(r => v.includes(r[k])); return q },
+                order: (k: string) => { q._order = k; return q },
+                limit: () => q,
+                maybeSingle: async () => {
+                    let list = (rows[table] || []).filter(r => filters.every(f => f(r)))
+                    if (q._order) list = [...list].sort((a, b) => String(a[q._order]).localeCompare(String(b[q._order])))
+                    return { data: list[0] || null }
+                },
+                then: (res: any) => res({ data: (rows[table] || []).filter(r => filters.every(f => f(r))) }),
+            }
+            return q
+        },
+    } as any
+}
+
+const base: Rows = {
+    profiles: [{ id: 'admin', is_admin: true }, { id: 'amigo', is_admin: false }],
+    whatsapp_instances: [
+        { user_id: 'admin', instance_name: 'oficial', provider_type: 'META', status: 'connected', created_at: '2026-12-06' },
+        { user_id: 'amigo', instance_name: 'evo-amigo', provider_type: 'EVOLUTION', status: 'connected', created_at: '2026-01-01' },
+        { user_id: 'admin', instance_name: 'suporte', provider_type: 'EVOLUTION', status: 'connected', created_at: '2026-12-04' },
+    ],
+}
+
+beforeEach(() => { sendText.mockReset() })
+
+describe('supportInstance', () => {
+    it('escolhe a Evolution do administrador, nunca a Meta nem o número de outra conta', async () => {
+        expect(await supportInstance(fakeDb(base))).toEqual({ instance_name: 'suporte' })
+    })
+    it('sem Evolution conectada do administrador → nada', async () => {
+        const rows = { ...base, whatsapp_instances: base.whatsapp_instances.map(w => w.instance_name === 'suporte' ? { ...w, status: 'disconnected' } : w) }
+        expect(await supportInstance(fakeDb(rows))).toBeNull()
+    })
+})
+
+describe('signupCodeText', () => {
+    it('traz o código e o primeiro nome', () => {
+        const t = signupCodeText('123456', 'João da Silva')
+        expect(t).toContain('Olá, João!')
+        expect(t).toContain('*123456*')
+        expect(t).toContain('10 minutos')
+    })
+    it('funciona sem nome', () => {
+        expect(signupCodeText('123456', '')).toMatch(/^Olá! 👋/)
+    })
+})
+
+describe('sendSignupCode', () => {
+    it('manda pelo número de suporte', async () => {
+        sendText.mockResolvedValue({ key: { id: 'abc' } })
+        const r = await sendSignupCode(fakeDb(base), '5511999990000', '654321', 'Ana')
+        expect(r).toEqual({ ok: true })
+        expect(sendText).toHaveBeenCalledWith('suporte', '5511999990000@s.whatsapp.net', expect.stringContaining('654321'))
+    })
+    it('Evolution falhou → erro amigável', async () => {
+        sendText.mockImplementation(async () => { throw new Error('down') })
+        const r = await sendSignupCode(fakeDb(base), '5511999990000', '654321', 'Ana')
+        expect(r.ok).toBe(false)
+        if (!r.ok) expect(r.status).toBe(502)
+    })
+    it('sem número de suporte → fora do ar, sem tentar enviar', async () => {
+        const r = await sendSignupCode(fakeDb({ ...base, whatsapp_instances: [] }), '5511999990000', '654321', 'Ana')
+        expect(r.ok).toBe(false)
+        if (!r.ok) expect(r.status).toBe(503)
+        expect(sendText).not.toHaveBeenCalled()
+    })
+})

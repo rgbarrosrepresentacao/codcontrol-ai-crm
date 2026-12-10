@@ -29,6 +29,11 @@ export default async function PlanosPage() {
                     <CreditCard className="w-7 h-7 text-primary" />Planos e Assinatura
                 </h1>
                 <p className="text-muted-foreground">Escolha o plano ideal para o seu negócio</p>
+                {user.email && (
+                    <p className="text-sm text-amber-500 mt-2">
+                        Na hora de pagar, use o mesmo e-mail da sua conta: <strong>{user.email}</strong>. Assim o acesso é liberado sozinho.
+                    </p>
+                )}
             </div>
 
             {/* Current Plan Banner */}

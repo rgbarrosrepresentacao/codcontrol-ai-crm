@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { getSupabaseAdmin } from '@/lib/supabase-admin'
 import crypto from 'crypto'
 import { SUBSCRIPTION_CONSTANTS } from '@/lib/constants'
+import { detectPlanSlug } from '@/lib/kiwify-plan'
 
 export const dynamic = 'force-dynamic'
 
@@ -11,7 +12,6 @@ export async function POST(req: NextRequest) {
         console.log('[KIWIFY_WEBHOOK] Incoming request received...')
         const rawBody = await req.text()
         const body = JSON.parse(rawBody)
-        console.log('[KIWIFY_WEBHOOK] Full Body received:', JSON.stringify(body, null, 2))
 
         // ─── EXTRAÇÃO DE DADOS BÁSICOS ────────────────────────────────────────
         const email_raw = 
@@ -109,38 +109,28 @@ export async function POST(req: NextRequest) {
         // ─────────────────────────────────────────────────────────────────────
 
         // ─── DETECÇÃO DO PLANO ─────────────────────────────────────────────────
-        let planSlug = 'basico'
-        const amount = 
+        const amount =
+            body.Commissions?.charge_amount ||
             subscription?.charges?.completed?.[0]?.amount ||
             body.order?.amount || body.payment?.amount || 0
-        const amountInReais = amount > 100 ? amount / 100 : amount
 
-        const planName = (
+        const planName =
             subscription?.plan?.name || body.Subscription?.plan?.name ||
-            body.product_name || body.ProductName || ''
-        ).toLowerCase()
+            body.product_name || body.ProductName || body.Product?.product_name || ''
 
-        // 1. Tenta buscar o plano pelo product_id oficial (mais robusto)
-        const { data: planByProduct } = await supabase
+        const { data: allPlans } = await supabase
             .from('plans')
-            .select('slug')
-            .eq('kiwify_product_id', product_id)
-            .maybeSingle()
+            .select('slug, kiwify_product_id, kiwify_checkout_url')
 
-        if (planByProduct) {
-            console.log(`[KIWIFY_WEBHOOK] 🎯 Plano detectado via ProductID: ${planByProduct.slug}`)
-            planSlug = planByProduct.slug
-        } else {
-            // 2. Fallback por nome ou valor (legado/segurança)
-            console.log(`[KIWIFY_WEBHOOK] ⚠️ ProductID não mapeado. Usando fallback por nome/valor.`)
-            if (planName.includes('agência') || planName.includes('agencia') || planName.includes('agency') || amountInReais >= 800) {
-                planSlug = 'agencia'
-            } else if (planName.includes('pro') || planName.includes('professional') || amountInReais >= 200) {
-                planSlug = 'pro'
-            } else {
-                planSlug = 'basico'
-            }
-        }
+        const detected = detectPlanSlug({
+            productId: product_id || body.Product?.product_id || '',
+            checkoutLink: body.checkout_link || body.CheckoutLink || '',
+            planName,
+            amount,
+            plans: allPlans || [],
+        })
+        const planSlug = detected.slug
+        console.log(`[KIWIFY_WEBHOOK] Plano: ${planSlug} (achado pelo ${detected.via})`)
 
         // ─── LÓGICA DE STATUS (REFORÇADA) ──────────────────────────────────────
         const subStatus = (subscription?.status || '').toLowerCase()
