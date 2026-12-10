@@ -515,8 +515,8 @@ export default function HomePage() {
               <div className="bg-white p-12 rounded-[50px] flex flex-col relative border-2 border-primary shadow-xl text-left">
                  <div className="absolute top-0 left-1/2 -translate-x-1/2 -translate-y-1/2 gradient-primary text-white text-[10px] font-black px-8 py-2.5 rounded-full uppercase tracking-[0.3em] shadow-2xl">TUDO LIBERADO</div>
                  <h4 className="text-3xl font-black mb-6 text-slate-900">{COMPLETE_PLAN.name}</h4>
-                 <div className="mb-2 flex items-baseline gap-2">
-                    <span className="text-6xl font-black text-primary tracking-tighter leading-none">{COMPLETE_PLAN.price}</span>
+                 <div className="mb-2 flex flex-wrap items-baseline gap-x-2 gap-y-1">
+                    <span className="text-6xl font-black text-primary tracking-tighter leading-none whitespace-nowrap">{COMPLETE_PLAN.price}</span>
                     <span className="text-sm font-black uppercase tracking-widest text-slate-500">{COMPLETE_PLAN.period}</span>
                  </div>
                  <p className="text-sm text-slate-500 mb-10">{COMPLETE_PLAN.trialDays} dias grátis para testar. Cancele quando quiser.</p>
@@ -530,8 +530,8 @@ export default function HomePage() {
 
               <div className="bg-white p-12 rounded-[50px] flex flex-col border border-slate-200 hover:border-primary/30 transition-all duration-500 shadow-sm text-left">
                  <h4 className="text-3xl font-black mb-6 text-slate-900">{SOURCE_CODE_OFFER.name}</h4>
-                 <div className="mb-2 flex items-baseline gap-2">
-                    <span className="text-6xl font-black text-slate-900 tracking-tighter leading-none">{SOURCE_CODE_OFFER.price}</span>
+                 <div className="mb-2 flex flex-wrap items-baseline gap-x-2 gap-y-1">
+                    <span className="text-6xl font-black text-slate-900 tracking-tighter leading-none whitespace-nowrap">{SOURCE_CODE_OFFER.price}</span>
                     <span className="text-sm font-black uppercase tracking-widest text-slate-500">{SOURCE_CODE_OFFER.period}</span>
                  </div>
                  <p className="text-sm text-slate-500 mb-10">Para quem quer ter o próprio CodControl, no seu servidor e com a sua marca.</p>
@@ -544,11 +544,7 @@ export default function HomePage() {
                     <p><strong className="text-slate-700">Licença:</strong> {SOURCE_CODE_OFFER.license}</p>
                     <p>{SOURCE_CODE_OFFER.notIncluded}</p>
                  </div>
-                 {SOURCE_CODE_OFFER.checkoutUrl ? (
-                    <Link href={SOURCE_CODE_OFFER.checkoutUrl} className="w-full border-2 border-slate-900 text-slate-900 font-black py-5 rounded-2xl hover:bg-slate-50 transition-all text-center">COMPRAR O SISTEMA</Link>
-                 ) : (
-                    <span className="w-full border-2 border-slate-200 text-slate-400 font-black py-5 rounded-2xl text-center cursor-not-allowed">PAGAMENTO EM BREVE</span>
-                 )}
+                 <a href={SOURCE_CODE_OFFER.contactUrl} target="_blank" rel="noopener noreferrer" className="w-full border-2 border-slate-900 text-slate-900 font-black py-5 rounded-2xl hover:bg-slate-50 transition-all text-center">FALAR NO WHATSAPP</a>
               </div>
            </div>
         </div>

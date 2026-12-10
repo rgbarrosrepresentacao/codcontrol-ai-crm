@@ -22,7 +22,7 @@ export function Footer() {
             </p>
           </div>
           <Link
-            href="/register?plan=basico"
+            href="/register?plan=completo"
             className="gradient-primary text-white text-[13px] font-bold px-6 py-2.5 rounded-lg hover:opacity-90 transition-all whitespace-nowrap shadow-[0_0_20px_rgba(20,184,166,0.2)]"
           >
             Começar agora →

@@ -1,6 +1,6 @@
 import { createSupabaseServerClient } from '@/lib/supabase-server'
 import { redirect } from 'next/navigation'
-import { CreditCard, CheckCircle2, Code2, Star, Info } from 'lucide-react'
+import { CreditCard, CheckCircle2, Code2, Star, Info, MessageCircle } from 'lucide-react'
 import { CheckoutButton } from '@/components/CheckoutButton'
 import { GoogleAdsConversion } from '@/components/GoogleAdsConversion'
 import { COMPLETE_PLAN, SOURCE_CODE_OFFER } from '@/lib/offers'
@@ -107,12 +107,14 @@ export default async function PlanosPage() {
                         <p className="text-xs text-muted-foreground flex gap-2"><Info className="w-4 h-4 flex-shrink-0 text-amber-500" /><span>{SOURCE_CODE_OFFER.notIncluded}</span></p>
                     </div>
 
-                    <CheckoutButton
-                        priceId={null}
-                        kiwifyUrl={SOURCE_CODE_OFFER.checkoutUrl || null}
-                        isPopular={false}
-                        label="Comprar o sistema"
-                    />
+                    <a
+                        href={SOURCE_CODE_OFFER.contactUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="w-full font-semibold py-3 rounded-xl border border-border hover:bg-secondary text-foreground text-sm flex items-center justify-center gap-2 transition-all"
+                    >
+                        <MessageCircle className="w-4 h-4" /> Falar no WhatsApp para comprar
+                    </a>
                 </div>
             </div>
 

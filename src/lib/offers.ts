@@ -16,7 +16,7 @@ export const COMPLETE_PLAN = {
     trialDays: 7,
     maxWhatsapp: 3,
     /** Link da assinatura de R$ 59,99/mês na Kiwify. */
-    checkoutUrl: '',
+    checkoutUrl: 'https://pay.kiwify.com.br/AACHcKB',
     features: [
         'Até 3 números de WhatsApp',
         'IA vendedora que atende e fecha pedidos',
@@ -33,8 +33,8 @@ export const SOURCE_CODE_OFFER = {
     name: 'Sistema completo (código do CodControl)',
     price: 'R$ 1.500',
     period: 'pagamento único',
-    /** Link do produto de pagamento único de R$ 1.500 na Kiwify. */
-    checkoutUrl: '',
+    /** A venda do código é combinada direto com o dono, no WhatsApp pessoal dele. */
+    contactUrl: `https://wa.me/5598985086010?text=${encodeURIComponent('Olá! Vi no site do CodControl e tenho interesse em comprar o sistema completo (código do CodControl). Pode me passar mais detalhes?')}`,
     includes: [
         'Código completo do CodControl',
         'Instalação feita por nós no seu servidor (servidor, banco e domínio)',
