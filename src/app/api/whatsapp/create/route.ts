@@ -1,5 +1,6 @@
 export const dynamic = 'force-dynamic'
 import { NextRequest, NextResponse } from 'next/server'
+import { COMPLETE_PLAN } from '@/lib/offers'
 import { createSupabaseServerClient } from '@/lib/supabase-server'
 import { evolutionApi } from '@/lib/evolution'
 import { generateInstanceName } from '@/lib/utils'
@@ -22,14 +23,14 @@ export async function POST(req: NextRequest) {
             .eq('id', user.id)
             .single()
 
-        const maxWhatsapp = (profile as any)?.plans?.max_whatsapp || 1
+        const maxWhatsapp = (profile as any)?.is_admin ? Number.POSITIVE_INFINITY : ((profile as any)?.plans?.max_whatsapp || COMPLETE_PLAN.maxWhatsapp)
         const { count: existingCount } = await supabase
             .from('whatsapp_instances')
             .select('id', { count: 'exact' })
             .eq('user_id', user.id)
 
         if (existingCount !== null && existingCount >= maxWhatsapp) {
-            return NextResponse.json({ error: `Seu plano permite apenas ${maxWhatsapp} instância(s). Faça upgrade para adicionar mais.` }, { status: 403 })
+            return NextResponse.json({ error: `Seu plano permite até ${maxWhatsapp} números de WhatsApp. Apague um número antes de conectar outro.` }, { status: 403 })
         }
 
         const instanceName = generateInstanceName(user.id)

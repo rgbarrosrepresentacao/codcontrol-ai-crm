@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { canUseMetaAPI } from '@/lib/plan-features'
 import { getSupabaseAdmin } from '@/lib/supabase-admin'
 import { createSupabaseServerClient } from '@/lib/supabase-server'
 import { MetaProvider } from '@/services/whatsapp/MetaProvider'
@@ -27,7 +28,7 @@ export async function POST(req: NextRequest) {
             .single()
 
         const profileData = profile as any
-        const isAllowed = profileData?.is_admin || ['pro', 'agencia'].includes(profileData?.plans?.slug || '')
+        const isAllowed = canUseMetaAPI({ is_admin: !!profileData?.is_admin, plan_slug: profileData?.plans?.slug })
         if (!isAllowed) return NextResponse.json({ error: 'Plan upgrade required' }, { status: 403 })
 
         // 2. Dados do Body

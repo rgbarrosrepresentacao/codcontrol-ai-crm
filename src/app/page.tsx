@@ -10,6 +10,7 @@ import {
 } from 'lucide-react'
 import { Navbar } from '@/components/Navbar'
 import { Footer } from '@/components/Footer'
+import { COMPLETE_PLAN, SOURCE_CODE_OFFER } from '@/lib/offers'
 
 export default function HomePage() {
 
@@ -63,7 +64,7 @@ export default function HomePage() {
               {/* CTAs */}
               <div className="flex flex-col sm:flex-row gap-3 pt-1">
                 <Link
-                  href="/register?plan=basico"
+                  href="/register?plan=completo"
                   className="w-full sm:w-auto gradient-primary text-white font-bold text-[15px] px-7 py-4 rounded-xl hover:opacity-90 active:scale-[0.98] transition-all duration-200 flex items-center justify-center gap-2 glow-primary"
                 >
                   Testar 7 dias grátis
@@ -502,67 +503,52 @@ export default function HomePage() {
                           <span className="text-9xl font-black text-primary tracking-tighter leading-none">0</span>
                        </div>
                     </div>
-                    <Link href="/register?plan=basico" className="w-full lg:w-auto gradient-primary text-white font-black px-16 py-7 rounded-3xl text-2xl hover:scale-110 active:scale-95 transition-all glow-primary shadow-[0_20px_40px_rgba(20,184,166,0.3)] text-center leading-none">
+                    <Link href="/register?plan=completo" className="w-full lg:w-auto gradient-primary text-white font-black px-16 py-7 rounded-3xl text-2xl hover:scale-110 active:scale-95 transition-all glow-primary shadow-[0_20px_40px_rgba(20,184,166,0.3)] text-center leading-none">
                        TESTAR GRÁTIS AGORA
                     </Link>
                  </div>
               </div>
            </div>
 
-           {/* More Plans */}
-           <div className="grid lg:grid-cols-3 gap-8 items-stretch pt-24 px-4">
-              <div className="bg-white p-12 rounded-[44px] flex flex-col border border-slate-200 hover:border-primary/30 transition-all duration-500 shadow-sm">
-                 <h4 className="text-xl font-black mb-8 text-slate-900">Básico</h4>
-                 <div className="mb-12">
-                    <div className="flex items-baseline gap-1">
-                      <span className="text-5xl font-black text-slate-900">R$ 59</span>
-                      <span className="text-slate-500 font-black text-xs uppercase">/mês</span>
-                    </div>
+           {/* Planos: um plano só + venda do sistema */}
+           <div className="grid lg:grid-cols-2 gap-8 items-stretch pt-24 px-4 max-w-5xl mx-auto">
+              <div className="bg-white p-12 rounded-[50px] flex flex-col relative border-2 border-primary shadow-xl text-left">
+                 <div className="absolute top-0 left-1/2 -translate-x-1/2 -translate-y-1/2 gradient-primary text-white text-[10px] font-black px-8 py-2.5 rounded-full uppercase tracking-[0.3em] shadow-2xl">TUDO LIBERADO</div>
+                 <h4 className="text-3xl font-black mb-6 text-slate-900">{COMPLETE_PLAN.name}</h4>
+                 <div className="mb-2 flex items-baseline gap-2">
+                    <span className="text-6xl font-black text-primary tracking-tighter leading-none">{COMPLETE_PLAN.price}</span>
+                    <span className="text-sm font-black uppercase tracking-widest text-slate-500">{COMPLETE_PLAN.period}</span>
                  </div>
-                 <ul className="space-y-4 mb-12 flex-1 text-left list-none">
-                    <li className="flex items-center gap-3 text-sm font-semibold text-slate-600"><CheckCircle2 className="w-4 h-4 text-primary" /> 1 Canal WhatsApp</li>
-                    <li className="flex items-center gap-3 text-sm font-semibold text-primary"><CheckCircle2 className="w-4 h-4 text-primary" /> IA Premium (GPT-4o)</li>
-                    <li className="flex items-center gap-3 text-sm font-semibold text-slate-600"><CheckCircle2 className="w-4 h-4 text-primary" /> IA c/ Memória Contextual</li>
-                    <li className="flex items-center gap-3 text-sm font-semibold text-slate-600"><CheckCircle2 className="w-4 h-4 text-primary" /> Multi-Campanhas</li>
-                    <li className="flex items-center gap-3 text-sm font-semibold text-slate-600"><CheckCircle2 className="w-4 h-4 text-primary" /> CRM Kanban Completo</li>
+                 <p className="text-sm text-slate-500 mb-10">{COMPLETE_PLAN.trialDays} dias grátis para testar. Cancele quando quiser.</p>
+                 <ul className="space-y-4 mb-12 flex-1 list-none">
+                    {COMPLETE_PLAN.features.map(f => (
+                       <li key={f} className="flex items-center gap-3 text-base font-semibold text-slate-700"><CheckCircle2 className="w-5 h-5 text-primary flex-shrink-0" /> {f}</li>
+                    ))}
                  </ul>
-                 <Link href="/register?plan=basico" className="w-full border-2 border-slate-200 text-slate-700 font-black py-5 rounded-2xl hover:bg-slate-50 transition-all text-center">COMEÇAR TESTE</Link>
+                 <Link href="/register?plan=completo" className="w-full gradient-primary text-white font-black py-6 rounded-3xl text-2xl hover:scale-105 transition-all glow-primary shadow-2xl text-center leading-none">COMEÇAR TESTE GRÁTIS</Link>
               </div>
 
-              <div className="bg-white p-14 rounded-[50px] flex flex-col transform lg:-translate-y-12 relative border-2 border-primary shadow-xl z-20">
-                 <div className="absolute top-0 left-1/2 -translate-x-1/2 -translate-y-1/2 gradient-primary text-white text-[10px] font-black px-8 py-2.5 rounded-full uppercase tracking-[0.3em] shadow-2xl">MUITO RECOMENDADO</div>
-                 <h4 className="text-3xl font-black mb-8 text-slate-900">Pro</h4>
-                 <div className="mb-12">
-                    <div className="flex items-baseline gap-2">
-                       <span className="text-sm font-black text-slate-400">R$</span>
-                       <span className="text-7xl font-black text-primary tracking-tighter leading-none">120</span>
-                       <span className="text-sm font-black uppercase tracking-widest text-slate-500 ml-1">/mês</span>
-                    </div>
+              <div className="bg-white p-12 rounded-[50px] flex flex-col border border-slate-200 hover:border-primary/30 transition-all duration-500 shadow-sm text-left">
+                 <h4 className="text-3xl font-black mb-6 text-slate-900">{SOURCE_CODE_OFFER.name}</h4>
+                 <div className="mb-2 flex items-baseline gap-2">
+                    <span className="text-6xl font-black text-slate-900 tracking-tighter leading-none">{SOURCE_CODE_OFFER.price}</span>
+                    <span className="text-sm font-black uppercase tracking-widest text-slate-500">{SOURCE_CODE_OFFER.period}</span>
                  </div>
-                 <ul className="space-y-6 mb-14 flex-1 text-left list-none">
-                    <li className="flex items-center gap-4 text-lg font-black text-slate-900"><CheckCircle2 className="w-6 h-6 text-primary" /> 3 Canais WhatsApp</li>
-                    <li className="flex items-center gap-4 text-lg font-black text-primary"><CheckCircle2 className="w-6 h-6 text-primary" /> IA Premium (GPT-4o)</li>
-                    <li className="flex items-center gap-4 text-lg font-black text-slate-900"><CheckCircle2 className="w-6 h-6 text-primary" /> Multi-Campanhas</li>
-                    <li className="flex items-center gap-4 text-lg font-black text-primary"><CheckCircle2 className="w-6 h-6 text-primary" /> Treinamento Prioritário</li>
+                 <p className="text-sm text-slate-500 mb-10">Para quem quer ter o próprio CodControl, no seu servidor e com a sua marca.</p>
+                 <ul className="space-y-4 mb-6 list-none">
+                    {SOURCE_CODE_OFFER.includes.map(f => (
+                       <li key={f} className="flex items-center gap-3 text-base font-semibold text-slate-700"><CheckCircle2 className="w-5 h-5 text-primary flex-shrink-0" /> {f}</li>
+                    ))}
                  </ul>
-                 <Link href="/register?plan=pro" className="w-full gradient-primary text-white font-black py-6 rounded-3xl text-2xl hover:scale-105 transition-all glow-primary shadow-2xl text-center leading-none">QUERO ESCALAR AGORA</Link>
-              </div>
-
-              <div className="bg-white p-12 rounded-[44px] flex flex-col border border-slate-200 hover:border-primary/30 transition-all duration-500 shadow-sm">
-                 <h4 className="text-xl font-black mb-8 text-slate-900">Elite / Agência</h4>
-                 <div className="mb-12">
-                    <div className="flex items-baseline gap-1">
-                      <span className="text-5xl font-black text-slate-900">R$ 1.000</span>
-                      <span className="text-slate-500 font-black text-xs uppercase">/ano</span>
-                    </div>
+                 <div className="space-y-3 mb-12 flex-1 text-sm text-slate-500">
+                    <p><strong className="text-slate-700">Licença:</strong> {SOURCE_CODE_OFFER.license}</p>
+                    <p>{SOURCE_CODE_OFFER.notIncluded}</p>
                  </div>
-                 <ul className="space-y-4 mb-12 flex-1 text-left list-none">
-                    <li className="flex items-center gap-3 text-sm font-semibold text-slate-600"><CheckCircle2 className="w-4 h-4 text-primary" /> 10 Canais WhatsApp</li>
-                    <li className="flex items-center gap-3 text-sm font-semibold text-slate-600"><CheckCircle2 className="w-4 h-4 text-primary" /> Acesso Multi-Usuário</li>
-                    <li className="flex items-center gap-3 text-sm font-semibold text-slate-600"><CheckCircle2 className="w-4 h-4 text-primary" /> Gerente VIP Dedicado</li>
-                    <li className="flex items-center gap-3 text-sm font-semibold text-slate-600"><CheckCircle2 className="w-4 h-4 text-primary" /> API Open (Beta)</li>
-                 </ul>
-                 <Link href="/register?plan=agencia" className="w-full border-2 border-slate-200 text-slate-700 font-black py-5 rounded-2xl hover:bg-slate-50 transition-all text-center">FALAR COM TIME ELITE</Link>
+                 {SOURCE_CODE_OFFER.checkoutUrl ? (
+                    <Link href={SOURCE_CODE_OFFER.checkoutUrl} className="w-full border-2 border-slate-900 text-slate-900 font-black py-5 rounded-2xl hover:bg-slate-50 transition-all text-center">COMPRAR O SISTEMA</Link>
+                 ) : (
+                    <span className="w-full border-2 border-slate-200 text-slate-400 font-black py-5 rounded-2xl text-center cursor-not-allowed">PAGAMENTO EM BREVE</span>
+                 )}
               </div>
            </div>
         </div>
@@ -574,7 +560,7 @@ export default function HomePage() {
           <div className="container-7xl text-center relative z-10 px-4">
               <h2 className="text-5xl md:text-8xl font-black tracking-tightest mb-16 leading-[0.9] text-slate-900">Chega de perder dinheiro. <br /> Deixe a <span className="text-primary italic">IA Vender</span> por você.</h2>
               <div className="flex flex-col items-center gap-10">
-                  <Link href="/register?plan=basico" className="w-full sm:w-auto gradient-primary text-white font-black px-16 py-8 rounded-[40px] text-2xl md:text-3xl hover:scale-105 active:scale-95 transition-all glow-primary flex items-center justify-center gap-6 shadow-[0_40px_80px_rgba(20,184,166,0.3)]">
+                  <Link href="/register?plan=completo" className="w-full sm:w-auto gradient-primary text-white font-black px-16 py-8 rounded-[40px] text-2xl md:text-3xl hover:scale-105 active:scale-95 transition-all glow-primary flex items-center justify-center gap-6 shadow-[0_40px_80px_rgba(20,184,166,0.3)]">
                       QUERO MEU VENDEDOR AGORA!
                       <ArrowRight className="w-12 h-12" />
                   </Link>

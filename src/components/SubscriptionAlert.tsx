@@ -1,27 +1,12 @@
 'use client'
 import { useState } from 'react'
 import { Clock, RefreshCw, X } from 'lucide-react'
+import { COMPLETE_PLAN, withAffiliate } from '@/lib/offers'
 
-// ─── Links de renovação por plano ────────────────────────────────────────────
-const RENEWAL_LINKS: Record<string, string> = {
-    agencia: 'https://pay.kiwify.com.br/oq7PYnd',
-    pro:     'https://pay.kiwify.com.br/ZuTZPsY',
-    basico:  'https://pay.kiwify.com.br/3TM6aEC',
-}
-
-function getRenewalLink(planName: string, affiliateId?: string | null): string {
-    const lower = planName.toLowerCase()
-    let link = RENEWAL_LINKS.basico
-    if (lower.includes('agênci') || lower.includes('agenci') || lower.includes('agency')) {
-        link = RENEWAL_LINKS.agencia
-    } else if (lower.includes('pro')) {
-        link = RENEWAL_LINKS.pro
-    }
-
-    if (!affiliateId) return link
-
-    const separator = link.includes('?') ? '&' : '?'
-    return `${link}${separator}afid=${affiliateId}`
+// ─── Link de renovação (plano único) ─────────────────────────────────────────
+function getRenewalLink(_planName: string, affiliateId?: string | null): string {
+    if (!COMPLETE_PLAN.checkoutUrl) return '/dashboard/planos'
+    return withAffiliate(COMPLETE_PLAN.checkoutUrl, affiliateId)
 }
 
 interface SubscriptionAlertProps {

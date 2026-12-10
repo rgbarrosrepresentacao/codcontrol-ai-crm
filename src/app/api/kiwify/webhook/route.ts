@@ -2,7 +2,8 @@ import { NextRequest, NextResponse } from 'next/server'
 import { getSupabaseAdmin } from '@/lib/supabase-admin'
 import crypto from 'crypto'
 import { SUBSCRIPTION_CONSTANTS } from '@/lib/constants'
-import { detectPlanSlug } from '@/lib/kiwify-plan'
+import { classifyKiwifyPurchase, hasSubscription } from '@/lib/kiwify-plan'
+import { alertSourceCodeSale } from '@/services/signup/source-code-sale'
 
 export const dynamic = 'force-dynamic'
 
@@ -114,23 +115,16 @@ export async function POST(req: NextRequest) {
             subscription?.charges?.completed?.[0]?.amount ||
             body.order?.amount || body.payment?.amount || 0
 
-        const planName =
-            subscription?.plan?.name || body.Subscription?.plan?.name ||
-            body.product_name || body.ProductName || body.Product?.product_name || ''
+        const productName =
+            body.Product?.product_name || body.product_name || body.ProductName || ''
 
-        const { data: allPlans } = await supabase
-            .from('plans')
-            .select('slug, kiwify_product_id, kiwify_checkout_url')
-
-        const detected = detectPlanSlug({
-            productId: product_id || body.Product?.product_id || '',
-            checkoutLink: body.checkout_link || body.CheckoutLink || '',
-            planName,
+        const purchase = classifyKiwifyPurchase({
+            hasSubscription: hasSubscription(body),
+            productName,
             amount,
-            plans: allPlans || [],
         })
-        const planSlug = detected.slug
-        console.log(`[KIWIFY_WEBHOOK] Plano: ${planSlug} (achado pelo ${detected.via})`)
+        const planSlug = purchase.kind === 'assinatura' ? purchase.slug : ''
+        console.log(`[KIWIFY_WEBHOOK] Compra: ${purchase.kind === 'assinatura' ? `assinatura (plano ${planSlug})` : 'código do CodControl'}`)
 
         // ─── LÓGICA DE STATUS (REFORÇADA) ──────────────────────────────────────
         const subStatus = (subscription?.status || '').toLowerCase()
@@ -165,6 +159,19 @@ export async function POST(req: NextRequest) {
         if (eventType === 'abandoned') {
             console.log(`[KIWIFY_WEBHOOK] ℹ️ Abandoned checkout ignored for: ${email}`)
             return NextResponse.json({ received: true, info: 'Abandoned checkout - ignored' })
+        }
+
+        // ─── VENDA DO CÓDIGO (pagamento único): só avisa o dono, não cria conta ─
+        if (purchase.kind === 'codigo') {
+            if (isActive || isCanceled) {
+                const sent = await alertSourceCodeSale(supabase, isActive ? 'aprovada' : 'estornada', {
+                    name: customer.full_name || customer.FullName || customer.name || '',
+                    email,
+                    phone: customer.mobile || customer.phone || '',
+                }, amount)
+                console.log(`[KIWIFY_WEBHOOK] Venda do código ${isActive ? 'aprovada' : 'estornada'} — aviso ao dono ${sent ? 'enviado' : 'NÃO enviado'}.`)
+            }
+            return NextResponse.json({ received: true, info: 'Source code sale' })
         }
 
         // ─── PROCESSAMENTO NO DB ───────────────────────────────────────────────

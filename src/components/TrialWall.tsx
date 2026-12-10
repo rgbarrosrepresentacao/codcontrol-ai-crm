@@ -1,7 +1,8 @@
 'use client'
 import { usePathname, useRouter } from 'next/navigation'
-import { AlertTriangle, ArrowRight, Clock, Zap, Building2, Sparkles } from 'lucide-react'
+import { AlertTriangle, ArrowRight, Clock, Sparkles } from 'lucide-react'
 import { SUBSCRIPTION_CONSTANTS } from '@/lib/constants'
+import { COMPLETE_PLAN, withAffiliate } from '@/lib/offers'
 
 interface Plan {
     name: string
@@ -92,35 +93,15 @@ export function TrialWall({
     // Página de planos sempre liberada (exceto ban)
     if (isPlanPage) return <>{children}</>
 
-    // ─── MONTAR LINKS COM AFILIADO ────────────────────────────────────────────
-    const appendAffiliate = (url: string) => {
-        if (!affiliateId) return url
-        const separator = url.includes('?') ? '&' : '?'
-        return `${url}${separator}afid=${affiliateId}`
-    }
-
+    // ─── PLANO ÚNICO ──────────────────────────────────────────────────────────
     const plans: Plan[] = [
         {
-            name: 'Básico',
-            price: 'R$ 97/mês',
-            description: '1 WhatsApp · IA completa · CRM · Suporte',
-            link: appendAffiliate('https://pay.kiwify.com.br/3TM6aEC'),
-            icon: Zap,
-        },
-        {
-            name: 'Pro',
-            price: 'R$ 297/mês',
-            description: '3 WhatsApps · Tudo do Básico + Relatórios avançados',
-            link: appendAffiliate('https://pay.kiwify.com.br/ZuTZPsY'),
+            name: COMPLETE_PLAN.name,
+            price: `${COMPLETE_PLAN.price}${COMPLETE_PLAN.period}`,
+            description: `Tudo liberado · até ${COMPLETE_PLAN.maxWhatsapp} WhatsApps · API Oficial da Meta · IA vendedora`,
+            link: COMPLETE_PLAN.checkoutUrl ? withAffiliate(COMPLETE_PLAN.checkoutUrl, affiliateId) : '/dashboard/planos',
             icon: Sparkles,
             highlighted: true,
-        },
-        {
-            name: 'Agência',
-            price: 'R$ 1.000/ano',
-            description: '10 WhatsApps · Multi-tenant · White label · API',
-            link: appendAffiliate('https://pay.kiwify.com.br/oq7PYnd'),
-            icon: Building2,
         },
     ]
 
@@ -141,7 +122,7 @@ export function TrialWall({
                     Esperamos que tenha gostado do <strong>CodControl AI CRM</strong>! Escolha um plano abaixo para continuar vendendo com sua IA e não perder nenhum cliente.
                 </p>
 
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
+                <div className="grid grid-cols-1 gap-4 mb-6 max-w-sm mx-auto">
                     {plans.map((plan) => {
                         const Icon = plan.icon
                         return (
@@ -151,7 +132,7 @@ export function TrialWall({
                             >
                                 {plan.highlighted && (
                                     <div className="absolute -top-3 left-1/2 -translate-x-1/2 bg-primary text-black text-xs font-bold px-3 py-1 rounded-full">
-                                        MAIS POPULAR
+                                        TUDO LIBERADO
                                     </div>
                                 )}
                                 <div className="w-10 h-10 rounded-xl bg-primary/10 flex items-center justify-center mb-4">

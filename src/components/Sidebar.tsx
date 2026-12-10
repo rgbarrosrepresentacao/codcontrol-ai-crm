@@ -204,7 +204,7 @@ function SidebarBody({ compact, groups, current, onToggle, onNavigate, onLogout,
                         <div className="flex-1 min-w-0">
                             <div className="text-[13px] font-medium text-slate-900 truncate">{userName || 'Usuário'}</div>
                             <div className="text-[11px] text-slate-500 truncate">
-                                {isAdmin ? userEmail : `Plano ${planName || 'Básico'}`}
+                                {isAdmin ? userEmail : `Plano ${planName || 'Completo'}`}
                             </div>
                         </div>
                     )}

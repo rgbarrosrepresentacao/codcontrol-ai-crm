@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { PLAN_SLUG } from '@/lib/offers'
 import { getSupabaseAdmin } from '@/lib/supabase-admin'
 
 export const dynamic = 'force-dynamic'
@@ -92,11 +93,11 @@ export async function POST(req: NextRequest) {
         const trialEndsAt = new Date()
         trialEndsAt.setDate(trialEndsAt.getDate() + 7)
 
-        // ─── BUSCAR PLANO BÁSICO ──────────────────────────────────────────────
+        // ─── PLANO ÚNICO (COMPLETO) ───────────────────────────────────────────
         const { data: planData } = await supabase
             .from('plans')
             .select('id')
-            .eq('slug', 'basico')
+            .eq('slug', PLAN_SLUG)
             .single()
 
         // ─── CRIAR PERFIL COM TRIAL ───────────────────────────────────────────

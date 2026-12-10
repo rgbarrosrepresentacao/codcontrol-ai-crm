@@ -25,7 +25,7 @@ export function CheckoutButton({
             let finalUrl = kiwifyUrl
             if (affiliateId) {
                 const separator = finalUrl.includes('?') ? '&' : '?'
-                finalUrl = `${finalUrl}${separator}afid=${affiliateId}`
+                finalUrl = `${finalUrl}${separator}afid=${encodeURIComponent(affiliateId)}`
             }
 
             window.location.href = finalUrl
@@ -34,6 +34,17 @@ export function CheckoutButton({
 
         // Fallback: plano sem link configurado
         alert('Para assinar ou fazer upgrade, entre em contato com nosso suporte.')
+    }
+
+    if (!kiwifyUrl) {
+        return (
+            <button
+                disabled
+                className="w-full font-semibold py-3 rounded-xl text-sm border border-border text-muted-foreground opacity-70 cursor-not-allowed"
+            >
+                Pagamento disponível em breve
+            </button>
+        )
     }
 
     return (

@@ -1,4 +1,5 @@
 'use client'
+import { canUseKnowledgeBase } from '@/lib/plan-features'
 import { useState, useEffect } from 'react'
 import { supabase } from '@/lib/supabase'
 import { toast } from 'sonner'
@@ -70,12 +71,8 @@ export default function ConhecimentoPage() {
             .eq('id', user.id)
             .single()
         
-        const isUserPro = 
-            profile?.is_admin === true || 
-            profile?.plans?.name?.toLowerCase().includes('pro') || 
-            profile?.plans?.name?.toLowerCase().includes('profissional') ||
-            profile?.plans?.name?.toLowerCase().includes('agência') ||
-            profile?.plans?.name?.toLowerCase().includes('agency');
+        // Plano único: Base de Conhecimento liberada para todas as contas.
+        const isUserPro = canUseKnowledgeBase({ is_admin: profile?.is_admin === true });
         
         console.log('Knowledge Base Debug:', { 
             profileId: profile?.id, 

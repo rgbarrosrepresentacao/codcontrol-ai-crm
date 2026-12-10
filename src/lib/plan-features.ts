@@ -4,7 +4,8 @@
  * Helper centralizado de features por plano.
  * NUNCA espalhe regras de plano pelo código — use sempre estas funções.
  *
- * Planos: basico | pro | agencia
+ * Desde 2026-12: um plano só ("completo") com tudo liberado.
+ * O que é só do administrador (painel Admin) continua protegido por is_admin.
  */
 
 export interface PlanProfile {
@@ -12,13 +13,12 @@ export interface PlanProfile {
     plan_slug?: string | null // vem do JOIN profiles → plans
 }
 
-/**
- * Verifica se o usuário pode usar a API Oficial da Meta (WhatsApp Cloud API).
- * Elegível: Admin, Pro, Agência.
- * Bloqueado: Básico.
- */
-export function canUseMetaAPI(profile: PlanProfile): boolean {
-    if (profile.is_admin) return true
-    const ALLOWED_PLANS = ['pro', 'agencia']
-    return ALLOWED_PLANS.includes(profile.plan_slug || '')
+/** API Oficial da Meta (WhatsApp Cloud API): liberada para todas as contas. */
+export function canUseMetaAPI(_profile?: PlanProfile | null): boolean {
+    return true
+}
+
+/** Base de Conhecimento da IA: liberada para todas as contas. */
+export function canUseKnowledgeBase(_profile?: PlanProfile | null): boolean {
+    return true
 }
