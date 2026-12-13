@@ -28,6 +28,29 @@ describe('lista de cidades atendidas', () => {
     });
 });
 
+describe('lista salva numa linha só, separada por vírgula (erro de 12/12)', () => {
+    // Era assim que a ficha estava: a linha inteira virava UMA cidade e todo CEP dava "não entrega".
+    const saved = 'São Paulo/SP, Guarulhos/SP, Osasco/SP, Goiânia/GO, Aparecida de Goiânia/GO, Natal/RN, Parnamirim/RN, Indaial/SC';
+    const list = parseCoverageList(saved);
+    it('lê cada cidade separada', () => {
+        expect(list.cities).toHaveLength(8);
+        expect(list.cities[0]).toEqual({ city: 'São Paulo', uf: 'SP' });
+        expect(list.cities[7]).toEqual({ city: 'Indaial', uf: 'SC' });
+    });
+    it('Natal (CEP 59052-480) e Goiânia (CEP 74740-410) entregam', () => {
+        expect(isCovered(list, 'Natal', 'RN')).toBe(true);
+        expect(isCovered(list, 'Goiânia', 'GO')).toBe(true);
+    });
+    it('cidade fora da lista continua fora', () => {
+        expect(isCovered(list, 'Manaus', 'AM')).toBe(false);
+    });
+    it('"São Paulo, SP" ainda é uma cidade só, e "SP, RJ" são estados', () => {
+        expect(parseCoverageList('São Paulo, SP').cities).toEqual([{ city: 'São Paulo', uf: 'SP' }]);
+        expect(parseCoverageList('SP, RJ').states).toEqual(['SP', 'RJ']);
+        expect(parseCoverageList('Contagem, MG, Betim, MG').cities).toEqual([{ city: 'Contagem', uf: 'MG' }, { city: 'Betim', uf: 'MG' }]);
+    });
+});
+
 describe('achar o CEP na mensagem', () => {
     it('pega CEP com e sem traço e ignora telefone', () => {
         expect(extractCep('meu cep é 65550-000')).toBe('65550000');

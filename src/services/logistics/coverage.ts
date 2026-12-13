@@ -51,13 +51,20 @@ export function parseCoverageList(text: string | null | undefined): CoverageList
     const lines = (text || '').split(/[\n;]+/).map(l => l.trim()).filter(Boolean);
     for (const line of lines) {
         if (isUF(line)) { out.states.push(line.toUpperCase()); continue; }
-        // "São Paulo, SP" é uma cidade; "Osasco, Barueri, Cotia" são várias.
-        const asOne = parseEntry(line);
-        if (asOne?.uf || !line.includes(',')) {
-            if (asOne) out.cities.push(asOne);
+        const parts = line.split(',').map(p => p.trim()).filter(Boolean);
+        if (parts.length <= 1) {
+            const e = parseEntry(line);
+            if (e) out.cities.push(e);
             continue;
         }
-        for (const part of line.split(',')) {
+        // "SP, RJ, MG" = estados inteiros
+        if (parts.every(isUF)) { out.states.push(...parts.map(p => p.toUpperCase())); continue; }
+        // "São Paulo, SP" = uma cidade com o estado; "São Paulo/SP, Natal/RN, Osasco" = várias cidades.
+        // Um estado sozinho no meio da lista ("Contagem, MG") vai para a cidade de antes.
+        for (const part of parts) {
+            const prev = out.cities[out.cities.length - 1];
+            if (isUF(part) && prev && !prev.uf) { prev.uf = part.toUpperCase(); continue; }
+            if (isUF(part)) continue;
             const e = parseEntry(part);
             if (e) out.cities.push(e);
         }
