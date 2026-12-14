@@ -2,17 +2,9 @@ import { NextRequest, NextResponse } from 'next/server'
 import { PLAN_SLUG } from '@/lib/offers'
 import { setupNewAccountWallet } from '@/services/ai-credits/wallet'
 import { getSupabaseAdmin } from '@/lib/supabase-admin'
-import { sendSignupWelcome } from '@/services/signup/signup-code'
+import { sendSignupWelcome, signupWhatsApp } from '@/services/signup/signup-code'
 
 export const dynamic = 'force-dynamic'
-
-function formatWhatsApp(raw: string): string {
-    const digits = raw.replace(/\D/g, '')
-    if (!digits.startsWith('55')) {
-        return '55' + digits
-    }
-    return digits
-}
 
 export async function POST(req: NextRequest) {
     const supabase = getSupabaseAdmin()
@@ -25,7 +17,8 @@ export async function POST(req: NextRequest) {
             return NextResponse.json({ error: 'Dados incompletos.' }, { status: 400 })
         }
 
-        const formattedWA = formatWhatsApp(whatsapp)
+        // Igual ao envio do código (com o 9), para achar o código e dar o teste uma vez só por WhatsApp
+        const formattedWA = signupWhatsApp(whatsapp)
         const emailNorm = email.toLowerCase().trim()
 
         console.log(`[OTP_VERIFY_START] whatsapp=${formattedWA} | code=${code.slice(0, 2)}****`)

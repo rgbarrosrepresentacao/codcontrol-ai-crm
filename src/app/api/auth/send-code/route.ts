@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getSupabaseAdmin } from '@/lib/supabase-admin'
 import { randomInt } from 'crypto'
-import { sendSignupCode } from '@/services/signup/signup-code'
+import { sendSignupCode, signupWhatsApp } from '@/services/signup/signup-code'
 
 export const dynamic = 'force-dynamic'
 
@@ -10,16 +10,6 @@ const rateLimitMap = new Map<string, number>()
 
 function generateCode(): string {
     return randomInt(100000, 1000000).toString()
-}
-
-function formatWhatsApp(raw: string): string {
-    // Remove tudo que não for número
-    const digits = raw.replace(/\D/g, '')
-    // Se não começar com 55 (Brasil), adiciona
-    if (!digits.startsWith('55')) {
-        return '55' + digits
-    }
-    return digits
 }
 
 export async function POST(req: NextRequest) {
@@ -33,7 +23,8 @@ export async function POST(req: NextRequest) {
             return NextResponse.json({ error: 'WhatsApp e email são obrigatórios.' }, { status: 400 })
         }
 
-        const formattedWA = formatWhatsApp(whatsapp)
+        // Sempre do mesmo jeito (com o 9): o mesmo WhatsApp não vira duas contas de teste
+        const formattedWA = signupWhatsApp(whatsapp)
 
         // ─── RATE LIMIT (60 segundos) ─────────────────────────────────────────
         const lastSent = rateLimitMap.get(formattedWA)
@@ -99,7 +90,7 @@ export async function POST(req: NextRequest) {
         console.log(`[SIGNUP_CODE_SENT] whatsapp=${formattedWA.slice(0, 4)}****${formattedWA.slice(-2)}`)
         return NextResponse.json({ success: true, message: 'Código enviado pelo WhatsApp.' })
 
-    } catch (err: any) {
+    } catch (err) {
         console.error('[SEND_CODE] Erro fatal:', err)
         return NextResponse.json({ error: 'Erro interno do servidor.' }, { status: 500 })
     }

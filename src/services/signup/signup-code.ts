@@ -34,6 +34,19 @@ export async function supportInstance(db: SupabaseClient): Promise<SupportInstan
     }
 }
 
+/**
+ * WhatsApp digitado no cadastro, sempre do mesmo jeito: só dígitos, com 55, e
+ * celular com o 9 (55 + DDD + 9 + 8 dígitos). Assim "98 9999-1234" e
+ * "98 99999-1234" viram o mesmo número, e cada WhatsApp ganha o teste uma vez só.
+ * Fixo (começa com 2 a 5) fica como está.
+ */
+export function signupWhatsApp(raw: string): string {
+    let digits = String(raw ?? '').replace(/\D/g, '').replace(/^0+/, '')
+    if (digits.length === 10 || digits.length === 11 || !digits.startsWith('55')) digits = `55${digits}`
+    if (digits.length === 12 && /[6-9]/.test(digits[4])) digits = `${digits.slice(0, 4)}9${digits.slice(4)}`
+    return digits
+}
+
 export function signupCodeText(code: string, name?: string | null): string {
     const first = (name || '').trim().split(/\s+/)[0]
     return [

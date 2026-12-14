@@ -1,14 +1,8 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import type { NextRequest } from 'next/server'
+import { FakeQuery, fakeStore, type FakeStore } from '@/test-utils/fake-supabase'
 
-type Row = Record<string, unknown>
-type Store = {
-    rows: Record<string, Row[]>
-    updates: Array<{ table: string; patch: Row }>
-    upserts: Array<{ table: string; row: Row }>
-}
-
-let store: Store
+let store: FakeStore
 const createUser = vi.fn()
 const sendText = vi.fn()
 const wallet = vi.fn()
@@ -25,47 +19,22 @@ vi.mock('@/lib/supabase-admin', () => ({
 import { POST } from './route'
 import { PLAN_SLUG } from '@/lib/offers'
 
-/** Consulta falsa do Supabase: filtra as linhas da tabela e anota o que foi gravado. */
-class FakeQuery {
-    private filters: Array<(r: Row) => boolean> = []
-    constructor(private s: Store, private table: string) {}
-    select() { return this }
-    eq(k: string, v: unknown) { this.filters.push(r => r[k] === v); return this }
-    in(k: string, v: unknown[]) { this.filters.push(r => v.includes(r[k])); return this }
-    gte(k: string, v: string) { this.filters.push(r => String(r[k]) >= v); return this }
-    order() { return this }
-    limit() { return this }
-    update(patch: Row) { this.s.updates.push({ table: this.table, patch }); return this }
-    upsert(row: Row) { this.s.upserts.push({ table: this.table, row }); return this }
-    private rows() { return (this.s.rows[this.table] || []).filter(r => this.filters.every(f => f(r))) }
-    async single() {
-        const r = this.rows()[0]
-        return r ? { data: r, error: null } : { data: null, error: { message: 'nenhuma linha' } }
-    }
-    async maybeSingle() { return { data: this.rows()[0] || null, error: null } }
-    then(ok: (v: { data: Row[]; error: null }) => unknown) { return Promise.resolve({ data: this.rows(), error: null }).then(ok) }
-}
-
 const req = (body: unknown) => ({ json: async () => body }) as unknown as NextRequest
 
 const BODY = { whatsapp: '98 99999-1234', code: '123456', email: 'Teste@Exemplo.com', name: 'Teste', password: 'segredo123' }
 
-function freshStore(): Store {
-    return {
-        rows: {
-            activation_codes: [{
-                id: 'cod-1', whatsapp: '5598999991234', code: '123456', used: false,
-                expires_at: new Date(Date.now() + 5 * 60_000).toISOString(), created_at: new Date().toISOString(),
-            }],
-            plans: [{ id: 'plano-1', slug: PLAN_SLUG }],
-            profiles: [{ id: 'admin', is_admin: true }],
-            whatsapp_instances: [
-                { user_id: 'admin', instance_name: 'suporte', provider_type: 'EVOLUTION', status: 'connected', created_at: '2026-12-04' },
-            ],
-        },
-        updates: [],
-        upserts: [],
-    }
+function freshStore(): FakeStore {
+    return fakeStore({
+        activation_codes: [{
+            id: 'cod-1', whatsapp: '5598999991234', code: '123456', used: false,
+            expires_at: new Date(Date.now() + 5 * 60_000).toISOString(), created_at: new Date().toISOString(),
+        }],
+        plans: [{ id: 'plano-1', slug: PLAN_SLUG }],
+        profiles: [{ id: 'admin', is_admin: true }],
+        whatsapp_instances: [
+            { user_id: 'admin', instance_name: 'suporte', provider_type: 'EVOLUTION', status: 'connected', created_at: '2026-12-04' },
+        ],
+    })
 }
 
 beforeEach(() => {
@@ -95,6 +64,13 @@ describe('confirmação do código de cadastro', () => {
         })
         expect(wallet).toHaveBeenCalledWith(expect.anything(), 'novo-1', '5598999991234')
         expect(sendText).toHaveBeenCalledWith('suporte', '5598999991234', expect.stringContaining('7 dias'))
+    })
+
+    it('número digitado sem o 9 acha o mesmo código e a conta fica guardada com o 9', async () => {
+        const res = await POST(req({ ...BODY, whatsapp: '98 9999-1234' }))
+        expect(res.status).toBe(200)
+        expect(store.upserts.find(u => u.table === 'profiles')?.row).toMatchObject({ whatsapp: '5598999991234' })
+        expect(wallet).toHaveBeenCalledWith(expect.anything(), 'novo-1', '5598999991234')
     })
 
     it('se a boas-vindas falhar, a conta fica criada do mesmo jeito', async () => {

@@ -3,7 +3,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 const sendText = vi.fn()
 vi.mock('@/lib/evolution', () => ({ evolutionApi: { sendTextMessage: (...a: unknown[]) => sendText(...a) } }))
 
-import { sendSignupCode, sendSignupWelcome, signupCodeText, signupWelcomeText, supportInstance } from './signup-code'
+import { sendSignupCode, sendSignupWelcome, signupCodeText, signupWelcomeText, signupWhatsApp, supportInstance } from './signup-code'
 
 type Rows = Record<string, any[]>
 
@@ -109,5 +109,21 @@ describe('sendSignupWelcome', () => {
         expect(await sendSignupWelcome(fakeDb({ ...base, whatsapp_instances: [] }), '5598999991234')).toBe(false)
         expect(sendText).not.toHaveBeenCalled()
         warn.mockRestore()
+    })
+})
+
+describe('signupWhatsApp (número do cadastro sempre do mesmo jeito)', () => {
+    it('celular com ou sem o 9 vira o mesmo número, com o 9', () => {
+        for (const typed of ['98 99999-1234', '98 9999-1234', '+55 98 99999-1234', '55 98 9999-1234', '(98) 9 9999-1234', '0 98 99999-1234']) {
+            expect(signupWhatsApp(typed)).toBe('5598999991234')
+        }
+    })
+    it('fixo (começa com 2 a 5) fica como está', () => {
+        expect(signupWhatsApp('(11) 3333-4444')).toBe('551133334444')
+        expect(signupWhatsApp('55 11 3333-4444')).toBe('551133334444')
+    })
+    it('DDD 55 (RS) digitado sem o código do país ganha o 55 do Brasil', () => {
+        expect(signupWhatsApp('55 99999-1234')).toBe('5555999991234')
+        expect(signupWhatsApp('+55 55 99999-1234')).toBe('5555999991234')
     })
 })
