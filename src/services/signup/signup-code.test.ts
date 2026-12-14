@@ -3,7 +3,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 const sendText = vi.fn()
 vi.mock('@/lib/evolution', () => ({ evolutionApi: { sendTextMessage: (...a: unknown[]) => sendText(...a) } }))
 
-import { sendSignupCode, signupCodeText, supportInstance } from './signup-code'
+import { sendSignupCode, sendSignupWelcome, signupCodeText, signupWelcomeText, supportInstance } from './signup-code'
 
 type Rows = Record<string, any[]>
 
@@ -88,5 +88,26 @@ describe('sendSignupCode', () => {
         expect(r.ok).toBe(false)
         if (!r.ok) expect(r.status).toBe(503)
         expect(sendText).not.toHaveBeenCalled()
+    })
+})
+
+describe('sendSignupWelcome', () => {
+    it('manda as boas-vindas pelo número de suporte, só com os dígitos', async () => {
+        sendText.mockResolvedValue({ key: { id: 'w1' } })
+        expect(await sendSignupWelcome(fakeDb(base), '5598999991234')).toBe(true)
+        expect(sendText).toHaveBeenCalledWith('suporte', '5598999991234', signupWelcomeText())
+        expect(signupWelcomeText()).toContain('7 dias')
+    })
+    it('se a Evolution falhar, devolve falso sem quebrar', async () => {
+        const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+        sendText.mockImplementation(async () => { throw new Error('Bad Request') })
+        expect(await sendSignupWelcome(fakeDb(base), '5598999991234')).toBe(false)
+        warn.mockRestore()
+    })
+    it('sem número de suporte conectado, não tenta enviar', async () => {
+        const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+        expect(await sendSignupWelcome(fakeDb({ ...base, whatsapp_instances: [] }), '5598999991234')).toBe(false)
+        expect(sendText).not.toHaveBeenCalled()
+        warn.mockRestore()
     })
 })

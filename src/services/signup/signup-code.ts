@@ -67,3 +67,33 @@ export async function sendSignupCode(
     }
     return { ok: false, status: 502, error: 'Não consegui mandar o código para esse WhatsApp. Confira o número e tente de novo.' }
 }
+
+export function signupWelcomeText(): string {
+    return [
+        '✅ *CodControl AI CRM*',
+        '',
+        'Seu acesso de 7 dias foi ativado com sucesso!',
+        '',
+        'Acesse agora o seu painel e comece a usar.',
+        'Em caso de dúvidas, nossa equipe está aqui para te ajudar. 🚀',
+    ].join('\n')
+}
+
+/**
+ * Boas-vindas depois que a conta é criada. Sai pelo número de suporte, como o código.
+ * Não é essencial: nunca lança erro e nunca impede a criação da conta.
+ */
+export async function sendSignupWelcome(db: SupabaseClient, phone: string): Promise<boolean> {
+    try {
+        const support = await supportInstance(db)
+        if (!support) {
+            console.warn('[SIGNUP_WELCOME] Sem número de suporte conectado; boas-vindas não enviada.')
+            return false
+        }
+        const res = await evolutionApi.sendTextMessage(support.instance_name, toEvolutionNumber(phone), signupWelcomeText())
+        return !!res?.key?.id
+    } catch (err) {
+        console.warn('[SIGNUP_WELCOME] Boas-vindas não saiu:', err instanceof Error ? err.message : err)
+        return false
+    }
+}

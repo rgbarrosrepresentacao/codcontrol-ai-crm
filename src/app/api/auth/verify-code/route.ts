@@ -2,12 +2,9 @@ import { NextRequest, NextResponse } from 'next/server'
 import { PLAN_SLUG } from '@/lib/offers'
 import { setupNewAccountWallet } from '@/services/ai-credits/wallet'
 import { getSupabaseAdmin } from '@/lib/supabase-admin'
+import { sendSignupWelcome } from '@/services/signup/signup-code'
 
 export const dynamic = 'force-dynamic'
-
-const EVOLUTION_API_URL = process.env.EVOLUTION_API_URL!
-const INSTANCE_NAME = process.env.AUTH_INSTANCE_NAME
-const INSTANCE_API_KEY = process.env.AUTH_INSTANCE_API_KEY
 
 function formatWhatsApp(raw: string): string {
     const digits = raw.replace(/\D/g, '')
@@ -26,15 +23,6 @@ export async function POST(req: NextRequest) {
 
         if (!whatsapp || !code || !email || !password) {
             return NextResponse.json({ error: 'Dados incompletos.' }, { status: 400 })
-        }
-
-        if (!INSTANCE_NAME || !INSTANCE_API_KEY || !EVOLUTION_API_URL) {
-            console.error('[OTP_VERIFY_FAILED] Variáveis ausentes:', {
-                EVOLUTION_API_URL: !!EVOLUTION_API_URL,
-                AUTH_INSTANCE_NAME: !!INSTANCE_NAME,
-                AUTH_INSTANCE_API_KEY: !!INSTANCE_API_KEY,
-            })
-            return NextResponse.json({ error: 'Serviço indisponível por falta de configuração interna.' }, { status: 503 })
         }
 
         const formattedWA = formatWhatsApp(whatsapp)
@@ -77,8 +65,9 @@ export async function POST(req: NextRequest) {
         })
 
         if (authError) {
-            // Se o email já existe, tenta atualizar o perfil
-            if (authError.message.includes('already registered')) {
+            // E-mail que já tem conta: manda para o login.
+            // (O Supabase responde "A user with this email address has already been registered".)
+            if (authError.code === 'email_exists' || /already (been )?registered/i.test(authError.message)) {
                 return NextResponse.json(
                     { error: 'Este e-mail já está cadastrado. Acesse pelo login.' },
                     { status: 409 }
@@ -122,27 +111,13 @@ export async function POST(req: NextRequest) {
         // ─── CRÉDITOS DE IA: carteira da conta nova e presente do teste ────────
         await setupNewAccountWallet(supabase, userId, formattedWA)
 
-        // ─── MENSAGEM DE BOAS-VINDAS ──────────────────────────────────────────
-        const welcomeMsg = `✅ *CodControl AI CRM*\n\nSeu acesso de 7 dias foi ativado com sucesso!\n\nAcesse agora o seu painel e comece a usar.\nEm caso de dúvidas, nossa equipe está aqui para te ajudar. 🚀`
-
-        await fetch(`${EVOLUTION_API_URL}/message/sendText/${INSTANCE_NAME}`, {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-                'apikey': INSTANCE_API_KEY
-            },
-            body: JSON.stringify({
-                number: formattedWA,
-                text: welcomeMsg
-            })
-        }).catch(() => {
-            // Silencia erro — mensagem de boas-vindas não é crítica
-        })
+        // ─── MENSAGEM DE BOAS-VINDAS (pelo número de suporte; se falhar, a conta já está criada) ──
+        await sendSignupWelcome(supabase, formattedWA)
 
         console.log(`[OTP_VERIFY_SUCCESS] email=${emailNorm} | whatsapp=${formattedWA} | userId=${userId} | trialEnds=${trialEndsAt.toISOString()}`)
         return NextResponse.json({ success: true, message: 'Conta criada e trial ativado com sucesso!' })
 
-    } catch (err: any) {
+    } catch (err) {
         console.error('[VERIFY_CODE] Erro fatal:', err)
         return NextResponse.json({ error: 'Erro interno do servidor.' }, { status: 500 })
     }
