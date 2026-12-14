@@ -30,7 +30,8 @@
 .lp ::selection { background: var(--lp-mint); color: var(--lp-ink); }
 
 .lp-display { font-family: var(--font-display), var(--font-inter), system-ui, sans-serif; letter-spacing: -0.035em; }
-.lp-mono { font-family: var(--font-mono), ui-monospace, SFMono-Regular, Menlo, monospace; }
+/* Letra de máquina do próprio aparelho (sem baixar fonte do Google na montagem do site). */
+.lp-mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace; }
 
 /* Fundo escuro com pontinhos (mapa) */
 .lp-dark {
