@@ -75,12 +75,12 @@ const toForm = (s: Settings): Form => ({
   adConversationLimit: String(s.ad_conversation_limit),
 })
 
-/** Dashboard → "Vigia e Resumo diário": o CodControl avisa quando algo quebra e manda o resumo de ontem. */
-export function VigiaCard() {
+/** Página "Vigia e avisos": o CodControl avisa quando algo quebra e manda o resumo de ontem. */
+export function VigiaCard({ standalone = false }: { standalone?: boolean }) {
   const [data, setData] = useState<Overview | null>(null)
   const [form, setForm] = useState<Form | null>(null)
   const [dirty, setDirty] = useState(false)
-  const [open, setOpen] = useState(false)
+  const [open, setOpen] = useState(standalone)
   const [loadFailed, setLoadFailed] = useState(false)
   const [busy, setBusy] = useState<'salvar' | 'conferir' | 'resumo' | null>(null)
 
@@ -219,9 +219,11 @@ export function VigiaCard() {
               {busy === 'conferir' ? <Loader2 className="w-4 h-4 animate-spin" /> : <RefreshCw className="w-4 h-4" />} Conferir agora
             </button>
           )}
-          <button onClick={() => setOpen(o => !o)} className={buttonClass.secondary} aria-expanded={open}>
-            Ajustes <ChevronDown className={cn('w-4 h-4 transition-transform', open && 'rotate-180')} />
-          </button>
+          {!standalone && (
+            <button onClick={() => setOpen(o => !o)} className={buttonClass.secondary} aria-expanded={open}>
+              Ajustes <ChevronDown className={cn('w-4 h-4 transition-transform', open && 'rotate-180')} />
+            </button>
+          )}
         </div>
       </div>
 
@@ -242,7 +244,7 @@ export function VigiaCard() {
         </ul>
       )}
 
-      {open && (
+      {(open || standalone) && (
         <div className="space-y-4 border-t border-slate-100 pt-4">
           {noDelivery && (
             <p className="flex gap-2 text-sm bg-amber-50 border border-amber-200 text-amber-800 rounded-lg px-3 py-2">

@@ -8,7 +8,7 @@ import {
     Bot, LayoutDashboard, Smartphone, Brain, Users, Settings, LogOut, Shield, X, Menu,
     CreditCard, LifeBuoy, MessageSquare, Filter, PlayCircle, BookOpen, Megaphone, Phone,
     Rocket, MessageCircleCode, Building2, Clock, Package, ShoppingBag,
-    PanelLeftClose, PanelLeftOpen, Download, TrendingUp, type LucideIcon, Coins } from 'lucide-react'
+    PanelLeftClose, PanelLeftOpen, Download, TrendingUp, type LucideIcon, Coins, ShieldCheck } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { canUseMetaAPI } from '@/lib/plan-features'
 import { AnnouncementBanner } from '@/components/AnnouncementBanner'
@@ -61,6 +61,7 @@ function buildGroups(isAdmin: boolean, metaAllowed: boolean): NavGroup[] {
             title: 'Conta',
             items: [
                 { href: '/dashboard/creditos', label: 'Créditos de IA', icon: Coins },
+                { href: '/dashboard/vigia', label: 'Vigia e avisos', icon: ShieldCheck },
                 { href: '/dashboard/claude', label: 'Conectar Claude', icon: Bot },
                 { href: '/dashboard/app', label: 'APK para o celular', icon: Download },
                 { href: '/dashboard/configuracoes', label: 'Configurações', icon: Settings },

@@ -7,7 +7,7 @@ import {
 import { formatDate } from '@/lib/utils'
 import { MetricCard } from './components/MetricCard'
 import { WhatsAppStatus } from './components/WhatsAppStatus'
-import { VigiaCard } from './components/VigiaCard'
+import { VigiaBadge } from './components/VigiaBadge'
 import { MessageVolumeChart, SalesChart } from './components/DashboardCharts'
 import {
     averageResponseSeconds, formatDuration, percentChange, salesSummary,
@@ -109,6 +109,7 @@ export default async function DashboardPage() {
                 </div>
 
                 <div className="flex items-center gap-3 flex-wrap">
+                    <VigiaBadge />
                     {instances.length > 0 && (
                         <a href="/dashboard/whatsapp" className={
                             offline === 0
@@ -129,9 +130,6 @@ export default async function DashboardPage() {
                     )}
                 </div>
             </div>
-
-            {/* ── Vigia e Resumo diário ─────────────────────────────────── */}
-            <VigiaCard />
 
             {/* ── Vendas de hoje ────────────────────────────────────────── */}
             <section className="space-y-3">
