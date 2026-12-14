@@ -50,9 +50,9 @@ export const SOURCE_CODE_OFFER = {
  * Sem link, o botão aparece como "em breve".
  */
 export const AI_CREDIT_PACKS: ReadonlyArray<{ reais: number; checkoutUrl: string }> = [
-    { reais: 30, checkoutUrl: '' },
-    { reais: 50, checkoutUrl: '' },
-    { reais: 100, checkoutUrl: '' },
+    { reais: 30, checkoutUrl: 'https://pay.kiwify.com.br/PSOBGnn' },
+    { reais: 50, checkoutUrl: 'https://pay.kiwify.com.br/pn9d9QV' },
+    { reais: 100, checkoutUrl: 'https://pay.kiwify.com.br/gRjxZe8' },
 ]
 
 /** Presente de crédito de IA no teste grátis (uma vez por número de WhatsApp). */
