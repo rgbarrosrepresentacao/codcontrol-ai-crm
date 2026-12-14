@@ -2,7 +2,8 @@
  * Textos dos avisos no celular. Ficam separados do envio para poderem ser testados.
  */
 
-export type PushKind = 'message' | 'sale';
+/** 'alert' = Vigia e Resumo diário: vai para todos os aparelhos da conta. */
+export type PushKind = 'message' | 'sale' | 'alert';
 
 export interface PushPayload {
     title: string;

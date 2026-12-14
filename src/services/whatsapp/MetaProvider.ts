@@ -282,6 +282,23 @@ export class MetaProvider {
     }
 
     /**
+     * Lê dados do número na Meta, sem enviar nada (usado pelo Vigia).
+     * Devolve o corpo da resposta, com ou sem erro; nunca lança erro.
+     */
+    async readPhoneNumber(fields: string): Promise<{ ok: boolean; status: number; data: any }> {
+        try {
+            const response = await fetch(`${GRAPH_API_BASE}/${this.phoneNumberId}?fields=${encodeURIComponent(fields)}`, {
+                headers: { 'Authorization': `Bearer ${this.accessToken}` },
+                signal: AbortSignal.timeout(15_000),
+            })
+            const data = await response.json().catch(() => null)
+            return { ok: response.ok, status: response.status, data }
+        } catch {
+            return { ok: false, status: 0, data: null }
+        }
+    }
+
+    /**
      * Envia um template oficial da Meta.
      */
     async sendTemplate(to: string, templateName: string, languageCode: string = 'pt_BR', components: any[] = []): Promise<MetaSendResult> {

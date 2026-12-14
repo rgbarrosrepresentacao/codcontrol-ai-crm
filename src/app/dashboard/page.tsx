@@ -7,6 +7,7 @@ import {
 import { formatDate } from '@/lib/utils'
 import { MetricCard } from './components/MetricCard'
 import { WhatsAppStatus } from './components/WhatsAppStatus'
+import { VigiaCard } from './components/VigiaCard'
 import { MessageVolumeChart, SalesChart } from './components/DashboardCharts'
 import {
     averageResponseSeconds, formatDuration, percentChange, salesSummary,
@@ -128,6 +129,9 @@ export default async function DashboardPage() {
                     )}
                 </div>
             </div>
+
+            {/* ── Vigia e Resumo diário ─────────────────────────────────── */}
+            <VigiaCard />
 
             {/* ── Vendas de hoje ────────────────────────────────────────── */}
             <section className="space-y-3">

@@ -48,6 +48,27 @@ export const evolutionApi = {
         return res.json()
     },
 
+    /**
+     * Estado da conexão sem esconder erro (usado pelo Vigia): separa "número desconectado"
+     * de "servidor fora do ar". state: open | close | connecting | missing (não existe mais).
+     */
+    async connectionStateStrict(instanceName: string): Promise<{ reachable: boolean; httpStatus: number; state: string | null }> {
+        try {
+            const res = await fetch(`${EVOLUTION_URL}/instance/connectionState/${encodeURIComponent(instanceName)}`, {
+                method: 'GET',
+                headers,
+                signal: AbortSignal.timeout(10_000),
+            })
+            if (res.status === 404) return { reachable: true, httpStatus: 404, state: 'missing' }
+            if (!res.ok) return { reachable: false, httpStatus: res.status, state: null }
+            const data = await res.json().catch(() => null)
+            const state = data?.instance?.state ?? data?.state ?? null
+            return { reachable: true, httpStatus: res.status, state: typeof state === 'string' ? state : null }
+        } catch {
+            return { reachable: false, httpStatus: 0, state: null }
+        }
+    },
+
     async setWebhook(instanceName: string, webhookUrl: string) {
         // P0.2: com EVOLUTION_WEBHOOK_SECRET definido, a URL leva ?token=... e o CRM confere.
         const securedUrl = withWebhookToken(webhookUrl, process.env.EVOLUTION_WEBHOOK_SECRET)
