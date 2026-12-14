@@ -75,6 +75,7 @@ function buildGroups(isAdmin: boolean, metaAllowed: boolean): NavGroup[] {
             title: 'Administração',
             items: [
                 { href: '/dashboard/admin', label: 'Painel Admin', icon: Shield },
+                { href: '/dashboard/admin/creditos', label: 'Créditos dos clientes', icon: Coins },
                 { href: '/dashboard/admin/ligacao-ia', label: 'Ligação Automática IA', icon: Phone },
                 { href: '/dashboard/blast', label: 'Disparo Inteligente', icon: Rocket },
             ],

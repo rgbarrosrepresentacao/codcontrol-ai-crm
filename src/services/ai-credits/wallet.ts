@@ -10,6 +10,7 @@
  * Nada aqui lança erro para quem chama: falha de crédito nunca derruba o atendimento.
  */
 import { createHash } from 'node:crypto'
+import { fetchAll, chunk } from '@/lib/fetch-all'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { getSupabaseAdmin } from '@/lib/supabase-admin'
 import { encrypt, decrypt } from '@/lib/crypto'
@@ -167,16 +168,18 @@ export async function creditGate(client: SupabaseClient, userId: string, contact
 
 /* ─── Medidor: cada uso da IA vira uma linha de gasto (e desconta, se for crédito) ─── */
 
-const keyOwners = new Map<string, { userId: string; mode: AiMode; at: number } | null>()
+const keyOwners = new Map<string, { owner: { userId: string; mode: AiMode } | null; at: number }>()
 const OWNER_TTL_MS = 5 * 60 * 1000
+// "Chave de ninguém" vale só 1 minuto: a carteira pode ser criada logo em seguida.
+const NO_OWNER_TTL_MS = 60 * 1000
 
 async function ownerOfKey(client: SupabaseClient, apiKey: string) {
     const h = hashKey(apiKey)
     const hit = keyOwners.get(h)
-    if (hit !== undefined && (!hit || Date.now() - hit.at < OWNER_TTL_MS)) return hit
+    if (hit && Date.now() - hit.at < (hit.owner ? OWNER_TTL_MS : NO_OWNER_TTL_MS)) return hit.owner
     const { data } = await client.from('ai_wallets').select('user_id, mode').eq('key_hash', h).limit(1).maybeSingle()
-    const owner = data ? { userId: data.user_id as string, mode: data.mode as AiMode, at: Date.now() } : null
-    keyOwners.set(h, owner)
+    const owner = data ? { userId: data.user_id as string, mode: data.mode as AiMode } : null
+    keyOwners.set(h, { owner, at: Date.now() })
     return owner
 }
 
@@ -306,17 +309,25 @@ export async function creditFromPurchase(client: SupabaseClient, input: { email:
 
 export async function usageHistory(client: SupabaseClient, userId: string, days: number, now = new Date()): Promise<UsageHistory> {
     const since = new Date(now.getTime() - days * 86_400_000).toISOString()
-    const { data: usage } = await client.from('ai_usage').select('cost_usd, charged_micros, mode').eq('user_id', userId).gte('created_at', since)
-    // Para quem usa a própria chave, mostra quanto custaria em créditos (mesma conta).
-    const spentMicros = (usage || []).reduce((s: number, u: any) => s + (u.mode === 'credits' ? Number(u.charged_micros) : usdToCustomerMicros(Number(u.cost_usd))), 0)
-    const { data: instances } = await client.from('whatsapp_instances').select('id').eq('user_id', userId)
-    const ids = (instances || []).map((i: any) => i.id)
-    let conversations = 0
-    if (ids.length) {
-        const { data: msgs } = await client.from('messages').select('contact_id').in('instance_id', ids).eq('from_me', true).gte('created_at', since).limit(20000)
-        conversations = new Set((msgs || []).map((m: any) => m.contact_id).filter(Boolean)).size
+    try {
+        const usage = await fetchAll<{ cost_usd: number | string; charged_micros: number | string; mode: string }>((a, b) =>
+            client.from('ai_usage').select('cost_usd, charged_micros, mode').eq('user_id', userId).gte('created_at', since).order('id').range(a, b))
+        // Para quem usa a própria chave, mostra quanto custaria em créditos (mesma conta).
+        const spentMicros = usage.reduce((s, u) => s + (u.mode === 'credits' ? Number(u.charged_micros) : usdToCustomerMicros(Number(u.cost_usd))), 0)
+        const { data: instances } = await client.from('whatsapp_instances').select('id').eq('user_id', userId)
+        const ids = ((instances || []) as Array<{ id: string }>).map(i => i.id)
+        const contacts = new Set<string>()
+        for (const part of chunk(ids, 100)) {
+            const msgs = await fetchAll<{ contact_id: string | null }>((a, b) =>
+                client.from('messages').select('contact_id').in('instance_id', part).eq('from_me', true).gte('created_at', since).order('id').range(a, b))
+            for (const m of msgs) if (m.contact_id) contacts.add(m.contact_id)
+        }
+        return { spentMicros, conversations: contacts.size, days }
+    } catch (err) {
+        // Sem histórico a tela usa a estimativa padrão; nunca deixa a página de créditos cair.
+        console.error('[AI_CREDITS] Falha ao somar o uso da IA:', err instanceof Error ? err.message : err)
+        return { spentMicros: 0, conversations: 0, days }
     }
-    return { spentMicros, conversations, days }
 }
 
 export interface CreditsOverview {

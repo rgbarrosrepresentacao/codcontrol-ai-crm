@@ -127,6 +127,25 @@ describe('medidor: cada uso da IA', () => {
         await recordAiUsage('sk-qualquer-12345678901234567890123', { kind: 'chat', model: 'x', costUsd: 0 })
         expect(calls.some(c => c.table === 'ai_usage')).toBe(false)
     })
+    it('carteira criada logo depois: em 1 minuto o gasto volta a ser anotado', async () => {
+        vi.useFakeTimers()
+        try {
+            let walletExists = false
+            const calls = fakeDb(c => (c.table === 'ai_wallets' && walletExists ? { user_id: USER, mode: 'own_key' } : null))
+            const key = 'sk-chave-nova-1234567890123456789012'
+            await recordAiUsage(key, { kind: 'chat', model: 'gpt-6-luna', costUsd: 0.001 })
+            expect(calls.some(c => c.table === 'ai_usage')).toBe(false)
+            walletExists = true
+            vi.advanceTimersByTime(30_000)
+            await recordAiUsage(key, { kind: 'chat', model: 'gpt-6-luna', costUsd: 0.001 })
+            expect(calls.some(c => c.table === 'ai_usage')).toBe(false) // ainda dentro do minuto
+            vi.advanceTimersByTime(31_000)
+            await recordAiUsage(key, { kind: 'chat', model: 'gpt-6-luna', costUsd: 0.001 })
+            expect(calls.filter(c => c.table === 'ai_usage')).toHaveLength(1)
+        } finally {
+            vi.useRealTimers()
+        }
+    })
     it('saldo ficou baixo: avisa o dono (uma vez)', async () => {
         fakeDb(c => {
             if (c.table === 'ai_wallets' && has(c, 'update')) return { user_id: USER }
