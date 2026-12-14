@@ -1,6 +1,6 @@
 import { evolutionApi } from '@/lib/evolution';
 import { getSupabaseAdmin } from '@/lib/supabase-admin';
-import { toWhatsAppJid, phoneKey, isWithinServiceWindow, toTemplateParam } from '@/services/whatsapp/rules';
+import { toWhatsAppJid, toEvolutionNumber, phoneKey, isWithinServiceWindow, toTemplateParam } from '@/services/whatsapp/rules';
 import { MessageService } from '@/services/whatsapp/messages';
 import { MetaProvider, type MetaConfig } from '@/services/whatsapp/MetaProvider';
 
@@ -21,7 +21,7 @@ export const OWNER_ALERT_TEMPLATE = 'aviso_crm';
 
 async function sendViaEvolution(instanceName: string, ownerPhone: string, message: string): Promise<boolean> {
     try {
-        const result = await evolutionApi.sendTextMessage(instanceName, toWhatsAppJid(ownerPhone), message);
+        const result = await evolutionApi.sendTextMessage(instanceName, toEvolutionNumber(ownerPhone), message);
         return !!result?.key?.id;
     } catch (err) {
         console.error('[Notification] Erro da Evolution:', err instanceof Error ? err.message : err);

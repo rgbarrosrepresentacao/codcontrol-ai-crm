@@ -1,6 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { evolutionApi } from '@/lib/evolution'
-import { toWhatsAppJid } from '@/services/whatsapp/rules'
+import { toEvolutionNumber } from '@/services/whatsapp/rules'
 import { amountInReais } from '@/lib/kiwify-plan'
 import { supportInstance } from '@/services/signup/signup-code'
 
@@ -58,7 +58,7 @@ export async function sendToAdmin(db: SupabaseClient, text: string): Promise<boo
             console.error('[SOURCE_CODE_SALE] Sem WhatsApp de avisos do dono ou sem número de suporte conectado.')
             return false
         }
-        const res = await evolutionApi.sendTextMessage(support.instance_name, toWhatsAppJid(ownerPhone), text)
+        const res = await evolutionApi.sendTextMessage(support.instance_name, toEvolutionNumber(ownerPhone), text)
         return !!res?.key?.id
     } catch (err) {
         console.error('[SOURCE_CODE_SALE] Erro ao avisar o dono:', err instanceof Error ? err.message : err)

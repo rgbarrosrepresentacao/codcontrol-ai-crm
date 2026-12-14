@@ -1,6 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { evolutionApi } from '@/lib/evolution'
-import { toWhatsAppJid } from '@/services/whatsapp/rules'
+import { toEvolutionNumber } from '@/services/whatsapp/rules'
 
 /**
  * Código de cadastro do CodControl.
@@ -59,7 +59,7 @@ export async function sendSignupCode(
         return { ok: false, status: 503, error: 'O envio do código está fora do ar agora. Tente de novo em alguns minutos.' }
     }
     try {
-        const res = await evolutionApi.sendTextMessage(support.instance_name, toWhatsAppJid(phone), signupCodeText(code, name))
+        const res = await evolutionApi.sendTextMessage(support.instance_name, toEvolutionNumber(phone), signupCodeText(code, name))
         if (res?.key?.id) return { ok: true }
         console.error('[SIGNUP_CODE] A Evolution não confirmou o envio.')
     } catch (err) {

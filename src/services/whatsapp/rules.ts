@@ -242,16 +242,32 @@ export function checkEvolutionWebhookToken(received: string | null | undefined, 
     return { allowed: !enforce, verified: false, reason: received ? 'invalid_token' : 'missing_token' };
 }
 
+/** Só os dígitos; número brasileiro sem DDI (10 ou 11 dígitos) ganha o 55 na frente. */
+function brDigits(phone: string): string {
+    const digits = phone.replace(/\D/g, '');
+    return digits.length === 10 || digits.length === 11 ? `55${digits}` : digits;
+}
+
 /**
- * Número salvo pelo dono (ex: "98 99999-9999") para JID do WhatsApp.
- * Número brasileiro sem DDI (10 ou 11 dígitos) ganha o 55 na frente;
- * sem isso a Evolution responde "Bad Request" e o alerta não chega.
+ * Número salvo pelo dono (ex: "98 99999-9999") para JID do WhatsApp (número oficial da Meta).
+ * Para enviar pela Evolution, use toEvolutionNumber.
  */
 export function toWhatsAppJid(phone: string): string {
     if (phone.includes('@')) return phone;
-    let digits = phone.replace(/\D/g, '');
-    if (digits.length === 10 || digits.length === 11) digits = `55${digits}`;
-    return `${digits}@s.whatsapp.net`;
+    return `${brDigits(phone)}@s.whatsapp.net`;
+}
+
+/**
+ * Número digitado (do dono ou de quem se cadastra) para enviar pela Evolution:
+ * só os dígitos, com 55. Assim a própria Evolution acha o endereço certo no
+ * WhatsApp. Fora de SP, RJ e ES (DDD 31 em diante) quase todo celular está no
+ * WhatsApp sem o "9" a mais; mandando o endereço pronto com o 9, a Evolution
+ * achava que o número não existia e respondia "Bad Request".
+ * Endereço que já veio do WhatsApp (com @) segue como está.
+ */
+export function toEvolutionNumber(phone: string): string {
+    if (phone.includes('@')) return phone;
+    return brDigits(phone);
 }
 
 /**

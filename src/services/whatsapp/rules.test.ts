@@ -172,7 +172,7 @@ describe('log bruto do anúncio (P1.1 prep)', () => {
     });
 });
 
-import { toWhatsAppJid } from './rules';
+import { toWhatsAppJid, toEvolutionNumber } from './rules';
 
 describe('número de alerta do dono', () => {
     it('acrescenta o 55 quando o número foi salvo sem DDI', () => {
@@ -182,6 +182,19 @@ describe('número de alerta do dono', () => {
     it('mantém número que já tem DDI ou já é JID', () => {
         expect(toWhatsAppJid('+55 98 99999-1234')).toBe('5598999991234@s.whatsapp.net');
         expect(toWhatsAppJid('559899991234@s.whatsapp.net')).toBe('559899991234@s.whatsapp.net');
+    });
+});
+
+describe('número para enviar pela Evolution', () => {
+    it('manda só os dígitos com 55, sem montar o endereço (a Evolution acha se usa o 9 ou não)', () => {
+        expect(toEvolutionNumber('98 99999-1234')).toBe('5598999991234');
+        expect(toEvolutionNumber('(11) 3333-4444')).toBe('551133334444');
+        expect(toEvolutionNumber('+55 98 99999-1234')).toBe('5598999991234');
+        expect(toEvolutionNumber('5598999991234')).toBe('5598999991234');
+    });
+    it('endereço que já veio do WhatsApp segue como está', () => {
+        expect(toEvolutionNumber('559899991234@s.whatsapp.net')).toBe('559899991234@s.whatsapp.net');
+        expect(toEvolutionNumber('189777000000000@lid')).toBe('189777000000000@lid');
     });
 });
 

@@ -68,7 +68,14 @@ describe('sendSignupCode', () => {
         sendText.mockResolvedValue({ key: { id: 'abc' } })
         const r = await sendSignupCode(fakeDb(base), '5511999990000', '654321', 'Ana')
         expect(r).toEqual({ ok: true })
-        expect(sendText).toHaveBeenCalledWith('suporte', '5511999990000@s.whatsapp.net', expect.stringContaining('654321'))
+        expect(sendText).toHaveBeenCalledWith('suporte', '5511999990000', expect.stringContaining('654321'))
+    })
+    it('celular de fora de SP/RJ/ES vai só com os dígitos, para a Evolution achar o WhatsApp sem o 9 a mais', async () => {
+        sendText.mockResolvedValue({ key: { id: 'abc' } })
+        const r = await sendSignupCode(fakeDb(base), '5598999991234', '654321', 'Ana')
+        expect(r).toEqual({ ok: true })
+        expect(sendText).toHaveBeenCalledWith('suporte', '5598999991234', expect.any(String))
+        expect(String(sendText.mock.calls.at(-1)?.[1])).not.toContain('@')
     })
     it('Evolution falhou → erro amigável', async () => {
         sendText.mockImplementation(async () => { throw new Error('down') })
