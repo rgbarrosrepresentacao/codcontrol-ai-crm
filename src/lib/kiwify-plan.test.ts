@@ -36,6 +36,10 @@ describe('classifyKiwifyPurchase', () => {
     it('pagamento único de R$ 1.500 é a venda do código', () => {
         expect(classifyKiwifyPurchase({ hasSubscription: false, productName: 'Produto', amount: 150000 }).kind).toBe('codigo')
     })
+    it('pacote de créditos de IA é recarga (não libera plano nem é venda do código)', () => {
+        expect(classifyKiwifyPurchase({ hasSubscription: false, productName: 'Créditos de IA R$ 30', amount: 3000 })).toEqual({ kind: 'creditos' })
+        expect(classifyKiwifyPurchase({ hasSubscription: false, productName: 'CREDITO IA 100', amount: 10000 })).toEqual({ kind: 'creditos' })
+    })
     it('pagamento único pequeno continua liberando o plano', () => {
         expect(classifyKiwifyPurchase({ hasSubscription: false, productName: 'CodControl CRM AI', amount: 5999 }).kind)
             .toBe('assinatura')

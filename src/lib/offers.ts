@@ -44,6 +44,20 @@ export const SOURCE_CODE_OFFER = {
     notIncluded: 'Custos mensais que ficam com você: servidor (VPS), domínio, OpenAI e Meta.',
 } as const
 
+/**
+ * Créditos de IA (recarga dentro do CodControl). Cada pacote é um produto de
+ * pagamento único na Kiwify, com "Créditos" no nome (ex.: "Créditos de IA R$ 30").
+ * Sem link, o botão aparece como "em breve".
+ */
+export const AI_CREDIT_PACKS: ReadonlyArray<{ reais: number; checkoutUrl: string }> = [
+    { reais: 30, checkoutUrl: '' },
+    { reais: 50, checkoutUrl: '' },
+    { reais: 100, checkoutUrl: '' },
+]
+
+/** Presente de crédito de IA no teste grátis (uma vez por número de WhatsApp). */
+export const AI_TRIAL_BONUS_REAIS = 5
+
 /** Junta o código de afiliado ao link, quando houver. */
 export function withAffiliate(url: string, affiliateId?: string | null): string {
     if (!url || !affiliateId) return url

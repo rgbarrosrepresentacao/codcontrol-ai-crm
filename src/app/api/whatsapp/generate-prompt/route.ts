@@ -2,6 +2,8 @@ export const dynamic = 'force-dynamic'
 import { NextRequest, NextResponse } from 'next/server'
 import { createSupabaseServerClient } from '@/lib/supabase-server'
 import { chatCompletion } from '@/lib/openai-chat'
+import { getSupabaseAdmin } from '@/lib/supabase-admin'
+import { keyForFeature } from '@/services/ai-credits/wallet'
 
 export async function POST(req: NextRequest) {
     try {
@@ -22,8 +24,10 @@ export async function POST(req: NextRequest) {
             .eq('id', user.id)
             .single()
 
-        if (!profile?.openai_api_key) {
-            return NextResponse.json({ error: 'Configure sua API Key da OpenAI primeiro na aba no topo desta página.' }, { status: 400 })
+        // Créditos de IA: chave própria ou do projeto do cliente (com saldo).
+        const ai = await keyForFeature(getSupabaseAdmin(), { id: user.id, email: user.email, openai_api_key: profile?.openai_api_key })
+        if (!ai.key) {
+            return NextResponse.json({ error: ai.error || 'Configure a IA primeiro em Créditos de IA.' }, { status: 400 })
         }
 
         const prompt = `Você é um Engenheiro de Prompt de Elite, especialista em Neurovendas e Conversão pelo WhatsApp. 
@@ -61,7 +65,7 @@ ESTRUTURA DO SYSTEM PROMPT A SER GERADO:
 Gere apenas o texto do System Prompt final em Português, pronto para uso.`
 
         // Texto mais elaborado: aqui vale o modelo pensar um pouco (não é conversa ao vivo).
-        const response = await chatCompletion(profile.openai_api_key, {
+        const response = await chatCompletion(ai.key, {
             messages: [
                 { role: 'system', content: 'Você é um engenheiro de prompt de elite expert em vendas.' },
                 { role: 'user', content: prompt }

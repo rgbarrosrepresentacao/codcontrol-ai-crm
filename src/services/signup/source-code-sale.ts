@@ -39,6 +39,11 @@ export async function alertSourceCodeSale(
     buyer: { name?: string; email?: string; phone?: string },
     amount: unknown,
 ): Promise<boolean> {
+    return sendToAdmin(db, sourceCodeSaleText(ev, buyer, amount))
+}
+
+/** Manda um texto para o WhatsApp de avisos do administrador, pelo número de suporte. */
+export async function sendToAdmin(db: SupabaseClient, text: string): Promise<boolean> {
     try {
         const { data: admin } = await db
             .from('profiles')
@@ -53,7 +58,7 @@ export async function alertSourceCodeSale(
             console.error('[SOURCE_CODE_SALE] Sem WhatsApp de avisos do dono ou sem número de suporte conectado.')
             return false
         }
-        const res = await evolutionApi.sendTextMessage(support.instance_name, toWhatsAppJid(ownerPhone), sourceCodeSaleText(ev, buyer, amount))
+        const res = await evolutionApi.sendTextMessage(support.instance_name, toWhatsAppJid(ownerPhone), text)
         return !!res?.key?.id
     } catch (err) {
         console.error('[SOURCE_CODE_SALE] Erro ao avisar o dono:', err instanceof Error ? err.message : err)

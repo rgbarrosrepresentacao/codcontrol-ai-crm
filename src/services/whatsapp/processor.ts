@@ -110,6 +110,10 @@ export class ProcessorService {
 
             if (whisperRes.ok) {
                 const whisperData = await whisperRes.json();
+                // Créditos de IA: registra o gasto da transcrição (sem atrasar).
+                Promise.all([import('@/services/ai-credits/wallet'), import('@/services/ai-credits/pricing')])
+                    .then(([{ recordAiUsage }, { transcriptionCostUsd }]) => recordAiUsage(openaiKey, { kind: 'transcricao', model: 'whisper-1', units: audioBuffer.length, costUsd: transcriptionCostUsd(audioBuffer.length) }))
+                    .catch(() => { /* medidor nunca atrapalha */ });
                 return { text: whisperData.text, audioUrl };
             } else {
                 const errText = await whisperRes.text();

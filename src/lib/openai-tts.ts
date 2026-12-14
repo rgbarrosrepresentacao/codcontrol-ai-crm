@@ -44,6 +44,10 @@ export async function generateSpeech(
             const sizeKB = (buffer.length / 1024).toFixed(0);
             
             console.log(`[TTS] Modelo: ${model} | Voz: ${voice} | Tempo: ${durationSec}s | Tamanho: ${sizeKB} KB | Status: OK`);
+            // Créditos de IA: registra o gasto da voz (sem atrasar a resposta).
+            Promise.all([import('@/services/ai-credits/wallet'), import('@/services/ai-credits/pricing')])
+                .then(([{ recordAiUsage }, { ttsCostUsd }]) => recordAiUsage(apiKey, { kind: 'tts', model, units: text.length, costUsd: ttsCostUsd(model, text.length) }))
+                .catch(() => { /* medidor nunca atrapalha */ });
             
             clearTimeout(timeoutId);
             return buffer.toString('base64');

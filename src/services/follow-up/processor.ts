@@ -2,6 +2,7 @@ import { getSupabaseAdmin } from '@/lib/supabase-admin';
 import { FollowUpAIService } from './ai';
 import { followUpChannelSkip } from './channel';
 import { deliveryFollowUpBlock } from '@/services/delivery/guards';
+import { keyForFeature } from '@/services/ai-credits/wallet';
 
 const MAX_ATTEMPTS_TO_PROCESS = 10;
 
@@ -84,8 +85,11 @@ export class FollowUpProcessor {
 
                     if (profileErr || !profile) {
                         skipReason = 'Perfil do usuário não encontrado.';
-                    } else if (!profile.openai_api_key) {
-                        skipReason = 'Chave da OpenAI (openai_api_key) não configurada no perfil.';
+                    } else {
+                        // Créditos de IA: chave própria ou do projeto do cliente; sem saldo, não manda follow-up.
+                        const ai = await keyForFeature(supabase, { id: attempt.user_id, openai_api_key: profile.openai_api_key });
+                        profile.openai_api_key = ai.key;
+                        if (!ai.key) skipReason = ai.error || 'Chave da OpenAI (openai_api_key) não configurada no perfil.';
                     }
 
                     // 4. Carregar contato e validar status / Human Takeover

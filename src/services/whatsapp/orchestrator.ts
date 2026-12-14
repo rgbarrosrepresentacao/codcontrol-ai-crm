@@ -19,6 +19,7 @@ import { notifyUser } from '@/services/push/push';
 import { messagePush, handoffPush, salePush } from '@/services/push/push-content';
 import { parseCoverageList, isCovered, extractCep, buildCepContext, hasCoverageRestriction } from '@/services/logistics/coverage';
 import { lookupCep } from '@/services/logistics/cep';
+import { resolveAiKey, creditGate } from '@/services/ai-credits/wallet';
 import {
     normalizeOrderData, missingOrderFields, claimsOrderConfirmed, addressMismatchWarning, detectPromo,
     formatSaleNotification, formatOrderMismatchAlert, formatChangeRequestAlert, ORDER_SUMMARY_MARKER,
@@ -197,6 +198,9 @@ async function handleWebhookLogic(body: any, correlationId: string, isRetry: boo
             console.log(`[CLIENT_WITHOUT_REPLY] [${correlationIdFinal}] Access denied for user ${profile.id}: ${access.reason}`);
             return;
         }
+
+        // Créditos de IA: usa a chave própria do cliente ou a chave do projeto dele (créditos CodControl).
+        profile.openai_api_key = (await resolveAiKey(supabase, profile)).key;
 
         const result = await ProcessorService.extractMessageContent(body, instanceName, profile.openai_api_key);
         if (!result || (!result.text && !result.audioUrl)) {
@@ -653,6 +657,13 @@ async function handleWebhookLogic(body: any, correlationId: string, isRetry: boo
         if (GuardService.shouldPauseAI(contact.ai_tag)) return;
         if (!profile.openai_api_key) return;
         if (!aiConfig) return;
+
+        // Créditos de IA: sem saldo, só termina conversa em andamento (nunca para no meio de uma venda).
+        const creditCheck = await creditGate(supabase, profile.id, contact.id);
+        if (!creditCheck.allowed) {
+            console.log(`[CLIENT_WITHOUT_REPLY] [${correlationId}] Créditos de IA acabaram (conta ${profile.id}); a mensagem fica para o dono.`);
+            return;
+        }
 
         const waitTime = 500; // P1.1: Reduzido para 500ms para menor latência
         await new Promise(r => setTimeout(r, waitTime));

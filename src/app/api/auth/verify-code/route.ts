@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { PLAN_SLUG } from '@/lib/offers'
+import { setupNewAccountWallet } from '@/services/ai-credits/wallet'
 import { getSupabaseAdmin } from '@/lib/supabase-admin'
 
 export const dynamic = 'force-dynamic'
@@ -117,6 +118,9 @@ export async function POST(req: NextRequest) {
             console.error('[VERIFY_CODE] Erro ao criar perfil:', profileError.message)
             return NextResponse.json({ error: 'Erro ao configurar perfil.' }, { status: 500 })
         }
+
+        // ─── CRÉDITOS DE IA: carteira da conta nova e presente do teste ────────
+        await setupNewAccountWallet(supabase, userId, formattedWA)
 
         // ─── MENSAGEM DE BOAS-VINDAS ──────────────────────────────────────────
         const welcomeMsg = `✅ *CodControl AI CRM*\n\nSeu acesso de 7 dias foi ativado com sucesso!\n\nAcesse agora o seu painel e comece a usar.\nEm caso de dúvidas, nossa equipe está aqui para te ajudar. 🚀`

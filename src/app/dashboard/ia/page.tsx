@@ -283,33 +283,13 @@ export default function IAPage() {
                 description="Como a IA conversa com seus clientes: nome, jeito de falar, voz e instruções. Dá para ter uma configuração para cada WhatsApp."
             />
 
-            {/* OpenAI API Key Card */}
-            <div className={`${cardClass} p-5 sm:p-6`}>
-                <h2 className="font-semibold text-slate-900 mb-1 flex items-center gap-2 text-base">
-                    Chave da OpenAI
-                </h2>
-                <p className="text-slate-500 text-sm mb-4">Sua chave da OpenAI é usada para gerar as respostas automáticas do robô. É armazenada de forma segura.</p>
-                <div className="flex flex-col sm:flex-row gap-2">
-                    <div className="relative flex-1">
-                        <input
-                            type={showKey ? 'text' : 'password'}
-                            value={openaiKey}
-                            onChange={(e) => setOpenaiKey(e.target.value)}
-                            placeholder="sk-proj-..."
-                            className="w-full bg-slate-50 border border-slate-200 rounded-lg px-3 h-9 pr-10 text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 focus:bg-white text-sm font-mono"
-                        />
-                        <button onClick={() => setShowKey(!showKey)} className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600">
-                            {showKey ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                        </button>
-                    </div>
-                    <button onClick={handleSaveKey} disabled={savingKey} className={buttonClass.primary}>
-                        {savingKey ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
-                        Salvar chave
-                    </button>
+            {/* Como a IA é paga: Créditos CodControl ou chave própria (tela Créditos de IA) */}
+            <div className={`${cardClass} p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4`}>
+                <div>
+                    <h2 className="font-semibold text-slate-900 mb-1 text-base">Como a IA é paga</h2>
+                    <p className="text-slate-500 text-sm">Recarregue <strong>Créditos CodControl</strong> (o jeito fácil, sem configurar nada) ou use a <strong>sua própria chave da OpenAI</strong>. Tudo fica na tela Créditos de IA.</p>
                 </div>
-                {!openaiKey && (
-                    <p className="text-amber-700 text-xs font-medium mt-3 bg-amber-50 px-3 py-2 rounded-lg">Sem a chave, a IA não consegue responder as mensagens.</p>
-                )}
+                <a href="/dashboard/creditos" className={buttonClass.primary}>Abrir Créditos de IA</a>
             </div>
 
             {/* Tab selector */}

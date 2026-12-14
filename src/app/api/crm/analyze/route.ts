@@ -2,6 +2,8 @@ export const dynamic = 'force-dynamic'
 import { createSupabaseServerClient } from '@/lib/supabase-server'
 import { NextResponse } from 'next/server'
 import { chatCompletion } from '@/lib/openai-chat'
+import { getSupabaseAdmin } from '@/lib/supabase-admin'
+import { keyForFeature } from '@/services/ai-credits/wallet'
 
 export async function POST(req: Request) {
     try {
@@ -13,9 +15,11 @@ export async function POST(req: Request) {
         if (!user) return new NextResponse('Unauthorized', { status: 401 })
 
         const { data: profile } = await supabase.from('profiles').select('openai_api_key').eq('id', user.id).single()
-        if (!profile?.openai_api_key) return new NextResponse('Missing OpenAI Key', { status: 400 })
+        // Créditos de IA: chave própria ou do projeto do cliente (com saldo).
+        const ai = await keyForFeature(getSupabaseAdmin(), { id: user.id, email: user.email, openai_api_key: profile?.openai_api_key })
+        if (!ai.key) return new NextResponse(ai.error || 'Missing OpenAI Key', { status: 400 })
 
-        const openaiKey: string = profile.openai_api_key
+        const openaiKey: string = ai.key
         // Pergunta em JSON ao modelo padrão do CRM (com plano B automático).
         const askJson = async (req: { messages: Array<{ role: string; content: string }>; temperature?: number }) => {
             const res = await chatCompletion(openaiKey, { messages: req.messages, temperature: req.temperature, json: true }, 30000)

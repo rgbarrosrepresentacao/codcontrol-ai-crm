@@ -76,6 +76,23 @@ async function post(body: Record<string, unknown>, openaiKey: string, timeoutMs:
     }
 }
 
+/**
+ * Medidor dos créditos de IA: lê o "usage" de uma cópia da resposta e registra o
+ * gasto (sem atrasar nem atrapalhar quem chamou). Import tardio evita ciclo de módulos.
+ */
+function meter(res: Response, openaiKey: string): Response {
+    if (!res.ok) return res;
+    res.clone().json().then(async (j: any) => {
+        const [{ recordAiUsage }, { chatCostUsd }] = await Promise.all([import('@/services/ai-credits/wallet'), import('@/services/ai-credits/pricing')]);
+        await recordAiUsage(openaiKey, {
+            kind: 'chat', model: j?.model ?? null,
+            inputTokens: j?.usage?.prompt_tokens, cachedTokens: j?.usage?.prompt_tokens_details?.cached_tokens, outputTokens: j?.usage?.completion_tokens,
+            costUsd: chatCostUsd(j?.model, j?.usage),
+        });
+    }).catch(() => { /* medidor nunca atrapalha o atendimento */ });
+    return res;
+}
+
 /** Erro que indica modelo/parâmetro recusado (vale tentar o plano B). Chave errada e cota não. */
 const isRejected = (status: number) => status === 400 || status === 404;
 
@@ -85,15 +102,15 @@ const isRejected = (status: number) => status === 400 || status === 404;
 export async function chatCompletion(openaiKey: string, req: ChatRequest, timeoutMs: number): Promise<Response> {
     const model = chatModel();
     const first = await post(buildChatBody(req, model), openaiKey, timeoutMs);
-    if (!isRejected(first.status) || isLegacyModel(model)) return first;
+    if (!isRejected(first.status) || isLegacyModel(model)) return meter(first, openaiKey);
 
     let reason = (await first.text()).slice(0, 300);
     if (req.temperature !== undefined) {
         console.warn(`[MODEL_FALLBACK] ${model} recusou o pedido (${first.status}); tentando sem temperature. Motivo: ${reason}`);
         const second = await post(buildChatBody(req, model, { withTemperature: false }), openaiKey, timeoutMs);
-        if (!isRejected(second.status)) return second;
+        if (!isRejected(second.status)) return meter(second, openaiKey);
         reason = (await second.text()).slice(0, 300);
     }
     console.error(`[MODEL_FALLBACK] ${model} indisponível (${first.status}); usando ${LEGACY_CHAT_MODEL}. Motivo: ${reason}`);
-    return post(buildChatBody(req, LEGACY_CHAT_MODEL), openaiKey, timeoutMs);
+    return meter(await post(buildChatBody(req, LEGACY_CHAT_MODEL), openaiKey, timeoutMs), openaiKey);
 }

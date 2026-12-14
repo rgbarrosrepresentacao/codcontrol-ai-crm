@@ -2,8 +2,9 @@ import { NextRequest, NextResponse } from 'next/server'
 import { getSupabaseAdmin } from '@/lib/supabase-admin'
 import crypto from 'crypto'
 import { SUBSCRIPTION_CONSTANTS } from '@/lib/constants'
-import { classifyKiwifyPurchase, hasSubscription } from '@/lib/kiwify-plan'
-import { alertSourceCodeSale } from '@/services/signup/source-code-sale'
+import { classifyKiwifyPurchase, hasSubscription, amountInReais } from '@/lib/kiwify-plan'
+import { creditFromPurchase } from '@/services/ai-credits/wallet'
+import { alertSourceCodeSale, sendToAdmin } from '@/services/signup/source-code-sale'
 
 export const dynamic = 'force-dynamic'
 
@@ -124,7 +125,7 @@ export async function POST(req: NextRequest) {
             amount,
         })
         const planSlug = purchase.kind === 'assinatura' ? purchase.slug : ''
-        console.log(`[KIWIFY_WEBHOOK] Compra: ${purchase.kind === 'assinatura' ? `assinatura (plano ${planSlug})` : 'código do CodControl'}`)
+        console.log(`[KIWIFY_WEBHOOK] Compra: ${purchase.kind === 'assinatura' ? `assinatura (plano ${planSlug})` : purchase.kind === 'creditos' ? 'créditos de IA' : 'código do CodControl'}`)
 
         // ─── LÓGICA DE STATUS (REFORÇADA) ──────────────────────────────────────
         const subStatus = (subscription?.status || '').toLowerCase()
@@ -159,6 +160,26 @@ export async function POST(req: NextRequest) {
         if (eventType === 'abandoned') {
             console.log(`[KIWIFY_WEBHOOK] ℹ️ Abandoned checkout ignored for: ${email}`)
             return NextResponse.json({ received: true, info: 'Abandoned checkout - ignored' })
+        }
+
+        // ─── RECARGA DE CRÉDITOS DE IA: lança no saldo de quem comprou ──────────
+        if (purchase.kind === 'creditos') {
+            if (isActive || isCanceled) {
+                const result = await creditFromPurchase(supabase, {
+                    email, paidReais: amountInReais(amount), orderId: orderId || `sem-id:${email}:${Date.now()}`,
+                    refund: isCanceled, productName,
+                })
+                console.log(`[KIWIFY_WEBHOOK] Créditos de IA (${isCanceled ? 'estorno' : 'recarga'}): ${result.ok ? `R$ ${result.creditedReais} lançado` : `não lançado (${result.reason})`}.`)
+                if (!result.ok) {
+                    await sendToAdmin(supabase, [
+                        `⚠️ *Recarga de créditos de IA não lançada* (${result.reason === 'sem_conta' ? 'não achei conta com esse e-mail' : 'erro ao lançar'})`, '',
+                        `👤 ${customer.full_name || customer.name || 'Não informado'}`, `📧 ${email}`, `📱 ${customer.mobile || customer.phone || '—'}`,
+                        `💰 R$ ${amountInReais(amount).toFixed(2).replace('.', ',')} · pedido ${orderId || '—'}`, '',
+                        'Confira e lance o crédito na conta certa.',
+                    ].join('\n'))
+                }
+            }
+            return NextResponse.json({ received: true, info: 'AI credits' })
         }
 
         // ─── VENDA DO CÓDIGO (pagamento único): só avisa o dono, não cria conta ─

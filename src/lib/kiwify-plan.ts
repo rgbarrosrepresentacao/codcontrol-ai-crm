@@ -10,6 +10,7 @@ import { PLAN_SLUG } from '@/lib/offers'
 export type KiwifyPurchase =
     | { kind: 'assinatura'; slug: string }
     | { kind: 'codigo' }
+    | { kind: 'creditos' }
 
 /** Valor em reais. A Kiwify manda em centavos (5999 = R$ 59,99). */
 export function amountInReais(amount: unknown): number {
@@ -19,6 +20,8 @@ export function amountInReais(amount: unknown): number {
 }
 
 const SOURCE_CODE_NAME = /c[oó]digo|fonte|source|sistema completo|licen[cç]a/i
+/** Pacote de créditos de IA (pagamento único com "Crédito" no nome do produto). */
+const CREDITS_NAME = /cr[eé]dito/i
 
 export function classifyKiwifyPurchase(input: {
     /** Tem assinatura (Subscription com id ou subscription_id)? */
@@ -27,6 +30,7 @@ export function classifyKiwifyPurchase(input: {
     amount?: unknown
 }): KiwifyPurchase {
     if (input.hasSubscription) return { kind: 'assinatura', slug: PLAN_SLUG }
+    if (CREDITS_NAME.test(input.productName || '')) return { kind: 'creditos' }
     if (SOURCE_CODE_NAME.test(input.productName || '')) return { kind: 'codigo' }
     if (amountInReais(input.amount) >= 1000) return { kind: 'codigo' }
     return { kind: 'assinatura', slug: PLAN_SLUG }

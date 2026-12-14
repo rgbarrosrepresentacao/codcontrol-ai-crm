@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createSupabaseServerClient } from '@/lib/supabase-server';
 import { getSupabaseAdmin } from '@/lib/supabase-admin';
 import { generateSpeech } from '@/lib/openai-tts';
+import { keyForFeature } from '@/services/ai-credits/wallet';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
@@ -42,15 +43,17 @@ export async function POST(req: NextRequest) {
             .eq('id', user.id)
             .single();
 
-        if (profileError || !profile || !profile.openai_api_key) {
+        // Créditos de IA: chave própria ou do projeto do cliente (com saldo).
+        const ai = profileError || !profile ? { key: null, error: undefined } : await keyForFeature(supabase, { id: user.id, email: user.email, openai_api_key: profile.openai_api_key });
+        if (!ai.key) {
             return NextResponse.json({ 
-                error: 'Sua chave de API da OpenAI não está configurada. Por favor, salve a sua chave da OpenAI primeiro nas configurações.' 
+                error: ai.error || 'Configure a IA primeiro: recarregue créditos ou cole a sua chave da OpenAI em Créditos de IA.' 
             }, { status: 400 });
         }
 
         // 3. Gerar o áudio do preview com fallback e logs automáticos
         console.log(`[TTS_PREVIEW_CACHE_MISS] Gerando áudio de teste para voz: ${voiceId}`);
-        const audioB64 = await generateSpeech(TEST_TEXT, voiceId, profile.openai_api_key, 'mp3');
+        const audioB64 = await generateSpeech(TEST_TEXT, voiceId, ai.key, 'mp3');
 
         // Salvar no cache
         previewCache.set(voiceId, audioB64);
