@@ -19,6 +19,23 @@ describe('quando avisar o dono', () => {
         expect(ownerCallFrom(none, 'A equipe vai te responder por aqui rapidinho!')?.kind).toBe('perguntar');
     });
 
+    it('a IA só ofereceu ajuda ou disse que não tem a informação → avisa o dono (casos reais de 12 e 15/12)', () => {
+        for (const r of [
+            'Como funciona a recarga eu não tenho aqui agora; posso chamar uma pessoa da equipe para explicar essa parte.',
+            'Não tenho confirmação sobre a coleta de documentos; posso encaminhar essas dúvidas à equipe.',
+            'Esse detalhe sobre o proprietário eu não tenho aqui agora.',
+            'As alças são reguláveis, mas não tenho a informação de que sejam removíveis.',
+        ]) {
+            expect(ownerCallFrom(none, r), r).toEqual({ kind: 'perguntar', reason: 'a IA disse que não tem essa informação' });
+        }
+    });
+
+    it('"não tenho" que não é falta de informação não avisa', () => {
+        for (const r of ['Não tenho dúvida de que vai gostar 😊', 'Esse modelo não tem a cor verde, só preto e bege.', 'Posso te mandar a foto?']) {
+            expect(ownerCallFrom(none, r), r).toBeNull();
+        }
+    });
+
     it('resposta normal não avisa ninguém', () => {
         for (const r of ['O kit com 2 sai por R$ 179,99 😊', 'Você paga só quando receber!', 'Pode me passar o CEP?', 'Quer ver as fotos? Vou te mandar agora']) {
             expect(ownerCallFrom(none, r), r).toBeNull();

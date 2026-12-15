@@ -25,12 +25,25 @@ export function saysWillAskTeam(reply: string | null | undefined): boolean {
         || /\b(?:a equipe|o pessoal|alguem da equipe)\b.{0,30}\b(?:te )?(?:responde|respondem|vai (?:te )?responder|vao (?:te )?responder|te chama|te chamam|retorna|retornam)\b/.test(t);
 }
 
+/**
+ * A IA não soube e só OFERECEU ajuda ("posso chamar alguém da equipe", "posso encaminhar")
+ * ou disse que não tem a informação ("não tenho essa informação aqui"). Nesses casos o dono
+ * também é avisado: a IA não promete nada, mas a cliente ficou sem resposta.
+ */
+export function saysDoesNotKnow(reply: string | null | undefined): boolean {
+    const t = norm(reply);
+    return /\bposso\s+(?:te\s+)?(?:chamar|encaminhar|perguntar|passar|pedir|acionar|consultar|verificar)\b.{0,40}\b(?:equipe|pessoa|alguem|atendente|responsavel|time|pessoal)\b/.test(t)
+        || /\bnao tenho\b.{0,25}\b(?:informacao|informacoes|confirmacao|esse detalhe|essa resposta)\b/.test(t)
+        || /\bnao tenho (?:isso |essa parte )?aqui\b/.test(t);
+}
+
 /** O que fazer depois da resposta da IA. Chamar uma pessoa vence perguntar. */
 export function ownerCallFrom(marks: { alert: string | null; handoff: string | null }, reply: string): OwnerCall {
     if (marks.handoff) return { kind: 'chamar', reason: marks.handoff };
     if (saysWillCallPerson(reply)) return { kind: 'chamar', reason: 'a IA disse que ia chamar uma pessoa' };
     if (marks.alert) return { kind: 'perguntar', reason: marks.alert };
     if (saysWillAskTeam(reply)) return { kind: 'perguntar', reason: 'a IA disse que ia perguntar para a equipe' };
+    if (saysDoesNotKnow(reply)) return { kind: 'perguntar', reason: 'a IA disse que não tem essa informação' };
     return null;
 }
 
