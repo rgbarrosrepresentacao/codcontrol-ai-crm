@@ -36,6 +36,23 @@ describe('lucro por anúncio', () => {
         expect(r.totals.profit).toBe(10 - 40);
     });
 
+    it('venda por link: paga conta como recebida (só a taxa da plataforma); aguardando pagamento não conta', () => {
+        const r = computeAdProfit({
+            spend: [{ ad_id: 'A', ad_name: 'Curso', campaign_name: null, spend: 30 }],
+            contacts: [{ id: 'c1', ad_id: 'A', ad_title: null }, { id: 'c2', ad_id: 'A', ad_title: null }],
+            orders: [
+                { contact_id: 'c1', product_id: null, status: 'pago', total_price: 97, quantity: 1, payment_fee: 8.91 },
+                { contact_id: 'c2', product_id: null, status: 'aguardando_pagamento', total_price: 97, quantity: 1 },
+            ],
+            productCost: {},
+            costs,
+        });
+        const a = r.ads[0];
+        expect(a).toMatchObject({ orders: 1, delivered: 1, pending: 0, revenue: 97, shippingCost: 8.91 });
+        expect(a.profit).toBe(58.09);
+        expect(a.forecastProfit).toBe(58.09);
+    });
+
     it('pedido a caminho entra só no previsto, com a taxa de entrega da conta', () => {
         const r = computeAdProfit({
             spend: [{ ad_id: 'A', ad_name: 'X', campaign_name: null, spend: 10 }],

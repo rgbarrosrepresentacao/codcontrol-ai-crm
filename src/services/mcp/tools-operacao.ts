@@ -17,9 +17,9 @@ const ID = z.string().regex(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0
 type Row = Record<string, unknown>;
 const db = () => getSupabaseAdmin();
 
-export const ORDER_STATUSES = ['lancar', 'lancado', 'entregue', 'frustrado', 'cancelado'] as const;
+export const ORDER_STATUSES = ['lancar', 'lancado', 'entregue', 'frustrado', 'aguardando_pagamento', 'pago', 'cancelado'] as const;
 const ORDER_STATUS_LABEL: Record<string, string> = {
-    lancar: 'a lançar na Logzz', lancado: 'lançado', entregue: 'entregue', frustrado: 'frustrado', cancelado: 'cancelado',
+    lancar: 'a lançar na Logzz', lancado: 'lançado', entregue: 'entregue', frustrado: 'frustrado', aguardando_pagamento: 'aguardando pagamento (link)', pago: 'pago (link)', cancelado: 'cancelado',
 };
 
 /** Limite de mensagens que o Claude manda por hora (proteção contra disparo em massa). */
@@ -88,7 +88,7 @@ export const pausarIaSchema = z.object({
 
 export const atualizarPedidoSchema = z.object({
     order_id: ID.describe('id do pedido (veja listar_pedidos).'),
-    status: z.enum(ORDER_STATUSES).optional().describe('Nova situação: lancar (a lançar na Logzz), lancado, entregue, frustrado ou cancelado.'),
+    status: z.enum(ORDER_STATUSES).optional().describe('Nova situação: lancar (a lançar na Logzz), lancado, entregue, frustrado, aguardando_pagamento, pago (venda por link) ou cancelado.'),
     observacao: z.string().min(1).max(500).optional().describe('Observação que vai ser ACRESCENTADA ao pedido (não apaga as antigas).'),
 }).strict();
 

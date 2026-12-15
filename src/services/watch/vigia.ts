@@ -29,6 +29,8 @@ import {
     type SummaryData, type WaitingClient,
 } from './rules';
 
+/** Pedidos que não são venda: cancelado e Pix/boleto ainda não pago (venda por link). */
+const NOT_SALE = '(cancelado,aguardando_pagamento)';
 const db = () => getSupabaseAdmin();
 const CHUNK = 200;
 const iso = (ms: number) => new Date(ms).toISOString();
@@ -443,7 +445,7 @@ async function adsFacts(acct: Account, ads: AdsRow | null, ctx: RunCtx): Promise
     for (let k = 0; k < ids.length; k += CHUNK) {
         const { data, error } = await db().from('orders').select('id, contact_id, created_at')
             .eq('user_id', acct.userId).in('contact_id', ids.slice(k, k + CHUNK))
-            .neq('status', 'cancelado').gte('created_at', fromIso);
+            .not('status', 'in', NOT_SALE).gte('created_at', fromIso);
         if (error) return null;
         for (const o of (data || []) as { id: string; contact_id: string; created_at: string }[]) {
             const ad = adOf.get(o.contact_id);
@@ -724,7 +726,7 @@ interface Facts {
  * Para essas contas o alerta de anúncio e a linha de pedidos ficam de fora (seria aviso falso).
  */
 async function hasTrackedSales(userId: string): Promise<boolean> {
-    const { count, error } = await db().from('orders').select('id', { count: 'exact', head: true }).eq('user_id', userId).neq('status', 'cancelado');
+    const { count, error } = await db().from('orders').select('id', { count: 'exact', head: true }).eq('user_id', userId).not('status', 'in', NOT_SALE);
     return !error && (count || 0) > 0;
 }
 
@@ -739,7 +741,7 @@ async function buildSummary(acct: Account, ctx: RunCtx, facts: Facts): Promise<S
     const [all, fromAds, orders, spend, events, wallet, open] = await Promise.all([
         db().from('contacts').select('id', { count: 'exact', head: true }).eq('user_id', uid).gte('created_at', from).lt('created_at', to),
         db().from('contacts').select('id', { count: 'exact', head: true }).eq('user_id', uid).not('origin_ad', 'is', null).gte('created_at', from).lt('created_at', to),
-        db().from('orders').select('total_price').eq('user_id', uid).neq('status', 'cancelado').gte('created_at', from).lt('created_at', to).limit(5000),
+        db().from('orders').select('total_price').eq('user_id', uid).not('status', 'in', NOT_SALE).gte('created_at', from).lt('created_at', to).limit(5000),
         adsOn ? db().from('ad_spend_daily').select('spend').eq('user_id', uid).eq('day', day).limit(5000) : Promise.resolve({ data: null, error: null }),
         db().from('logzz_webhook_events').select('matched_order_id, mapped_status').eq('user_id', uid)
             .gte('received_at', from).lt('received_at', to).not('matched_order_id', 'is', null)

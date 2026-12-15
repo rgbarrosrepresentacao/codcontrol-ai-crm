@@ -18,9 +18,11 @@ export interface AdContact { id: string; ad_id: string | null; ad_title: string 
 export interface ProfitOrder {
     contact_id: string | null;
     product_id: string | null;
-    status: string;              // lancar | lancado | entregue | frustrado | cancelado
+    status: string;              // lancar | lancado | entregue | frustrado | aguardando_pagamento | pago | cancelado
     total_price: number | null;
     quantity: number | null;
+    /** Venda por link: taxa da plataforma (Kiwify, Hotmart...). */
+    payment_fee?: number | null;
 }
 export interface ProfitCosts { cost_per_delivered: number; cost_per_frustrated: number }
 
@@ -103,7 +105,8 @@ export function computeAdProfit(input: {
     const missing = new Set<string>();
     const pendingForecast = new Map<string, number>(); // o que os pedidos a caminho devem render
     for (const o of input.orders) {
-        if (!o.contact_id || o.status === 'cancelado') continue;
+        // Pix/boleto gerado e não pago ainda não é venda.
+        if (!o.contact_id || o.status === 'cancelado' || o.status === 'aguardando_pagamento') continue;
         const adId = adOfContact.get(o.contact_id);
         if (!adId) continue;
         const ad = get(adId);
@@ -112,7 +115,13 @@ export function computeAdProfit(input: {
         if (o.product_id && (unitCost === null || unitCost === undefined)) missing.add(o.product_id);
         const productCost = n(unitCost) * Math.max(1, n(o.quantity) || 1);
         ad.orders += 1;
-        if (o.status === 'entregue') {
+        if (o.status === 'pago') {
+            // Venda paga pelo link: dinheiro garantido, sem frete; desconta a taxa da plataforma.
+            ad.delivered += 1;
+            ad.revenue += price;
+            ad.productCost += productCost;
+            ad.shippingCost += n(o.payment_fee);
+        } else if (o.status === 'entregue') {
             ad.delivered += 1;
             ad.revenue += price;
             ad.productCost += productCost;

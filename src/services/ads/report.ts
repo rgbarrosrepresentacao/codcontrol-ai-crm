@@ -46,7 +46,7 @@ export async function loadAdProfit(userId: string, period: string): Promise<AdPr
     const orders: ProfitOrder[] = [];
     const ids = contacts.map(c => c.id);
     for (let i = 0; i < ids.length; i += CHUNK) {
-        const { data } = await db().from('orders').select('contact_id, product_id, status, total_price, quantity')
+        const { data } = await db().from('orders').select('contact_id, product_id, status, total_price, quantity, payment_fee')
             .eq('user_id', userId).in('contact_id', ids.slice(i, i + CHUNK)).gte('created_at', fromIso);
         orders.push(...((data || []) as ProfitOrder[]));
     }

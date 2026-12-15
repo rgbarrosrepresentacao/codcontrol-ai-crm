@@ -99,7 +99,7 @@ export interface SalesSummary {
     last7: { day: string; label: string; pedidos: number; valor: number }[];
 }
 
-const isSale = (o: DashOrder) => o.status !== 'cancelado';
+const isSale = (o: DashOrder) => o.status !== 'cancelado' && o.status !== 'aguardando_pagamento';
 const value = (o: DashOrder) => Number(o.total_price) || 0;
 
 /** Pedidos e valores de hoje, ontem e dos últimos 7 dias (cancelados ficam de fora). */

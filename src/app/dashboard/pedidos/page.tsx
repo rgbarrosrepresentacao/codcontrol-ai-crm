@@ -2,15 +2,16 @@
 
 import { useState, useEffect } from 'react'
 import { supabase } from '@/lib/supabase'
-import { ShoppingBag, Loader2, AlertCircle, Copy, MessageCircle, RefreshCw, BellOff, Link2, Truck } from 'lucide-react'
+import { ShoppingBag, Loader2, AlertCircle, Copy, MessageCircle, RefreshCw, BellOff, Link2, Truck, CreditCard } from 'lucide-react'
 import { toast } from 'sonner'
 import { formatBRL } from '@/services/whatsapp/product-sheet'
 import { PageShell, PageHeader, StatCard, EmptyState, cardClass, buttonClass } from '@/components/ui/page'
 import LogzzWebhookCard from './LogzzWebhookCard'
 import DeliveryNoticesCard from './DeliveryNoticesCard'
+import PaymentWebhookCard from './PaymentWebhookCard'
 import { formatDateBr, weekdayPt } from '@/services/delivery/notice-text'
 
-type OrderStatus = 'lancar' | 'lancado' | 'entregue' | 'frustrado' | 'cancelado'
+type OrderStatus = 'lancar' | 'lancado' | 'entregue' | 'frustrado' | 'aguardando_pagamento' | 'pago' | 'cancelado'
 
 interface Order {
   id: string
@@ -38,6 +39,9 @@ interface Order {
   created_at: string
   delivery_date?: string | null
   logzz_status?: string | null
+  sale_type?: string | null
+  payment_platform?: string | null
+  payment_fee?: number | null
 }
 
 const STATUS: { value: OrderStatus; label: string; cls: string }[] = [
@@ -45,8 +49,11 @@ const STATUS: { value: OrderStatus; label: string; cls: string }[] = [
   { value: 'lancado', label: 'Lançado', cls: 'bg-blue-100 text-blue-800 border-blue-200' },
   { value: 'entregue', label: 'Entregue', cls: 'bg-emerald-100 text-emerald-800 border-emerald-200' },
   { value: 'frustrado', label: 'Frustrado', cls: 'bg-rose-100 text-rose-800 border-rose-200' },
+  { value: 'aguardando_pagamento', label: 'Aguardando pagamento', cls: 'bg-orange-50 text-orange-700 border-orange-200' },
+  { value: 'pago', label: 'Pago (link)', cls: 'bg-teal-100 text-teal-800 border-teal-200' },
   { value: 'cancelado', label: 'Cancelado', cls: 'bg-slate-100 text-slate-600 border-slate-200' },
 ]
+const PLATFORM_NAME: Record<string, string> = { kiwify: 'Kiwify', hotmart: 'Hotmart', cakto: 'Cakto', eduzz: 'Eduzz', ticto: 'Ticto', outra: 'Outra plataforma' }
 const statusInfo = (s: OrderStatus) => STATUS.find(x => x.value === s) || STATUS[0]
 
 function address(o: Order): string {
@@ -82,6 +89,7 @@ export default function OrdersPage() {
   const [filter, setFilter] = useState<OrderStatus | 'todos'>('lancar')
   const [showLogzz, setShowLogzz] = useState(false)
   const [showNotices, setShowNotices] = useState(false)
+  const [showPayments, setShowPayments] = useState(false)
 
   function load() {
     return supabase
@@ -128,17 +136,20 @@ export default function OrdersPage() {
     return acc
   }, {})
   const visible = filter === 'todos' ? orders : orders.filter(o => o.status === filter)
-  const confirmedValue = orders.filter(o => o.status !== 'cancelado').reduce((sum, o) => sum + (Number(o.total_price) || 0), 0)
-  const deliveredValue = orders.filter(o => o.status === 'entregue').reduce((sum, o) => sum + (Number(o.total_price) || 0), 0)
+  const confirmedValue = orders.filter(o => o.status !== 'cancelado' && o.status !== 'aguardando_pagamento').reduce((sum, o) => sum + (Number(o.total_price) || 0), 0)
+  const deliveredValue = orders.filter(o => o.status === 'entregue' || o.status === 'pago').reduce((sum, o) => sum + (Number(o.total_price) || 0), 0)
 
   return (
     <PageShell>
       <PageHeader
         title="Pedidos"
-        description="Vendas confirmadas pela cliente no WhatsApp. Lance na Logzz e atualize o status aqui."
+        description="Vendas confirmadas no WhatsApp (entrega) e vendas pagas pelo link (Kiwify, Hotmart, Cakto, Eduzz, Ticto)."
         actions={<>
           <button onClick={() => setShowLogzz(v => !v)} className={buttonClass.secondary}>
             <Link2 size={15} /> Ligar à Logzz
+          </button>
+          <button onClick={() => setShowPayments(v => !v)} className={buttonClass.secondary}>
+            <CreditCard size={15} /> Ligar à plataforma de pagamento
           </button>
           <button onClick={() => setShowNotices(v => !v)} className={buttonClass.secondary}>
             <Truck size={15} /> Avisos de entrega
@@ -151,6 +162,7 @@ export default function OrdersPage() {
 
       {showLogzz && <LogzzWebhookCard onChanged={() => load()} />}
       {showNotices && <DeliveryNoticesCard />}
+      {showPayments && <PaymentWebhookCard onChanged={() => load()} />}
 
       {tableMissing && !loading && (
         <div className="bg-amber-50 border border-amber-200 text-amber-800 p-4 rounded-xl text-sm flex gap-3">
@@ -164,7 +176,7 @@ export default function OrdersPage() {
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <StatCard label="A lançar na Logzz" value={counts.lancar || 0} tone={counts.lancar ? 'amber' : 'slate'} />
             <StatCard label="Vendido (sem cancelados)" value={formatBRL(confirmedValue) || 'R$ 0,00'} />
-            <StatCard label="Entregue (recebido)" value={formatBRL(deliveredValue) || 'R$ 0,00'} tone="emerald" />
+            <StatCard label="Recebido (entregue ou pago)" value={formatBRL(deliveredValue) || 'R$ 0,00'} tone="emerald" />
           </div>
 
           <div className="flex gap-2 overflow-x-auto pb-1 -mx-1 px-1">
@@ -219,7 +231,9 @@ export default function OrdersPage() {
                 <dl className="grid md:grid-cols-2 gap-x-6 gap-y-2 text-sm">
                   <Field label="Cliente">{o.customer_name || '—'}</Field>
                   <Field label="WhatsApp">{o.customer_phone || '—'}</Field>
-                  <Field label="Endereço" wide>{address(o) || '—'}</Field>
+                  {o.sale_type === 'link'
+                    ? <Field label="Venda por link">{[o.payment_platform ? PLATFORM_NAME[o.payment_platform] || o.payment_platform : null, o.payment_fee ? `taxa ${formatBRL(o.payment_fee)}` : null].filter(Boolean).join(' · ') || '—'}</Field>
+                    : <Field label="Endereço" wide>{address(o) || '—'}</Field>}
                   {o.reference && <Field label="Referência" wide>{o.reference}</Field>}
                   {o.cpf && <Field label="CPF">{o.cpf}</Field>}
                   {o.delivery_preference && <Field label="Preferência de entrega">{o.delivery_preference}</Field>}
@@ -238,9 +252,11 @@ export default function OrdersPage() {
                 )}
 
                 <div className="flex flex-wrap gap-2 mt-4 pt-4 border-t border-slate-100">
-                  <button onClick={() => copy(o)} className={buttonClass.primary}>
-                    <Copy size={15} /> Copiar dados para a Logzz
-                  </button>
+                  {o.sale_type !== 'link' && (
+                    <button onClick={() => copy(o)} className={buttonClass.primary}>
+                      <Copy size={15} /> Copiar dados para a Logzz
+                    </button>
+                  )}
                   {o.contact_id && (
                     <a href={`/dashboard/chat?contactId=${encodeURIComponent(o.contact_id)}`} className={buttonClass.secondary}>
                       <MessageCircle size={15} /> Abrir conversa
