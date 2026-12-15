@@ -51,8 +51,14 @@ export const saveProductSchema = z.object({
     promo_rule: z.enum(['negociacao', 'anunciada']).optional().describe('Quando usar a promoção: "negociacao" = só se a cliente pedir desconto ou achar caro; "anunciada" = a IA já oferece.'),
     promo_starts_at: optDate('Início da promoção (AAAA-MM-DD).'),
     promo_ends_at: optDate('Fim da promoção (AAAA-MM-DD).'),
-    offers: z.array(z.object({ label: z.string().min(1).max(120), price: z.number().min(0).max(1_000_000).nullable() })).max(10).optional()
-        .describe('Kits/ofertas, ex.: [{"label": "2 unidades", "price": 249.9}]. Lista vazia apaga.'),
+    offers: z.array(z.object({
+        label: z.string().min(1).max(120),
+        price: z.number().min(0).max(1_000_000).nullable(),
+        link: z.string().url().max(500).regex(/^https:\/\//, 'o link precisa começar com https://').nullable().optional(),
+    })).max(10).optional()
+        .describe('Kits/ofertas, ex.: [{"label": "2 unidades", "price": 249.9}]. Na venda por link, cada oferta pode ter "link" (link de pagamento dela). Lista vazia apaga.'),
+    sale_mode: z.enum(['entrega', 'link']).optional().describe('Como o produto é vendido: "entrega" = paga na entrega (a IA pega CEP, endereço e faz o resumo); "link" = a IA manda o link de pagamento (Kiwify, Hotmart...).'),
+    checkout_url: z.string().url().max(500).regex(/^https:\/\//, 'o link precisa começar com https://').nullable().optional().describe('Venda por link: link de pagamento geral do produto. null apaga.'),
     sizes: optText(300, 'Tamanhos separados por vírgula (ex.: "P, M, G, GG"). Vazio = produto sem tamanho.'),
     colors: optText(300, 'Cores separadas por vírgula (ex.: "Preto, Nude"). Vazio = produto sem cor.'),
     size_guide: optText(4000, 'Tabela de medidas ou como escolher o tamanho.'),

@@ -1,5 +1,8 @@
 import { getSupabaseAdmin } from '@/lib/supabase-admin';
-import { formatProductSheet, isSheetActive, type Product } from '@/services/whatsapp/product-sheet';
+import { checkoutLinks, formatProductSheet, isSheetActive, saleModeOf, type Product, type SaleMode } from '@/services/whatsapp/product-sheet';
+
+export interface CampaignSheet { sheet: string; productId: string | null; saleMode: SaleMode; checkoutLinks: string[] }
+const NO_SHEET: CampaignSheet = { sheet: '', productId: null, saleMode: 'entrega', checkoutLinks: [] };
 
 export class ProductService {
     /**
@@ -7,8 +10,8 @@ export class ProductService {
      * Retorna '' quando não há ficha ativa, quando a tabela ainda não existe
      * (migração não aplicada) ou em qualquer erro: a IA segue como antes.
      */
-    static async getSheetForCampaign(userId: string, campaignId: string | null | undefined): Promise<{ sheet: string; productId: string | null }> {
-        if (!campaignId) return { sheet: '', productId: null };
+    static async getSheetForCampaign(userId: string, campaignId: string | null | undefined): Promise<CampaignSheet> {
+        if (!campaignId) return NO_SHEET;
         try {
             const supabase = getSupabaseAdmin();
             const { data, error } = await supabase
@@ -20,14 +23,15 @@ export class ProductService {
 
             if (error) {
                 console.warn(`[PRODUCT_SHEET] Ficha indisponível para campanha ${campaignId}: ${error.message}`);
-                return { sheet: '', productId: null };
+                return NO_SHEET;
             }
-            if (!isSheetActive(data as Product | null)) return { sheet: '', productId: null };
+            if (!isSheetActive(data as Product | null)) return NO_SHEET;
 
-            return { sheet: formatProductSheet(data as Product), productId: (data as Product).id };
+            const p = data as Product;
+            return { sheet: formatProductSheet(p), productId: p.id, saleMode: saleModeOf(p), checkoutLinks: checkoutLinks(p) };
         } catch (err) {
             console.warn(`[PRODUCT_SHEET] Erro ao carregar ficha: ${err instanceof Error ? err.message : String(err)}`);
-            return { sheet: '', productId: null };
+            return NO_SHEET;
         }
     }
 }

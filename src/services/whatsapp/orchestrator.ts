@@ -11,7 +11,7 @@ import { KnowledgeService } from '@/services/whatsapp/knowledge';
 import { NotificationService } from '@/services/whatsapp/notifications';
 import { evolutionApi } from '@/lib/evolution';
 import { generateSpeech } from '@/lib/openai-tts';
-import { buildDedupKeys, getRawText, PROTECTED_TAGS, PAUSE_TAGS, buildDateTimeContext, isOptOut, isHumanRequest, extractAdContext, findRawAdPayload, formatOriginSource, toWhatsAppFormat, splitIntoBubbles, NO_COVERAGE_TAG, shouldReplyWithAudio } from '@/services/whatsapp/rules';
+import { buildDedupKeys, getRawText, PROTECTED_TAGS, PAUSE_TAGS, buildDateTimeContext, isOptOut, isHumanRequest, extractAdContext, findRawAdPayload, formatOriginSource, toWhatsAppFormat, splitIntoBubbles, NO_COVERAGE_TAG } from '@/services/whatsapp/rules';
 import { HANDOFF_MESSAGES } from '@/lib/constants';
 import { ProductService } from '@/services/whatsapp/products';
 import { parseOptionList, formatBRL } from '@/services/whatsapp/product-sheet';
@@ -30,6 +30,7 @@ import {
 import { OrderService, ORDERS_PAGE_URL, chatPageUrl } from '@/services/orders/orders';
 import { sendPurchaseToMeta } from '@/services/ads/meta-ads';
 import { afterDeliveryReply, deliveryChatContext, findDeliveryOrder, takeDeliveryMarkers } from '@/services/delivery/delivery-chat';
+import { audioContext, audioPreferenceFrom, hasLink, replyMode, sentCheckoutLink, stripLinks, unknownLinks, willReplyWithAudio, UNKNOWN_LINK_INSTRUCTION, type AudioPreference } from '@/services/whatsapp/reply-mode';
 
 // ── Utilitário: limpa texto antes de converter em áudio ────────────────────
 function cleanTextForAudio(text: string): string {
@@ -250,6 +251,16 @@ async function handleWebhookLogic(body: any, correlationId: string, isRetry: boo
         if (isAudioMessage && !contact.wants_audio) {
             await supabase.from('contacts').update({ wants_audio: true }).eq('id', contact.id);
         }
+        // Pediu para falar por áudio ("fala em áudio", "não sei ler") ou por escrito: o CRM guarda
+        // e responde sempre desse jeito, até ela pedir o contrário.
+        const audioAskedNow = audioPreferenceFrom(textMessage);
+        if (audioAskedNow && contact.audio_preference !== audioAskedNow) {
+            const { error: prefErr } = await supabase.from('contacts').update({ audio_preference: audioAskedNow }).eq('id', contact.id);
+            if (prefErr) console.warn(`[AUDIO_PREF] [${correlationIdFinal}] Não consegui guardar a preferência:`, prefErr.message);
+            else console.log(`[AUDIO_PREF] [${correlationIdFinal}] Cliente pediu ${audioAskedNow === 'audio' ? 'áudio' : 'texto'}.`);
+            contact.audio_preference = audioAskedNow;
+        }
+        const audioPreference: AudioPreference | null = contact.audio_preference === 'audio' || contact.audio_preference === 'texto' ? contact.audio_preference : null;
 
         let conversationId: string | null = null;
         console.log(`[CONVERSATION_UPSERT] [${correlationIdFinal}] Tentando upsert de conversa para o contato ${contact.id}`);
@@ -453,13 +464,18 @@ async function handleWebhookLogic(body: any, correlationId: string, isRetry: boo
         }
 
         let sheetProductId: string | null = null;
+        // Venda por link (Kiwify, Hotmart...): sem CEP, endereço nem resumo; a IA manda o link da ficha.
+        let saleMode: 'entrega' | 'link' = 'entrega';
+        let productCheckoutLinks: string[] = [];
         if (campaignId) {
             const { data: campData } = await supabase.from('campaigns').select('system_prompt').eq('id', campaignId).maybeSingle();
             if (campData) campaignPrompt = campData.system_prompt;
 
             // P0.3: ficha oficial do produto (só quando existe e está ativa para a IA).
-            const { sheet, productId } = await ProductService.getSheetForCampaign(profile.id, campaignId);
+            const { sheet, productId, saleMode: mode, checkoutLinks } = await ProductService.getSheetForCampaign(profile.id, campaignId);
             sheetProductId = productId || null;
+            saleMode = mode;
+            productCheckoutLinks = checkoutLinks;
             if (sheet) {
                 campaignPrompt = `${sheet}\n\nMANUAL DA CAMPANHA:\n${campaignPrompt || ''}`;
                 console.log(`[PRODUCT_SHEET] [${correlationIdFinal}] Ficha ${productId} aplicada (campanha ${campaignId}).`);
@@ -693,6 +709,10 @@ async function handleWebhookLogic(body: any, correlationId: string, isRetry: boo
         const dateTimeContext = buildDateTimeContext();
 
         let customLeadContext = dateTimeContext;
+        // A IA fica sabendo se a resposta dela vai virar áudio (senão ela diz "não consigo mandar áudio").
+        const willBeAudio = willReplyWithAudio({ audioEnabled: aiConfig.audio_enabled, customerSentAudio: isAudioMessage, preference: audioPreference });
+        const audioNote = audioContext({ audioEnabled: aiConfig.audio_enabled, willBeAudio, preference: audioPreference, askedNow: audioAskedNow });
+        if (audioNote) customLeadContext += `\n${audioNote}`;
         if (intentResult && campaignDecision?.reason === 'temporaria') {
             customLeadContext += `\nIMPORTANTE: a cliente vinha falando de outro produto e agora parece falar do "${intentResult.campaign_name}" (certeza ${intentResult.confidence_score}%). Confirme de forma natural se é desse produto que ela quer saber antes de seguir.`;
         } else if (intentResult && campaignDecision?.reason === 'guardada') {
@@ -731,7 +751,7 @@ async function handleWebhookLogic(body: any, correlationId: string, isRetry: boo
             .map(m => extractCep(m.content))
             .find(Boolean) || null;
         // Quem já tem pedido registrado não precisa conferir o endereço de novo.
-        if (recentCep && !wasBuyerAtStart) {
+        if (recentCep && !wasBuyerAtStart && saleMode !== 'link') {
             try {
                 const lookup = await lookupCep(recentCep);
                 const covered = lookup.status === 'ok' ? isCovered(coverageList, lookup.address.city, lookup.address.uf) : null;
@@ -890,15 +910,18 @@ async function handleWebhookLogic(body: any, correlationId: string, isRetry: boo
         if (wasBuyerAtStart) {
             customLeadContext += `\n${buyerContext(formattedHistory, changeRequested)}`;
         } else {
-            confirmState = confirmationState(formattedHistory);
-            if (confirmState === 'confirmed') {
-                gate = await runOrderGate('sim-da-cliente');
-                console.log(`[ORDER_GATE] [${correlationId}] Cliente disse sim ao resumo | resultado=${gate.status}`);
-            } else if (confirmState === 'not_confirmed') {
-                console.log(`[ORDER_GATE] [${correlationId}] Resumo aberto, mas a mensagem não é um "sim" claro: pedido ainda não registrado.`);
+            // Venda por link não tem resumo nem "sim" ao resumo: a plataforma de pagamento confirma.
+            if (saleMode !== 'link') {
+                confirmState = confirmationState(formattedHistory);
+                if (confirmState === 'confirmed') {
+                    gate = await runOrderGate('sim-da-cliente');
+                    console.log(`[ORDER_GATE] [${correlationId}] Cliente disse sim ao resumo | resultado=${gate.status}`);
+                } else if (confirmState === 'not_confirmed') {
+                    console.log(`[ORDER_GATE] [${correlationId}] Resumo aberto, mas a mensagem não é um "sim" claro: pedido ainda não registrado.`);
+                }
+                const gateContext = orderGateContext(confirmState, gate);
+                if (gateContext) customLeadContext += `\n${gateContext}`;
             }
-            const gateContext = orderGateContext(confirmState, gate);
-            if (gateContext) customLeadContext += `\n${gateContext}`;
             if (deliveryOrder) customLeadContext += `\n${deliveryChatContext(deliveryOrder)}`;
         }
         // Cliente com pedido na entrega falando dele: "pedido confirmado" é verdade, não é erro.
@@ -933,7 +956,8 @@ async function handleWebhookLogic(body: any, correlationId: string, isRetry: boo
             campaignPrompt,
             funnelSummary,
             catalogueContext,
-            contact.lead_intelligence
+            contact.lead_intelligence,
+            { saleMode }
         );
         const responseGenDuration = Date.now() - startResponseGen;
         console.log(`[AI_PERF] [OPENAI_LATENCY] [${correlationId}] generateResponse completou em ${responseGenDuration}ms`);
@@ -977,7 +1001,8 @@ async function handleWebhookLogic(body: any, correlationId: string, isRetry: boo
                 campaignPrompt,
                 funnelSummary,
                 catalogueContext,
-                contact.lead_intelligence
+                contact.lead_intelligence,
+                { saleMode }
             );
             if (retry) reply = retry;
             replyCheck = checkReply(reply);
@@ -990,6 +1015,33 @@ async function handleWebhookLogic(body: any, correlationId: string, isRetry: boo
             }
         }
 
+        // Venda por link: só sai link cadastrado pelo dono. Inventou → refaz uma vez; insistiu → o link sai da resposta.
+        if (saleMode === 'link') {
+            const allowedSources = [campaignPrompt, knowledgeContext, catalogueContext, aiConfig.system_prompt];
+            let invented = unknownLinks(reply, allowedSources);
+            if (invented.length) {
+                console.warn(`[LINK_CHECK] [${correlationId}] A IA escreveu ${invented.length} link(s) fora da ficha. Refazendo a resposta.`);
+                const retry = await AIService.generateResponse(
+                    formattedHistory,
+                    aiConfig,
+                    profile.openai_api_key,
+                    knowledgeContext,
+                    `${customLeadContext}\n${UNKNOWN_LINK_INSTRUCTION}`,
+                    campaignPrompt,
+                    funnelSummary,
+                    catalogueContext,
+                    contact.lead_intelligence,
+                    { saleMode }
+                );
+                if (retry) reply = retry;
+                invented = unknownLinks(reply, allowedSources);
+                if (invented.length) {
+                    reply = stripLinks(reply, invented);
+                    console.warn(`[LINK_CHECK] [${correlationId}] A IA insistiu: link(s) fora da ficha tirados da resposta.`);
+                }
+            }
+        }
+
         if (!(await isStillLatest('antes de enviar'))) return;
 
         // Marcadores da Camila para avisar o dono ou chamar uma pessoa: a cliente nunca vê.
@@ -999,22 +1051,22 @@ async function handleWebhookLogic(body: any, correlationId: string, isRetry: boo
         const { item: mediaItem, cleanReply } = KnowledgeService.detectMediaTrigger(reply, knowledgeItems);
         reply = toWhatsAppFormat(cleanReply);
 
-        const canSendAudio = shouldReplyWithAudio({
+        // Texto, áudio, ou os dois (resumo, pedido confirmado e link vão sempre por escrito).
+        const mode = replyMode({
             audioEnabled: aiConfig.audio_enabled,
             customerSentAudio: isAudioMessage,
+            preference: audioPreference,
             isOrderSummary: isOrderSummary(reply),
             orderJustRegistered: gate?.status === 'created' || gate?.status === 'already',
+            hasLink: hasLink(reply),
         });
+        if (mode !== 'texto' || audioAskedNow) console.log(`[REPLY_MODE] [${correlationId}] resposta=${mode} | preferência=${audioPreference || 'nenhuma'} | mandou_áudio=${isAudioMessage}`);
         const sendStatus = (r: { success: boolean } | null | undefined) => (r?.success ? 'sent' : 'failed');
 
-        if (canSendAudio) {
+        /** Manda a resposta em áudio. Devolve false se não saiu (aí vai por escrito). */
+        const sendAsAudio = async (): Promise<boolean> => {
             try {
                 const typingTime = Math.min(Math.max(reply.length * 20, 1000), 4000); // Reduzido delay do áudio
-                const hasLink = /(https?:\/\/[^\s]+|www\.[^\s]+)/gi.test(reply);
-                if (hasLink) {
-                    await MessageService.send(instance.id, remoteJid, reply);
-                    await new Promise(r => setTimeout(r, 800)); // Reduzido delay pós link
-                }
                 if (!isMetaProvider) {
                     await evolutionApi.sendPresence(instanceName, remoteJid, 'recording');
                     await new Promise(r => setTimeout(r, Math.max(typingTime - 1000, 800)));
@@ -1084,14 +1136,16 @@ async function handleWebhookLogic(body: any, correlationId: string, isRetry: boo
                     payload: audioUrl ? { audioUrl } : undefined
                 });
                 
-                if (insertError) throw insertError;
+                if (insertError) console.error('[WEBHOOK] Áudio enviado, mas não foi gravado no histórico:', insertError.message);
+                return true;
             } catch (err) {
-                console.error('[WEBHOOK] Erro ao enviar áudio, fazendo fallback para texto:', err);
-                const fallbackResult = await MessageService.send(instance.id, remoteJid, reply);
-                const { error: fallbackError } = await supabase.from('messages').insert({ user_id: profile.id, conversation_id: conversationId, instance_id: instance.id, contact_id: contact.id, from_me: true, content: reply, type: 'text', status: sendStatus(fallbackResult), ai_generated: true, message_id: fallbackResult?.messageId });
-                if (fallbackError) console.error('[WEBHOOK] Erro fatal no fallback de texto:', fallbackError);
+                console.error('[WEBHOOK] Erro ao enviar áudio:', err);
+                return false;
             }
-        } else {
+        };
+
+        /** Manda a resposta por escrito (em balões). */
+        const sendAsText = async () => {
             // O "Resumo do pedido" e o "Posso confirmar?" vão juntos num balão só.
             const messageBlocks = splitIntoBubbles(reply, ORDER_SUMMARY_MARKER);
             for (const [index, block] of messageBlocks.entries()) {
@@ -1121,6 +1175,28 @@ async function handleWebhookLogic(body: any, correlationId: string, isRetry: boo
                     await new Promise(r => setTimeout(r, 400)); // P2.3: Reduzido delay entre blocos
                 }
             }
+        };
+
+        if (mode === 'audio') {
+            // Áudio não saiu: manda o mesmo texto escrito.
+            if (!(await sendAsAudio())) await sendAsText();
+        } else if (mode === 'texto_e_audio') {
+            await sendAsText();
+            await new Promise(r => setTimeout(r, 800));
+            await sendAsAudio();
+        } else {
+            await sendAsText();
+        }
+
+        // Venda por link: a cliente recebeu o link de pagamento → "Proposta enviada" no CRM.
+        // Quando a plataforma avisar que pagou, o pedido vira "Pago" (avisos de pagamento).
+        if (saleMode === 'link' && sentCheckoutLink(reply, productCheckoutLinks)) {
+            const blocked = ['COMPRADOR', 'FECHADO', 'PROPOSTA_ENVIADA', ...PROTECTED_TAGS].join(',');
+            const { error: linkErr } = await supabase.from('contacts').update({ checkout_sent_at: new Date().toISOString() }).eq('id', contact.id);
+            if (linkErr) console.warn(`[CHECKOUT_LINK] [${correlationId}] Não consegui anotar o link enviado:`, linkErr.message);
+            await supabase.from('contacts').update({ ai_tag: 'PROPOSTA_ENVIADA' }).eq('id', contact.id)
+                .or(`ai_tag.is.null,ai_tag.not.in.(${blocked})`);
+            console.log(`[CHECKOUT_LINK] [${correlationId}] Link de pagamento enviado para a cliente.`);
         }
 
         if (mediaItem) {

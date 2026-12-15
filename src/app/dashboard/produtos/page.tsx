@@ -26,7 +26,9 @@ interface FormState {
   promo_rule: PromoRule
   promo_starts_at: string
   promo_ends_at: string
-  offers: { label: string; price: string }[]
+  offers: { label: string; price: string; link: string }[]
+  sale_mode: 'entrega' | 'link'
+  checkout_url: string
   sizes: string
   colors: string
   size_guide: string
@@ -50,6 +52,7 @@ const EMPTY: FormState = {
   name: '', sku: '', status: 'teste', campaign_id: '',
   description: '', benefits: '',
   regular_price: '', promo_price: '', promo_rule: 'negociacao', promo_starts_at: '', promo_ends_at: '', offers: [],
+  sale_mode: 'entrega', checkout_url: '',
   sizes: '', colors: '', size_guide: '',
   cost: '', logzz_product_code: '',
   payment_terms: 'Pagamento na entrega.', delivery_regions: '', delivery_time: '', delivery_cities: '',
@@ -68,7 +71,8 @@ function toForm(p: Product): FormState {
     regular_price: money(p.regular_price), promo_price: money(p.promo_price),
     promo_rule: p.promo_rule || 'negociacao',
     promo_starts_at: p.promo_starts_at?.slice(0, 10) || '', promo_ends_at: p.promo_ends_at?.slice(0, 10) || '',
-    offers: (p.offers || []).map(o => ({ label: o.label || '', price: money(o.price) })),
+    offers: (p.offers || []).map(o => ({ label: o.label || '', price: money(o.price), link: o.link || '' })),
+    sale_mode: p.sale_mode === 'link' ? 'link' : 'entrega', checkout_url: p.checkout_url || '',
     sizes: p.sizes || '', colors: p.colors || '', size_guide: p.size_guide || '',
     cost: money(p.cost), logzz_product_code: p.logzz_product_code || '',
     payment_terms: p.payment_terms || '', delivery_regions: p.delivery_regions || '',
@@ -88,7 +92,8 @@ function toRow(f: FormState) {
     description: txt(f.description), benefits: txt(f.benefits),
     regular_price: parseBRL(f.regular_price), promo_price: parseBRL(f.promo_price),
     promo_rule: f.promo_rule, promo_starts_at: f.promo_starts_at || null, promo_ends_at: f.promo_ends_at || null,
-    offers: f.offers.filter(o => o.label.trim()).map(o => ({ label: o.label.trim(), price: parseBRL(o.price) })),
+    offers: f.offers.filter(o => o.label.trim()).map(o => ({ label: o.label.trim(), price: parseBRL(o.price), ...(f.sale_mode === 'link' && o.link.trim() ? { link: o.link.trim() } : {}) })),
+    sale_mode: f.sale_mode, checkout_url: f.sale_mode === 'link' ? txt(f.checkout_url) : null,
     sizes: txt(f.sizes), colors: txt(f.colors), size_guide: txt(f.size_guide),
     cost: parseBRL(f.cost), logzz_product_code: txt(f.logzz_product_code),
     payment_terms: txt(f.payment_terms), delivery_regions: txt(f.delivery_regions),
@@ -291,17 +296,45 @@ export default function ProductsPage() {
               </>
             )}
 
+            <div className="sm:col-span-2 border-t border-slate-100 pt-4 space-y-2">
+              <p className="text-sm font-semibold text-slate-800">Como você vende este produto</p>
+              <div className="grid sm:grid-cols-2 gap-2">
+                {([
+                  ['entrega', 'Entrega e paga na entrega', 'A IA pega o CEP e o endereço, faz o resumo e o pedido aparece em Pedidos (ex: Logzz).'],
+                  ['link', 'Link de pagamento', 'A IA manda o link (Kiwify, Hotmart, Cakto...). Sem CEP, endereço nem resumo: a cliente paga no link.'],
+                ] as const).map(([value, title, hint]) => (
+                  <label key={value} className={`flex gap-2 p-3 rounded-lg border cursor-pointer ${form.sale_mode === value ? 'border-emerald-500 bg-emerald-50' : 'border-slate-200 hover:bg-slate-50'}`}>
+                    <input type="radio" name="sale_mode" className="mt-1" checked={form.sale_mode === value} onChange={() => set('sale_mode', value)} />
+                    <span><span className="block text-sm font-medium text-slate-800">{title}</span><span className="block text-xs text-slate-500">{hint}</span></span>
+                  </label>
+                ))}
+              </div>
+              {form.sale_mode === 'link' && (
+                <div>
+                  <label className={labelCls}>Link de pagamento</label>
+                  <input className={inputCls} value={form.checkout_url} onChange={e => set('checkout_url', e.target.value)} placeholder="https://pay.kiwify.com.br/..." />
+                  <p className="text-xs text-slate-500 mt-1">
+                    A IA manda este link quando a cliente decidir comprar. Se cada oferta tiver um link próprio, coloque nas ofertas abaixo. A IA nunca manda um link que não esteja aqui.
+                    Para a venda paga aparecer sozinha em Pedidos, ligue a plataforma em <b>Pedidos → Ligar à plataforma de pagamento</b>.
+                  </p>
+                </div>
+              )}
+            </div>
+
             <div className="sm:col-span-2">
               <div className="flex items-center justify-between mb-1">
                 <label className={labelCls}>Ofertas / kits</label>
-                <button type="button" onClick={() => set('offers', [...form.offers, { label: '', price: '' }])} className="text-xs font-medium text-emerald-700 hover:text-emerald-800 flex items-center gap-1"><Plus size={14} /> Adicionar</button>
+                <button type="button" onClick={() => set('offers', [...form.offers, { label: '', price: '', link: '' }])} className="text-xs font-medium text-emerald-700 hover:text-emerald-800 flex items-center gap-1"><Plus size={14} /> Adicionar</button>
               </div>
               {form.offers.length === 0 && <p className="text-xs text-slate-400">Nenhuma oferta.</p>}
               <div className="space-y-2">
                 {form.offers.map((o, i) => (
-                  <div key={i} className="grid grid-cols-[2fr_1fr_auto] gap-2">
+                  <div key={i} className={`grid gap-2 ${form.sale_mode === 'link' ? 'grid-cols-[2fr_1fr_2fr_auto]' : 'grid-cols-[2fr_1fr_auto]'}`}>
                     <input className={inputCls} placeholder="Ex: Kit 3 unidades" value={o.label} onChange={e => set('offers', form.offers.map((x, j) => j === i ? { ...x, label: e.target.value } : x))} />
                     <input className={inputCls} placeholder="R$" value={o.price} onChange={e => set('offers', form.offers.map((x, j) => j === i ? { ...x, price: e.target.value } : x))} />
+                    {form.sale_mode === 'link' && (
+                      <input className={inputCls} placeholder="Link desta oferta (opcional)" value={o.link} onChange={e => set('offers', form.offers.map((x, j) => j === i ? { ...x, link: e.target.value } : x))} />
+                    )}
                     <button type="button" onClick={() => set('offers', form.offers.filter((_, j) => j !== i))} className="p-2 text-slate-400 hover:text-rose-600"><X size={16} /></button>
                   </div>
                 ))}
@@ -323,7 +356,7 @@ export default function ProductsPage() {
             <Field label="Forma de pagamento" wide><input className={inputCls} value={form.payment_terms} onChange={e => set('payment_terms', e.target.value)} /></Field>
             <Field label="Regiões atendidas"><input className={inputCls} value={form.delivery_regions} onChange={e => set('delivery_regions', e.target.value)} placeholder="Ex: capitais do Sudeste" /></Field>
             <Field label="Prazo de entrega"><input className={inputCls} value={form.delivery_time} onChange={e => set('delivery_time', e.target.value)} placeholder="Ex: 1 a 3 dias úteis" /></Field>
-            <Field label="Cidades onde a Logzz entrega este produto" wide>
+            {form.sale_mode === 'entrega' && <Field label="Cidades onde a Logzz entrega este produto" wide>
               <textarea className={`${inputCls} h-28 font-mono`} value={form.delivery_cities} onChange={e => set('delivery_cities', e.target.value)}
                 placeholder={'Uma cidade por linha. Ex:\nSão Paulo - SP\nGuarulhos - SP\nRJ   (sozinho = estado inteiro)\n\nDeixe vazio se entrega em todo o Brasil.'} />
               <p className="text-xs text-slate-500 mt-1">
@@ -333,7 +366,7 @@ export default function ProductsPage() {
                   return `${cov.cities.length} cidade(s)${cov.states.length ? ` e ${cov.states.length} estado(s) inteiro(s)` : ''}. Quando a cliente passar o CEP, a IA confere nos Correios e, se a cidade não estiver aqui, avisa com gentileza que ainda não entregamos lá e o lead vai para "Perdido" no Kanban.`
                 })()}
               </p>
-            </Field>
+            </Field>}
             <Field label="Garantia"><input className={inputCls} value={form.warranty} onChange={e => set('warranty', e.target.value)} /></Field>
             <Field label="Disponibilidade"><input className={inputCls} value={form.availability} onChange={e => set('availability', e.target.value)} /></Field>
             <Field label="Políticas (troca, devolução, frete)" wide><textarea className={`${inputCls} h-16`} value={form.policies} onChange={e => set('policies', e.target.value)} /></Field>

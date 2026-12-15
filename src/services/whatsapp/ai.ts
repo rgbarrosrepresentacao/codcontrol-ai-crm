@@ -1,4 +1,4 @@
-import { LANGUAGE_GUARD, CONDUCT_GUARD, HUMAN_SALES_GUARD, ORDER_CLOSING_GUARD } from '@/lib/constants';
+import { LANGUAGE_GUARD, CONDUCT_GUARD, HUMAN_SALES_GUARD, ORDER_CLOSING_GUARD, LINK_CLOSING_GUARD } from '@/lib/constants';
 import { sanitizeClassifierTag } from '@/services/whatsapp/rules';
 import { chatCompletion } from '@/lib/openai-chat';
 
@@ -134,7 +134,8 @@ export class AIService {
         campaignPrompt: string = '',
         funnelContext: string = '',
         catalogueContext: string = '',
-        leadIntelligence: any = null
+        leadIntelligence: any = null,
+        options: { saleMode?: 'entrega' | 'link' } = {}
     ): Promise<string | null> {
         try {
             // Prepara o contexto do funil se existir
@@ -170,7 +171,7 @@ ${CONDUCT_GUARD}
 
 ${HUMAN_SALES_GUARD}
 
-${ORDER_CLOSING_GUARD}
+${options.saleMode === 'link' ? LINK_CLOSING_GUARD : ORDER_CLOSING_GUARD}
 
 - Mantenha o tom de voz e a personalidade definidos abaixo.
 

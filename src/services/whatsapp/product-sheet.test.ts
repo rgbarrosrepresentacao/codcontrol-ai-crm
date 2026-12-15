@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { formatProductSheet, isSheetActive, parseBRL, formatBRL, isPromoActive, todayBR, parseOptionList, matchesOption, type Product } from './product-sheet';
+import { formatProductSheet, isSheetActive, parseBRL, formatBRL, isPromoActive, todayBR, parseOptionList, matchesOption, checkoutLinks, saleModeOf, type Product } from './product-sheet';
 
 const base: Product = {
     id: 'p1', user_id: 'u1', campaign_id: 'c1',
@@ -128,5 +128,42 @@ describe('tamanhos e cores', () => {
         expect(matchesOption('Cor: AZUL', ['Preto', 'Nude'])).toBe(false);
         expect(matchesOption('Rosa Claro', ['Rosa claro'])).toBe(true);
         expect(matchesOption(null, ['P'])).toBe(false);
+    });
+});
+
+describe('venda por link', () => {
+    const linkProduct: Product = {
+        ...base,
+        sale_mode: 'link',
+        checkout_url: 'https://pay.kiwify.com.br/Geral',
+        offers: [{ label: 'Kit 2', price: 179.99, link: 'https://pay.kiwify.com.br/Kit2' }, { label: 'Kit 3', price: 239.99 }],
+        delivery_cities: 'São Luís - MA',
+        sizes: 'P, M',
+    };
+
+    it('mostra os links e não fala de entrega, CEP nem resumo', () => {
+        const s = formatProductSheet(linkProduct);
+        expect(s).toContain('COMO COMPRAR: pelo LINK DE PAGAMENTO');
+        expect(s).toMatch(/Kit 2 — R\$\s179,99 — link de pagamento: https:\/\/pay\.kiwify\.com\.br\/Kit2/);
+        expect(s).toContain('Link de pagamento (quando ela não escolher uma oferta específica): https://pay.kiwify.com.br/Geral');
+        expect(s).toContain('ANTES DE MANDAR O LINK');
+        expect(s).not.toContain('ENTREGA SÓ EM ALGUMAS CIDADES');
+        expect(s).not.toContain('Resumo do pedido');
+        expect(checkoutLinks(linkProduct)).toEqual(['https://pay.kiwify.com.br/Geral', 'https://pay.kiwify.com.br/Kit2']);
+        expect(saleModeOf(linkProduct)).toBe('link');
+    });
+
+    it('sem link cadastrado, a IA não manda link nenhum', () => {
+        const s = formatProductSheet({ ...linkProduct, checkout_url: null, offers: [] });
+        expect(s).toContain('NENHUM LINK CADASTRADO');
+    });
+
+    it('produto de entrega continua igual (link de oferta é ignorado)', () => {
+        const cod = { ...linkProduct, sale_mode: 'entrega' as const };
+        const s = formatProductSheet(cod);
+        expect(s).not.toContain('COMO COMPRAR');
+        expect(s).not.toContain('link de pagamento');
+        expect(s).toContain('ENTREGA SÓ EM ALGUMAS CIDADES');
+        expect(formatProductSheet({ ...base })).toBe(formatProductSheet({ ...base, sale_mode: null }));
     });
 });

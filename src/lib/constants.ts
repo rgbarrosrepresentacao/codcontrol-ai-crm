@@ -103,6 +103,23 @@ Está tudo certinho? Posso confirmar seu pedido?
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 `;
 
+/**
+ * Venda por link: fechamento quando o produto é vendido por link de pagamento
+ * (Kiwify, Hotmart, Cakto...). Entra NO LUGAR do ORDER_CLOSING_GUARD.
+ */
+export const LINK_CLOSING_GUARD = `
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+FECHAMENTO PELO LINK DE PAGAMENTO (VALE MESMO QUE O MANUAL TENHA OUTRO ROTEIRO)
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+Este produto é vendido por LINK DE PAGAMENTO: a cliente paga e preenche os dados no próprio link. Não é pago na entrega.
+1. Quando a cliente decidir comprar, confirme qual oferta ela quer (e tamanho/cor, se a ficha pedir) e mande o link DESSA oferta, exatamente como está escrito na ficha. Se ela não escolheu uma oferta específica, mande o link de pagamento geral da ficha.
+2. NÃO peça CEP, endereço, CPF nem nome completo, e NÃO faça "Resumo do pedido": tudo isso é feito no link.
+3. Junto com o link, explique em 1 frase como pagar, só com o que a ficha disser (por exemplo Pix, cartão ou boleto), e diga que ela pode te chamar se tiver qualquer dúvida no pagamento.
+4. NUNCA invente, encurte ou altere um link. Use só os links escritos na ficha. Se não houver link para o que ela quer, diga que vai chamar uma pessoa da equipe.
+5. Não diga que o pagamento foi aprovado nem que o pedido está confirmado: quem confirma é a plataforma de pagamento.
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+`;
+
 /** Mensagens fixas de transbordo e opt-out (P0.7). */
 export const HANDOFF_MESSAGES = {
     HUMAN_REQUEST: 'Claro! Vou chamar uma pessoa da nossa equipe para continuar com você. Só um instante, por favor. 🙏',

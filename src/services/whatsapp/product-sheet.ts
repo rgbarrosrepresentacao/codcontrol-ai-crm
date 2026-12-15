@@ -10,7 +10,10 @@ export type ProductStatus = 'teste' | 'vencedor' | 'pausado' | 'encerrado';
 export type PromoRule = 'negociacao' | 'anunciada';
 
 export interface QA { q: string; a: string }
-export interface Offer { label: string; price: number | null }
+export interface Offer { label: string; price: number | null; /** Venda por link: link de pagamento desta oferta. */ link?: string | null }
+
+/** Como o produto é vendido: entrega com pagamento na entrega (padrão) ou link de pagamento. */
+export type SaleMode = 'entrega' | 'link';
 
 export interface Product {
     id: string;
@@ -44,6 +47,8 @@ export interface Product {
     approved_arguments: string | null;
     approved_proofs: string | null;
     use_in_ai: boolean;
+    sale_mode?: SaleMode | null;
+    checkout_url?: string | null;
 }
 
 export const PRODUCT_STATUS_LABELS: Record<ProductStatus, string> = {
@@ -144,6 +149,16 @@ export function findOption(text: string | null | undefined, options: string[]): 
  * Só inclui o que foi preenchido. Campos vazios viram "não informado" apenas
  * nos itens críticos (preço, prazo, garantia), para a IA saber que deve confirmar.
  */
+export function saleModeOf(p: Pick<Product, 'sale_mode'> | null | undefined): SaleMode {
+    return p?.sale_mode === 'link' ? 'link' : 'entrega';
+}
+
+/** Links de pagamento cadastrados no produto (o geral e os das ofertas). */
+export function checkoutLinks(p: Pick<Product, 'checkout_url' | 'offers'> | null | undefined): string[] {
+    if (!p) return [];
+    return [p.checkout_url, ...(p.offers || []).map(o => o?.link)].map(l => clean(l)).filter((l): l is string => !!l);
+}
+
 export function formatProductSheet(p: Product, now: Date = new Date()): string {
     const lines: string[] = [];
     const add = (label: string, value: string | null | undefined) => {
@@ -154,6 +169,7 @@ export function formatProductSheet(p: Product, now: Date = new Date()): string {
         lines.push(`- ${label}: ${clean(value) || 'NÃO INFORMADO (diga que essa informação você não tem aqui agora; não invente)'}`);
     };
 
+    const byLink = saleModeOf(p) === 'link';
     lines.push('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
     lines.push(`FICHA OFICIAL DO PRODUTO: ${clean(p.name)}`);
     lines.push('Estes são os ÚNICOS fatos comerciais que você pode afirmar. Se algo não estiver aqui nem no manual, não invente.');
@@ -180,7 +196,7 @@ export function formatProductSheet(p: Product, now: Date = new Date()): string {
             lines.push(`- Preço promocional disponível${until}: ${promo}.`);
             lines.push('  COMO USAR: apresente SEMPRE o preço normal primeiro e não mencione a promoção de início.');
             lines.push('  Na PRIMEIRA reclamação de preço ou PRIMEIRO pedido de desconto ("tá caro", "achei caro", "faz mais barato?", "tem desconto?"), NÃO baixe ainda:');
-            lines.push('  acolha, mostre o valor com 1 ou 2 benefícios desta ficha ligados ao que ela contou, lembre que ela só paga quando receber');
+            lines.push(`  acolha, mostre o valor com 1 ou 2 benefícios desta ficha ligados ao que ela contou, ${byLink ? 'lembre que o pagamento é seguro, pelo link' : 'lembre que ela só paga quando receber'}`);
             lines.push('  e pergunte se, conseguindo uma condição especial, ela já fecha o pedido.');
             lines.push(`  Libere o ${promo} se ela insistir no preço ou pedir desconto de novo, se disser que fecha com a condição especial,`);
             lines.push('  ou se estiver desistindo da compra ("não tenho esse dinheiro", "vou deixar pra depois", "aí não dá").');
@@ -193,7 +209,8 @@ export function formatProductSheet(p: Product, now: Date = new Date()): string {
         lines.push('- Ofertas/kits disponíveis:');
         for (const o of offers) {
             const price = formatBRL(o.price);
-            lines.push(`  • ${clean(o.label)}${price ? ` — ${price}` : ''}`);
+            const link = byLink ? clean(o.link) : null;
+            lines.push(`  • ${clean(o.label)}${price ? ` — ${price}` : ''}${link ? ` — link de pagamento: ${link}` : ''}`);
         }
     }
 
@@ -208,13 +225,21 @@ export function formatProductSheet(p: Product, now: Date = new Date()): string {
     if (colors.length) lines.push(`- Cores disponíveis: ${colors.join(', ')}. Ofereça SOMENTE estas cores.`);
     if (sizes.length || colors.length) {
         const what = [sizes.length ? 'o tamanho' : '', colors.length ? 'a cor' : ''].filter(Boolean).join(' e ');
-        lines.push(`- NO PEDIDO: pergunte e confirme ${what} antes do resumo, e coloque no "Resumo do pedido".`);
+        lines.push(byLink
+            ? `- ANTES DE MANDAR O LINK: pergunte e confirme ${what}.`
+            : `- NO PEDIDO: pergunte e confirme ${what} antes do resumo, e coloque no "Resumo do pedido".`);
     }
 
+    if (byLink) {
+        lines.push('- COMO COMPRAR: pelo LINK DE PAGAMENTO (não é pago na entrega). A cliente paga e preenche os dados no próprio link.');
+        const general = clean(p.checkout_url);
+        if (general) lines.push(`- Link de pagamento${offers.some(o => clean(o.link)) ? ' (quando ela não escolher uma oferta específica)' : ''}: ${general}`);
+        if (!checkoutLinks(p).length) lines.push('- NENHUM LINK CADASTRADO: não mande link nenhum; se ela quiser comprar, diga que vai chamar uma pessoa da equipe.');
+    }
     critical('Forma de pagamento', p.payment_terms);
     add('Regiões atendidas', p.delivery_regions);
     const coverage = parseCoverageList(p.delivery_cities);
-    if (hasCoverageRestriction(coverage)) {
+    if (!byLink && hasCoverageRestriction(coverage)) {
         const names = [...coverage.states.map(uf => `${uf} (estado todo)`), ...coverage.cities.map(c => (c.uf ? `${c.city}/${c.uf}` : c.city))];
         const list = names.length <= 30 ? `: ${names.join(', ')}` : ' (lista grande cadastrada no sistema)';
         lines.push(`- ENTREGA SÓ EM ALGUMAS CIDADES${list}.`);
