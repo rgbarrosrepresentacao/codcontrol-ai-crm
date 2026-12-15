@@ -97,6 +97,7 @@ export async function POST(req: NextRequest) {
                 conversationId: conversationId || null,
                 value: parseFloat(value),
                 productName,
+                trigger: 'manual',
             })
             if (newFlow !== 'skipped') capiResult = { success: newFlow === 'sent' }
         }

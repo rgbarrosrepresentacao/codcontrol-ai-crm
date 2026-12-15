@@ -34,6 +34,7 @@ export async function GET() {
             cost_per_frustrated: settings.cost_per_frustrated,
             dataset_id: settings.dataset_id,
             send_purchase: settings.send_purchase,
+            purchase_moment: settings.purchase_moment,
             last_sync_at: settings.last_sync_at,
             last_sync_error: settings.last_sync_error,
         },
@@ -54,6 +55,7 @@ const schema = z.object({
     cost_per_frustrated: money.optional(),
     dataset_id: z.string().trim().regex(/^\d{5,25}$/, 'Número do conjunto de dados inválido').or(z.literal('')).optional(),
     send_purchase: z.boolean().optional(),
+    purchase_moment: z.enum(['pedido', 'entrega']).optional(),
     /** Chave própria da Meta. "" apaga e volta a usar a da API Oficial. */
     token: z.string().trim().max(1000)
         .refine(t => t === '' || /^[A-Za-z0-9_|-]{60,}$/.test(t), 'Isso não parece uma chave da Meta. A chave é um texto bem comprido (mais de 100 letras), que começa normalmente com "EAA". Não é o número da conta nem do Pixel.')
@@ -87,6 +89,7 @@ export async function POST(req: NextRequest) {
         cost_per_frustrated: input.cost_per_frustrated ?? current.cost_per_frustrated,
         dataset_id: datasetId,
         send_purchase: sendPurchase,
+        purchase_moment: input.purchase_moment ?? current.purchase_moment,
         updated_at: new Date().toISOString(),
     };
     if (input.token !== undefined) row.token_encrypted = input.token ? encrypt(input.token) : null;

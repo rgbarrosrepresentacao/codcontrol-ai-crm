@@ -11,6 +11,7 @@ import { getSupabaseAdmin } from '@/lib/supabase-admin';
 import { decrypt } from '@/lib/crypto';
 import { GRAPH_API_BASE } from '@/lib/meta-graph';
 import { spDay } from './profit';
+import { DEFAULT_PURCHASE_MOMENT, normalizePurchaseMoment, purchaseAllowed, type PurchaseMoment, type PurchaseTrigger } from './purchase-moment';
 
 const db = () => getSupabaseAdmin();
 
@@ -22,6 +23,8 @@ export interface AdsSettings {
     cost_per_frustrated: number;
     dataset_id: string | null;
     send_purchase: boolean;
+    /** Pedido com pagamento na entrega: avisa a Meta no pedido ou só na entrega. */
+    purchase_moment: PurchaseMoment;
     last_sync_at: string | null;
     last_sync_error: string | null;
 }
@@ -33,6 +36,7 @@ export const DEFAULT_ADS_SETTINGS: Omit<AdsSettings, 'user_id'> = {
     cost_per_frustrated: 0,
     dataset_id: null,
     send_purchase: false,
+    purchase_moment: DEFAULT_PURCHASE_MOMENT,
     last_sync_at: null,
     last_sync_error: null,
 };
@@ -47,6 +51,7 @@ export async function loadAdsSettings(userId: string): Promise<AdsSettings> {
         ad_account_ids: row.ad_account_ids || [],
         cost_per_delivered: Number(row.cost_per_delivered) || 0,
         cost_per_frustrated: Number(row.cost_per_frustrated) || 0,
+        purchase_moment: normalizePurchaseMoment(row.purchase_moment),
     };
 }
 
@@ -230,10 +235,13 @@ export async function sendPurchaseToMeta(p: {
     /** Venda fechada à mão no chat (crm_sales). */
     saleId?: string | null;
     eventId?: string;
+    /** De onde vem o aviso: pedido fechado pela IA, pedido entregue, venda paga por link ou venda fechada à mão. */
+    trigger: PurchaseTrigger;
 }): Promise<'sent' | 'skipped' | 'failed'> {
     try {
         const settings = await loadAdsSettings(p.userId);
         if (!settings.send_purchase || !settings.dataset_id) return 'skipped';
+        if (!purchaseAllowed(p.trigger, settings.purchase_moment)) return 'skipped';
         const { data: contact } = await db().from('contacts').select('origin_ad').eq('id', p.contactId).eq('user_id', p.userId).maybeSingle();
         const clid = (contact?.origin_ad as { ctwaClid?: string } | null)?.ctwaClid;
         if (!clid) return 'skipped';
@@ -295,10 +303,37 @@ export async function sendPurchaseToMeta(p: {
             response,
             sent_at: status === 'sent' ? new Date().toISOString() : null,
         });
-        console.log(`[ADS_PURCHASE] Pedido ${p.orderId}: aviso de venda à Meta ${status}${errorMessage ? ` (${errorMessage})` : ''}.`);
+        console.log(`[ADS_PURCHASE] Pedido ${p.orderId} (${p.trigger}): aviso de venda à Meta ${status}${errorMessage ? ` (${errorMessage})` : ''}.`);
         return status;
     } catch (err) {
         console.error('[ADS_PURCHASE] Falha ao avisar a venda:', err instanceof Error ? err.message : err);
+        return 'failed';
+    }
+}
+
+/**
+ * O pedido virou "Entregue" (aviso da Logzz, tela Pedidos ou Conectar Claude):
+ * se o dono escolheu avisar na entrega, avisa a Meta agora. Confere no banco
+ * que o pedido é da conta e está mesmo entregue. Cada pedido avisa uma vez só
+ * (mesmo código do aviso no pedido). Nunca lança erro.
+ */
+export async function sendDeliveredPurchase(userId: string, orderId: string): Promise<'sent' | 'skipped' | 'failed'> {
+    try {
+        const { data: order } = await db().from('orders')
+            .select('id, status, contact_id, conversation_id, total_price, product_name, sale_type')
+            .eq('id', orderId).eq('user_id', userId).maybeSingle();
+        if (!order || order.status !== 'entregue' || !order.contact_id || order.sale_type === 'link') return 'skipped';
+        return await sendPurchaseToMeta({
+            userId,
+            orderId: order.id,
+            contactId: order.contact_id,
+            conversationId: order.conversation_id || null,
+            value: order.total_price === null ? null : Number(order.total_price),
+            productName: order.product_name || null,
+            trigger: 'entrega',
+        });
+    } catch (err) {
+        console.error('[ADS_PURCHASE] Falha ao avisar a entrega:', err instanceof Error ? err.message : err);
         return 'failed';
     }
 }

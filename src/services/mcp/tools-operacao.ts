@@ -5,6 +5,7 @@
  * de API ou faz disparo em massa.
  */
 import { z } from 'zod';
+import { sendDeliveredPurchase } from '@/services/ads/meta-ads';
 import { getSupabaseAdmin } from '@/lib/supabase-admin';
 import { formatBRL } from '@/services/whatsapp/product-sheet';
 import { isInstanceOnline } from '@/lib/dashboard-metrics';
@@ -296,6 +297,7 @@ const atualizarPedido: McpTool = {
         }
         const { error } = await db().from('orders').update(patch).eq('id', order_id).eq('user_id', ctx.userId);
         if (error) throw new Error(error.message);
+        if (status === 'entregue' && order.status !== 'entregue') void sendDeliveredPurchase(ctx.userId, order_id);
         const what = [status ? `situação: ${ORDER_STATUS_LABEL[String(order.status)] || order.status} → ${ORDER_STATUS_LABEL[status]}` : '', observacao ? 'observação acrescentada' : ''].filter(Boolean).join(' | ');
         await McpConnectionService.audit(ctx, 'atualizar_pedido', order_id, `Pedido de ${String(order.customer_name || 'cliente')} (${String(order.product_name || 'produto')}) | ${what}`);
         return `✅ Pedido de ${String(order.customer_name || 'cliente')} atualizado — ${what}.`;

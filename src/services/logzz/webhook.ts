@@ -4,6 +4,7 @@
  * guarda o aviso e diz o que faria; nada muda nos pedidos.
  */
 import crypto from 'crypto';
+import { sendDeliveredPurchase } from '@/services/ads/meta-ads';
 import { getSupabaseAdmin } from '@/lib/supabase-admin';
 import { encrypt, decrypt } from '@/lib/crypto';
 import { attentionNote, extractLogzzFields, mapLogzzStatus, parseDeliveryDate, phoneTail, pickOrder, secondaryOf, shouldApply, STATUS_LABEL, type OrderLite, type OrderStatus } from './webhook-parse';
@@ -111,6 +112,8 @@ export async function processLogzzEvent(userId: string, payload: unknown, autoUp
         else {
             applied = true;
             result = `Pedido marcado como "${STATUS_LABEL[mapped]}".`;
+            // Pedido entregue: a Meta aprende com quem recebeu (se o dono escolheu avisar na entrega).
+            if (mapped === 'entregue') void sendDeliveredPurchase(userId, order.id);
         }
     }
     // Mesmo sem mudar a situação, liga o pedido ao da Logzz para os próximos avisos.

@@ -107,7 +107,7 @@ async function onPaid(userId: string, orderId: string, ev: PaymentEvent, contact
         const blocked = ['COMPRADOR', 'FECHADO', ...PROTECTED_TAGS].join(',');
         await db().from('contacts').update({ ai_tag: 'FECHADO' }).eq('id', contactId).eq('user_id', userId)
             .or(`ai_tag.is.null,ai_tag.not.in.(${blocked})`);
-        void sendPurchaseToMeta({ userId, orderId, contactId, conversationId: null, value: ev.amount, productName: ev.product });
+        void sendPurchaseToMeta({ userId, orderId, contactId, conversationId: null, value: ev.amount, productName: ev.product, trigger: 'pago' });
     }
     void notifyUser(userId, 'sale', salePush(orderId, ev.name, ev.product, formatBRL(ev.amount)));
     const { data: profile } = await db().from('profiles').select('notification_whatsapp, sale_notifications_enabled').eq('id', userId).maybeSingle();

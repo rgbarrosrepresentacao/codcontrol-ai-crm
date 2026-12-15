@@ -23,7 +23,7 @@ interface Report {
     settings: { ad_account_ids: string[]; last_sync_at: string | null; last_sync_error: string | null; send_purchase: boolean }
 }
 interface SettingsData {
-    settings: { ad_account_ids: string[]; cost_per_delivered: number; cost_per_frustrated: number; dataset_id: string | null; send_purchase: boolean; last_sync_at: string | null; last_sync_error: string | null }
+    settings: { ad_account_ids: string[]; cost_per_delivered: number; cost_per_frustrated: number; dataset_id: string | null; send_purchase: boolean; purchase_moment: 'pedido' | 'entrega'; last_sync_at: string | null; last_sync_error: string | null }
     token: { source: 'proprio' | 'whatsapp'; hasWaba: boolean; permissions: { name: string; why: string; ok: boolean }[] | null } | null
     accounts: { id: string; name: string; currency: string | null; status: number | null }[]
     accountsError: string | null
@@ -266,6 +266,7 @@ function SettingsCard({ onSaved }: { onSaved: () => void }) {
     const [frustrated, setFrustrated] = useState('')
     const [datasetId, setDatasetId] = useState('')
     const [sendPurchase, setSendPurchase] = useState(false)
+    const [purchaseMoment, setPurchaseMoment] = useState<'pedido' | 'entrega'>('entrega')
     const [token, setToken] = useState('')
     const [saving, setSaving] = useState(false)
 
@@ -279,6 +280,7 @@ function SettingsCard({ onSaved }: { onSaved: () => void }) {
         setFrustrated(moneyText(d.settings.cost_per_frustrated))
         setDatasetId(d.settings.dataset_id || '')
         setSendPurchase(d.settings.send_purchase)
+        setPurchaseMoment(d.settings.purchase_moment === 'pedido' ? 'pedido' : 'entrega')
     }, [])
     useEffect(() => { load() }, [load])
 
@@ -292,6 +294,7 @@ function SettingsCard({ onSaved }: { onSaved: () => void }) {
                 cost_per_frustrated: toNumber(frustrated),
                 dataset_id: datasetId.trim(),
                 send_purchase: sendPurchase,
+                purchase_moment: purchaseMoment,
             }
             if (token.trim()) body.token = token.trim()
             const res = await fetch('/api/ads/settings', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
@@ -368,7 +371,7 @@ function SettingsCard({ onSaved }: { onSaved: () => void }) {
             <div>
                 <h2 className="font-semibold text-slate-900">3. Avisar a Meta das vendas (Pixel)</h2>
                 <p className="text-sm text-slate-500 mt-0.5">
-                    Quando a IA fecha uma venda de cliente que veio de anúncio, o CRM avisa a Meta. Assim o Facebook aprende quem compra e procura mais gente parecida.
+                    Quando sai uma venda de cliente que veio de anúncio, o CRM avisa a Meta. Assim o Facebook aprende quem compra e procura mais gente parecida.
                 </p>
                 <div className="mt-3 flex flex-col sm:flex-row gap-3 sm:items-end max-w-xl">
                     <label className="text-sm text-slate-700 flex-1">Número do conjunto de dados (Pixel)
@@ -382,6 +385,24 @@ function SettingsCard({ onSaved }: { onSaved: () => void }) {
                 {data.token && !data.token.hasWaba && (
                     <p className="text-xs text-amber-700 mt-2">O aviso só funciona com a API Oficial do WhatsApp conectada.</p>
                 )}
+                <fieldset className="mt-3 max-w-xl">
+                    <legend className="text-sm font-medium text-slate-700">Quando avisar a venda (pedido com pagamento na entrega)</legend>
+                    <label className="flex items-start gap-2 text-sm text-slate-700 mt-1.5">
+                        <input type="radio" name="purchase-moment" className="mt-0.5" checked={purchaseMoment === 'entrega'} onChange={() => setPurchaseMoment('entrega')} />
+                        <span><b>Quando o pedido for entregue</b> (recomendado)
+                            <span className="block text-slate-500">A Meta só fica sabendo de quem recebeu e pagou. Ela aprende a procurar gente que não frustra.</span>
+                        </span>
+                    </label>
+                    <label className="flex items-start gap-2 text-sm text-slate-700 mt-1.5">
+                        <input type="radio" name="purchase-moment" className="mt-0.5" checked={purchaseMoment === 'pedido'} onChange={() => setPurchaseMoment('pedido')} />
+                        <span><b>Quando o pedido for feito</b>
+                            <span className="block text-slate-500">A Meta aprende mais rápido, mas conta também quem frustra ou recusa.</span>
+                        </span>
+                    </label>
+                    <p className="text-xs text-slate-500 mt-1.5">
+                        O pedido vira entregue pelo aviso da Logzz ou quando você muda a situação em Pedidos. Venda paga por link (Kiwify, Hotmart...) avisa sempre na hora do pagamento.
+                    </p>
+                </fieldset>
                 <PurchaseCheckBox onChanged={load} />
             </div>
 

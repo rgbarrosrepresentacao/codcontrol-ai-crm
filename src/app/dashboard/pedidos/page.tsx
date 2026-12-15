@@ -119,6 +119,10 @@ export default function OrdersPage() {
       toast.error('Não foi possível mudar o status: ' + error.message)
     } else {
       toast.success(`Pedido marcado como "${statusInfo(status).label}"`)
+      // Entregue: o servidor avisa a Meta (se você escolheu avisar na entrega, em Lucro).
+      if (status === 'entregue' && prev !== 'entregue') {
+        fetch('/api/ads/delivered', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ orderId: o.id }) }).catch(() => {})
+      }
     }
   }
 
