@@ -67,6 +67,44 @@ export class AIService {
     }
 
     /**
+     * CEP pelo endereço falado: separa cidade, estado, bairro, rua e número do que a
+     * cliente disse (ela não sabe o CEP). Só as últimas mensagens; nunca inventa.
+     */
+    static async extractSpokenAddress(messages: { role: string; content: string }[], openaiKey: string): Promise<{ rua: string | null; numero: string | null; bairro: string | null; cidade: string | null; uf: string | null } | null> {
+        try {
+            const conversationText = messages.slice(-8).map(m => `${m.role === 'assistant' ? 'Atendente' : 'Cliente'}: ${String(m.content || '').slice(0, 600)}`).join('\n');
+            const response = await chatCompletion(openaiKey, {
+                messages: [
+                    {
+                        role: 'system',
+                        content: `Você lê o endereço de ENTREGA que a cliente falou (às vezes é transcrição de áudio, com erros de fala).
+Retorne APENAS um JSON com: rua, numero, bairro, cidade, uf.
+- Use null quando o dado não aparecer. NUNCA invente rua, bairro ou cidade.
+- rua: o nome da rua como ela disse, com o tipo (ex.: "Rua 20", "Avenida São João", "Travessa Vinte").
+- uf: sigla do estado (ex.: "MA"). Deduza pela cidade só se tiver certeza; senão null.
+- Se ela disse que o endereço é de outra pessoa (mãe, trabalho), use esse endereço.
+- Se ela corrigiu o endereço, use o mais recente.`,
+                    },
+                    { role: 'user', content: conversationText },
+                ],
+                temperature: 0, json: true,
+            }, 10000);
+            await AIService.handleResponseStatus(response);
+            const data = await response.json();
+            const content = data.choices?.[0]?.message?.content;
+            if (!content) return null;
+            const parsed = JSON.parse(String(content).replace(/```json/g, '').replace(/```/g, '').trim());
+            const s = (v: unknown) => (typeof v === 'string' || typeof v === 'number') && String(v).trim() && String(v).trim().toLowerCase() !== 'null' ? String(v).trim() : null;
+            return { rua: s(parsed.rua), numero: s(parsed.numero), bairro: s(parsed.bairro), cidade: s(parsed.cidade), uf: s(parsed.uf)?.toUpperCase() || null };
+        } catch (err: unknown) {
+            const msg = err instanceof Error ? err.message : String(err);
+            if (msg === 'OPENAI_QUOTA_EXCEEDED' || msg === 'OPENAI_INVALID_KEY') throw err;
+            console.warn('[AIService] Leitura do endereço falado falhou:', msg);
+            return null;
+        }
+    }
+
+    /**
      * Classifica o contato baseado nas últimas mensagens
      */
     static async classifyContact(messages: any[], openaiKey: string): Promise<AiTag | null> {

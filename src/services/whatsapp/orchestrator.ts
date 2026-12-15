@@ -18,7 +18,8 @@ import { parseOptionList, formatBRL } from '@/services/whatsapp/product-sheet';
 import { notifyUser } from '@/services/push/push';
 import { messagePush, handoffPush, salePush } from '@/services/push/push-content';
 import { parseCoverageList, isCovered, extractCep, buildCepContext, hasCoverageRestriction } from '@/services/logistics/coverage';
-import { lookupCep } from '@/services/logistics/cep';
+import { lookupCep, searchCepByAddress } from '@/services/logistics/cep';
+import { mentionsAddress, pickCep, shouldLookupAddress, spokenAddressContext, storedLookupValid } from '@/services/logistics/spoken-address';
 import { resolveAiKey, creditGate } from '@/services/ai-credits/wallet';
 import {
     normalizeOrderData, missingOrderFields, claimsOrderConfirmed, addressMismatchWarning, detectPromo,
@@ -750,10 +751,60 @@ async function handleWebhookLogic(body: any, correlationId: string, isRetry: boo
             .slice(0, 12)
             .map(m => extractCep(m.content))
             .find(Boolean) || null;
+        // ── CEP PELO ENDEREÇO FALADO ──
+        // Cliente sem CEP (não sabe ou não sabe escrever): fala cidade, bairro e rua; o CRM
+        // procura nos Correios e guarda o CEP achado na cliente. Nunca trava o atendimento.
+        let cepToCheck = recentCep;
+        let spokenCep: string | null = null;
+        if (!recentCep && !wasBuyerAtStart && saleMode !== 'link') {
+            const stored = storedLookupValid(contact.address_lookup);
+            if (stored && !mentionsAddress(textMessage)) {
+                cepToCheck = stored.cep.replace(/\D/g, '');
+                spokenCep = cepToCheck;
+                customLeadContext += `\n${spokenAddressContext({ status: 'stored', address: stored })}`;
+            } else if (shouldLookupAddress({
+                deliverySale: true,
+                alreadyBuyer: false,
+                typedCep: false,
+                lastUserMessage: textMessage,
+                lastAssistantMessages: formattedHistory.filter(m => m.role === 'assistant').slice(-2).map(m => m.content),
+            })) {
+                try {
+                    const spoken = await AIService.extractSpokenAddress(formattedHistory, profile.openai_api_key);
+                    let note = '';
+                    if (!spoken || (!spoken.rua && !spoken.cidade && !spoken.bairro)) {
+                        note = '';
+                    } else if (!spoken.cidade || !spoken.uf) {
+                        note = spokenAddressContext({ status: 'no_city' });
+                    } else if (!spoken.rua) {
+                        note = spokenAddressContext({ status: 'no_street' });
+                    } else {
+                        const rows = await searchCepByAddress(spoken.uf, spoken.cidade, spoken.rua);
+                        if (rows) {
+                            const pick = pickCep(rows, spoken);
+                            note = spokenAddressContext(pick);
+                            if (pick.status === 'found') {
+                                cepToCheck = pick.address.cep.replace(/\D/g, '');
+                                spokenCep = cepToCheck;
+                                const saved = { ...pick.address, at: new Date().toISOString() };
+                                const { error: saveErr } = await supabase.from('contacts').update({ address_lookup: saved }).eq('id', contact.id);
+                                if (saveErr) console.warn(`[CEP_FALADO] [${correlationId}] Não consegui guardar o CEP achado:`, saveErr.message);
+                                contact.address_lookup = saved;
+                            }
+                            console.log(`[CEP_FALADO] [${correlationId}] ${pick.status}${pick.status === 'found' ? ` cep=${pick.address.cep}` : pick.status === 'ambiguous' ? ` perguntar=${pick.ask}` : ''} | ${rows.length} resultado(s) | cidade=${spoken.cidade}/${spoken.uf}`);
+                        }
+                    }
+                    if (note) customLeadContext += `\n${note}`;
+                } catch (spokenErr: unknown) {
+                    console.warn(`[CEP_FALADO] [${correlationId}] Busca pelo endereço falhou:`, spokenErr instanceof Error ? spokenErr.message : spokenErr);
+                }
+            }
+        }
+
         // Quem já tem pedido registrado não precisa conferir o endereço de novo.
-        if (recentCep && !wasBuyerAtStart && saleMode !== 'link') {
+        if (cepToCheck && !wasBuyerAtStart && saleMode !== 'link') {
             try {
-                const lookup = await lookupCep(recentCep);
+                const lookup = await lookupCep(cepToCheck);
                 const covered = lookup.status === 'ok' ? isCovered(coverageList, lookup.address.city, lookup.address.uf) : null;
                 cepCovered = lookup.status === 'ok' && covered !== false;
                 const cepContext = buildCepContext(lookup, covered, coverageList);
@@ -880,7 +931,10 @@ async function handleWebhookLogic(body: any, correlationId: string, isRetry: boo
                     void notifyUser(profile.id, 'sale', salePush(saved.id, order.nome, [order.produto, order.variacao].filter(Boolean).join(' — ') || null, formatBRL(order.valor_total) || null));
                     try {
                         if (profile.sale_notifications_enabled && profile.notification_whatsapp) {
-                            const text = formatSaleNotification(order, phone, usedPromo, ORDERS_PAGE_URL);
+                            let text = formatSaleNotification(order, phone, usedPromo, ORDERS_PAGE_URL);
+                            if (spokenCep && (order.cep || '').replace(/\D/g, '') === spokenCep) {
+                                text += '\n\n📍 *CEP achado pelo endereço que a cliente falou* (ela não sabia o CEP). Confira o endereço antes de lançar na Logzz.';
+                            }
                             const sent = await NotificationService.sendSaleNotification(alertChannel, text, profile.notification_whatsapp);
                             await OrderService.setNotificationStatus(saved.id, sent ? 'enviado' : 'falhou');
                         } else {
