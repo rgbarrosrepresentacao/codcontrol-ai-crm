@@ -1,0 +1,63 @@
+import { describe, expect, it } from 'vitest';
+import { ASK_OWNER_CONTEXT, ownerCallFrom, ownerCallText, recentlyAsked, saysWillAskTeam, saysWillCallPerson } from './ask-owner';
+
+const none = { alert: null, handoff: null };
+
+describe('quando avisar o dono', () => {
+    it('marcador de pergunta → perguntar', () => {
+        expect(ownerCallFrom({ alert: 'se o macaquinho tira as alças', handoff: null }, 'Vou perguntar para a equipe 😊'))
+            .toEqual({ kind: 'perguntar', reason: 'se o macaquinho tira as alças' });
+    });
+
+    it('marcador de chamar pessoa → chamar (vence perguntar)', () => {
+        expect(ownerCallFrom({ alert: 'x', handoff: 'cliente irritada' }, 'Vou chamar uma pessoa')).toEqual({ kind: 'chamar', reason: 'cliente irritada' });
+    });
+
+    it('rede de segurança: a IA prometeu e esqueceu o marcador', () => {
+        expect(ownerCallFrom(none, 'Entendo! Vou chamar uma pessoa da equipe para te ajudar.')?.kind).toBe('chamar');
+        expect(ownerCallFrom(none, 'Boa pergunta! Vou confirmar com a equipe e eles te respondem aqui.')?.kind).toBe('perguntar');
+        expect(ownerCallFrom(none, 'A equipe vai te responder por aqui rapidinho!')?.kind).toBe('perguntar');
+    });
+
+    it('resposta normal não avisa ninguém', () => {
+        for (const r of ['O kit com 2 sai por R$ 179,99 😊', 'Você paga só quando receber!', 'Pode me passar o CEP?', 'Quer ver as fotos? Vou te mandar agora']) {
+            expect(ownerCallFrom(none, r), r).toBeNull();
+        }
+        expect(saysWillCallPerson('você pode chamar uma pessoa se quiser')).toBe(false);
+        expect(saysWillAskTeam('nossa equipe é muito atenciosa')).toBe(false);
+    });
+});
+
+describe('não avisar duas vezes', () => {
+    it('pergunta: 1 aviso por cliente a cada 2 horas; chamar pessoa sempre avisa', () => {
+        const t0 = Date.UTC(2026, 11, 15, 12);
+        expect(recentlyAsked('c-1', 'perguntar', t0)).toBe(false);
+        expect(recentlyAsked('c-1', 'perguntar', t0 + 30 * 60_000)).toBe(true);
+        expect(recentlyAsked('c-2', 'perguntar', t0 + 30 * 60_000)).toBe(false);
+        expect(recentlyAsked('c-1', 'perguntar', t0 + 3 * 3_600_000)).toBe(false);
+        expect(recentlyAsked('c-1', 'chamar', t0)).toBe(false);
+        expect(recentlyAsked('c-1', 'chamar', t0 + 1000)).toBe(false);
+    });
+});
+
+describe('textos', () => {
+    it('aviso da pergunta tem a dúvida, o link e a dica da ficha', () => {
+        const t = ownerCallText({ kind: 'perguntar', reason: 'se tira as alças', name: 'Michele', phone: '5598900000000', question: 'Esse macaquinho tira as alças?', chatUrl: 'https://x/chat' });
+        expect(t).toContain('A IA não soube responder');
+        expect(t).toContain('"Esse macaquinho tira as alças?"');
+        expect(t).toContain('Perguntas frequentes');
+        expect(t).toContain('https://x/chat');
+    });
+
+    it('aviso de chamar pessoa diz que a IA parou', () => {
+        const t = ownerCallText({ kind: 'chamar', reason: 'reclamação', name: null, phone: '55', question: '', chatUrl: null });
+        expect(t).toContain('A IA parou de responder');
+        expect(t).not.toContain('Ela disse');
+    });
+
+    it('a IA sabe que nunca deve inventar', () => {
+        expect(ASK_OWNER_CONTEXT).toContain('[AVISAR_DONO:');
+        expect(ASK_OWNER_CONTEXT).toContain('[CHAMAR_PESSOA:');
+        expect(ASK_OWNER_CONTEXT).toContain('Nunca invente');
+    });
+});

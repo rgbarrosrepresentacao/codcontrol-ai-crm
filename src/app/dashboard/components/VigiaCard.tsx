@@ -13,6 +13,7 @@ interface Settings {
   ad_alert_on: boolean
   ad_spend_limit: number
   ad_conversation_limit: number
+  ask_owner_on: boolean
   last_run_at: string | null
 }
 interface Overview {
@@ -33,6 +34,7 @@ interface Form {
   adAlertOn: boolean
   adSpendLimit: string
   adConversationLimit: string
+  askOwnerOn: boolean
 }
 
 const LABEL: Record<AlertKind, string> = {
@@ -73,6 +75,7 @@ const toForm = (s: Settings): Form => ({
   adAlertOn: s.ad_alert_on,
   adSpendLimit: String(s.ad_spend_limit),
   adConversationLimit: String(s.ad_conversation_limit),
+  askOwnerOn: s.ask_owner_on !== false,
 })
 
 /** Página "Vigia e avisos": o CodControl avisa quando algo quebra e manda o resumo de ontem. */
@@ -124,6 +127,7 @@ export function VigiaCard({ standalone = false }: { standalone?: boolean }) {
         adAlertOn: form.adAlertOn,
         adSpendLimit: Number(form.adSpendLimit.replace(',', '.')),
         adConversationLimit: Number(form.adConversationLimit),
+        askOwnerOn: form.askOwnerOn,
       }
       const res = await fetch('/api/vigia', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
       const d = await res.json().catch(() => ({}))
@@ -265,6 +269,22 @@ export function VigiaCard({ standalone = false }: { standalone?: boolean }) {
                 </span>
                 <span className="block text-xs text-slate-500 mt-1">
                   Cada problema é avisado uma vez só, e você recebe outro aviso quando ele resolver. Lembretes de trabalho (pedido, anúncio, cadastro) só das 8h às 21h.
+                </span>
+              </span>
+            </label>
+          </div>
+
+          <div className={cn('rounded-lg border p-3', form.askOwnerOn ? 'border-emerald-200 bg-emerald-50/40' : 'border-slate-200')}>
+            <label className="flex items-start gap-2 text-sm">
+              <input type="checkbox" className="mt-0.5" checked={form.askOwnerOn} onChange={e => change({ askOwnerOn: e.target.checked })} />
+              <span>
+                <span className="font-medium text-slate-800">Avisar quando a IA não souber responder</span>
+                <span className="block text-slate-500">
+                  Se a cliente perguntar algo que não está na ficha, pedir uma foto que não está cadastrada ou fizer um pedido especial, a IA diz que vai
+                  perguntar para a equipe, continua vendendo e você recebe a pergunta com o link da conversa. Coloque a resposta na ficha do produto e a IA passa a saber.
+                </span>
+                <span className="block text-xs text-slate-500 mt-1">
+                  No máximo 1 aviso por cliente a cada 2 horas. Se a cliente estiver irritada ou reclamando, a IA chama você e para de responder nessa conversa (isso acontece mesmo com esta opção desligada).
                 </span>
               </span>
             </label>

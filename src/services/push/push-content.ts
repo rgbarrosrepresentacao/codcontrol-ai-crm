@@ -32,6 +32,11 @@ export function handoffPush(contactId: string, contactName: string | null, phone
     return { title: `⚠️ ${title}`, body: `${contactName?.trim() || phone} — a IA foi pausada nesta conversa.`, url: chatPath(contactId), tag: `chat-${contactId}` };
 }
 
+/** A IA não soube responder e perguntou ao dono (ela continua atendendo). */
+export function questionPush(contactId: string, contactName: string | null, phone: string, reason: string): PushPayload {
+    return { title: '❓ A IA não soube responder', body: `${contactName?.trim() || phone} — ${reason}`.slice(0, 160), url: chatPath(contactId), tag: `chat-${contactId}` };
+}
+
 /** Venda fechada pela IA. */
 export function salePush(orderId: string, customerName: string | null, product: string | null, valueText: string | null): PushPayload {
     const parts = [customerName?.trim() || 'Cliente', product?.trim() || null, valueText || null].filter(Boolean);

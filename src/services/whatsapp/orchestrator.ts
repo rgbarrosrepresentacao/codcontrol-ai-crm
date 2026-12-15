@@ -16,7 +16,8 @@ import { HANDOFF_MESSAGES } from '@/lib/constants';
 import { ProductService } from '@/services/whatsapp/products';
 import { parseOptionList, formatBRL } from '@/services/whatsapp/product-sheet';
 import { notifyUser } from '@/services/push/push';
-import { messagePush, handoffPush, salePush } from '@/services/push/push-content';
+import { messagePush, handoffPush, salePush, questionPush } from '@/services/push/push-content';
+import { ASK_OWNER_CONTEXT, ownerCallFrom, ownerCallText, recentlyAsked } from '@/services/whatsapp/ask-owner';
 import { parseCoverageList, isCovered, extractCep, buildCepContext, hasCoverageRestriction } from '@/services/logistics/coverage';
 import { lookupCep, searchCepByAddress } from '@/services/logistics/cep';
 import { mentionsAddress, pickCep, shouldLookupAddress, spokenAddressContext, storedLookupValid } from '@/services/logistics/spoken-address';
@@ -981,6 +982,15 @@ async function handleWebhookLogic(body: any, correlationId: string, isRetry: boo
         // Cliente com pedido na entrega falando dele: "pedido confirmado" é verdade, não é erro.
         const deliveryTopic = !!deliveryOrder && confirmState === 'none';
 
+        // A IA chama o dono quando não sabe responder (conversa de venda; a de entrega tem regras próprias).
+        // Ligado por padrão; o dono desliga em "Vigia e avisos". Erro ao ler a configuração = desligado.
+        let askOwnerOn = false;
+        if (!deliveryOrder) {
+            const { data: watchRow, error: watchErr } = await supabase.from('owner_watch_settings').select('ask_owner_on').eq('user_id', profile.id).maybeSingle();
+            askOwnerOn = !watchErr && watchRow?.ask_owner_on !== false;
+            if (askOwnerOn) customLeadContext += `\n${ASK_OWNER_CONTEXT}`;
+        }
+
         // ── RESPOSTA EM DOBRO ──
         // Se a cliente mandou outra mensagem enquanto esta era processada, quem responde é
         // o processamento da mensagem nova (com tudo junto). Esta resposta é cancelada.
@@ -1255,6 +1265,35 @@ async function handleWebhookLogic(body: any, correlationId: string, isRetry: boo
 
         if (mediaItem) {
             await KnowledgeService.sendMedia(instance.id, remoteJid, mediaItem, profile.id, conversationId, contact.id);
+        }
+
+        // Conversa de venda: a IA não soube responder (avisa o dono e continua) ou chamou uma
+        // pessoa (avisa o dono e pausa). Nunca trava o atendimento.
+        if (!deliveryOrder) {
+            const call = ownerCallFrom(deliveryMarks, reply);
+            if (call && (call.kind === 'chamar' || askOwnerOn)) {
+                try {
+                    const customerName = contact.name || body.data?.pushName || null;
+                    if (call.kind === 'chamar') {
+                        await supabase.from('contacts').update({ ai_tag: 'HUMANO', is_funnel_active: false, funnel_status: 'TRANSBORDADO' })
+                            .eq('id', contact.id).or('ai_tag.is.null,ai_tag.not.in.(OPT_OUT,PEDIDO_FECHADO)');
+                    }
+                    if (!recentlyAsked(contact.id, call.kind)) {
+                        void notifyUser(profile.id, 'message', call.kind === 'chamar'
+                            ? handoffPush(contact.id, customerName, phone, 'A IA chamou você numa conversa')
+                            : questionPush(contact.id, customerName, phone, call.reason));
+                        let sentWa = false;
+                        if (profile.notification_whatsapp) {
+                            sentWa = await NotificationService.sendSaleNotification(alertChannel, ownerCallText({
+                                kind: call.kind, reason: call.reason, name: customerName, phone, question: textMessage, chatUrl: chatPageUrl(contact.id),
+                            }), profile.notification_whatsapp, call.kind === 'chamar' ? 'IA chamou o dono' : 'IA perguntou ao dono');
+                        }
+                        console.log(`[ASK_OWNER] [${correlationId}] ${call.kind === 'chamar' ? 'Chamou uma pessoa (IA pausada)' : 'Perguntou ao dono'} | motivo=${call.reason} | aviso no WhatsApp=${sentWa}`);
+                    }
+                } catch (askErr: unknown) {
+                    console.warn(`[ASK_OWNER] [${correlationId}] Falha ao avisar o dono:`, askErr instanceof Error ? askErr.message : askErr);
+                }
+            }
         }
 
         // Pedido na entrega: remarcar, endereço ou pagamento → aviso ao dono; cancelar ou
