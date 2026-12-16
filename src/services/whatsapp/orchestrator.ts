@@ -1525,8 +1525,9 @@ async function handleWebhookLogic(body: any, correlationId: string, isRetry: boo
                         );
                         const duration = Date.now() - start;
                         console.log(`[AI_PERF] [OPENAI_LATENCY] [${correlationId}] analyzeIntelligence completou em ${duration}ms`);
-                        if (intel) {
-                            await supabase.from('contacts').update({ lead_intelligence: intel }).eq('id', contact.id);
+                        // Ficha nova (não a antiga devolvida em caso de falha): guarda a hora, que aparece no resumo do chat.
+                        if (intel && intel !== contact.lead_intelligence) {
+                            await supabase.from('contacts').update({ lead_intelligence: { ...intel, updated_at: new Date().toISOString() } }).eq('id', contact.id);
                         }
                     } catch (intelErr: any) {
                         console.error(`[AI_SECONDARY_FAILED] [${correlationId}] analyzeIntelligence falhou:`, intelErr.message || intelErr);

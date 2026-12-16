@@ -11,6 +11,8 @@ import MessageBubble from '@/components/chat/MessageBubble'
 import ChatHeader from '@/components/chat/ChatHeader'
 import ConversationList from '@/components/chat/ConversationList'
 import LeadPanel from '@/components/chat/LeadPanel'
+import LeadSummaryBar from '@/components/chat/LeadSummaryBar'
+import type { LeadIntelligence } from '@/components/chat/lead-summary'
 import QuickRepliesManager from '@/components/chat/QuickRepliesManager'
 
 // ─── Types ──────────────────────────────────────────────────────────────────
@@ -26,6 +28,7 @@ export interface Contact {
     status: string | null
     notes: string | null
     profile_picture: string | null
+    lead_intelligence?: LeadIntelligence | null
     campaigns?: { name: string }
 }
 
@@ -61,7 +64,7 @@ const CONV_SELECT = `
   id, contact_id, last_message, last_message_at, status, instance_id, unread_count,
   contact:contacts(
     id, name, push_name, phone, whatsapp_id, ai_tag, 
-    active_campaign_id, status, notes, last_message_at, profile_picture,
+    active_campaign_id, status, notes, last_message_at, profile_picture, lead_intelligence,
     campaigns:campaigns(name)
   )
 `
@@ -596,6 +599,8 @@ function ChatContent() {
                             onToggleQuickReplies={() => setQuickRepliesOpen(o => !o)}
                             leadPanelOpen={leadPanelOpen}
                         />
+
+                        <LeadSummaryBar intelligence={selected.contact.lead_intelligence} />
 
                         {/* Messages area */}
                         <div
