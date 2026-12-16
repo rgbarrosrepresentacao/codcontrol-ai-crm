@@ -30,6 +30,7 @@ import {
     summaryRetryInstruction, missingDataQuestion, lastOrderSummary, summaryFacts, variationComplete,
     FALSE_CONFIRMATION_INSTRUCTION, type OrderGateResult, type ConfirmationState,
 } from '@/services/orders/order-data';
+import { detectCrisis, crisisContext, crisisAlertText, crisisAlertedRecently, type CrisisHit } from '@/services/whatsapp/crisis';
 import { OrderService, ORDERS_PAGE_URL, chatPageUrl } from '@/services/orders/orders';
 import { sendPurchaseToMeta } from '@/services/ads/meta-ads';
 import { afterDeliveryReply, deliveryChatContext, findDeliveryOrder, findRecentOrder, recentOrderContext, takeDeliveryMarkers } from '@/services/delivery/delivery-chat';
@@ -270,6 +271,33 @@ async function handleWebhookLogic(body: any, correlationId: string, isRetry: boo
             contact.audio_preference = audioAskedNow;
         }
         const audioPreference: AudioPreference | null = contact.audio_preference === 'audio' || contact.audio_preference === 'texto' ? contact.audio_preference : null;
+
+        // Detector de crise: Procon, Reclame Aqui, advogado, polícia (sempre) ou golpe, dinheiro de
+        // volta (de quem já tem pedido) → o dono é avisado na hora; a IA responde uma vez com calma e pausa.
+        let crisis: CrisisHit | null = null;
+        if (detectCrisis(textMessage, { hasOrder: true })) {
+            try {
+                const { data: anyOrder } = await supabase.from('orders').select('id')
+                    .eq('user_id', profile.id).eq('contact_id', contact.id).neq('status', 'cancelado').limit(1);
+                const hasOrder = !!anyOrder?.length;
+                crisis = detectCrisis(textMessage, { hasOrder });
+                if (crisis) {
+                    const aiWillAnswer = !GuardService.shouldPauseAI(contact.ai_tag);
+                    console.log(`[CRISIS] [${correlationIdFinal}] ${crisis.reason} | tem pedido=${hasOrder} | IA responde=${aiWillAnswer}`);
+                    if (!crisisAlertedRecently(contact.id)) {
+                        const customerName = contact.name || body.data?.pushName || null;
+                        void notifyUser(profile.id, 'message', handoffPush(contact.id, customerName, phone, `Alerta de crise: ${crisis.reason}`));
+                        if (profile.notification_whatsapp) {
+                            await NotificationService.sendSaleNotification(alertChannel, crisisAlertText({
+                                hit: crisis, name: customerName, phone, message: textMessage, hasOrder, aiWillAnswer, chatUrl: chatPageUrl(contact.id),
+                            }), profile.notification_whatsapp, 'Alerta de crise');
+                        }
+                    }
+                }
+            } catch (crisisErr: unknown) {
+                console.warn(`[CRISIS] [${correlationIdFinal}] Falha no aviso de crise:`, crisisErr instanceof Error ? crisisErr.message : crisisErr);
+            }
+        }
 
         let conversationId: string | null = null;
         console.log(`[CONVERSATION_UPSERT] [${correlationIdFinal}] Tentando upsert de conversa para o contato ${contact.id}`);
@@ -1002,6 +1030,7 @@ async function handleWebhookLogic(body: any, correlationId: string, isRetry: boo
             askOwnerOn = !watchErr && watchRow?.ask_owner_on !== false;
             if (askOwnerOn) customLeadContext += `\n${ASK_OWNER_CONTEXT}`;
         }
+        if (crisis) customLeadContext += `\n${crisisContext(crisis)}`;
 
         // ── RESPOSTA EM DOBRO ──
         // Se a cliente mandou outra mensagem enquanto esta era processada, quem responde é
@@ -1278,6 +1307,13 @@ async function handleWebhookLogic(body: any, correlationId: string, isRetry: boo
         // Cancelada antes de sair: a resposta da mensagem nova cuida de tudo (foto, avisos, etiquetas).
         if (!sent) return;
 
+        // Crise: depois desta resposta calma, uma pessoa assume (o dono já foi avisado).
+        if (crisis) {
+            const { error: pauseErr } = await supabase.from('contacts').update({ ai_tag: 'HUMANO', is_funnel_active: false, funnel_status: 'TRANSBORDADO' })
+                .eq('id', contact.id).or('ai_tag.is.null,ai_tag.not.in.(OPT_OUT,PEDIDO_FECHADO)');
+            console.log(`[CRISIS] [${correlationId}] IA pausada nesta conversa${pauseErr ? ` (falhou: ${pauseErr.message})` : ''}.`);
+        }
+
         // Venda por link: a cliente recebeu o link de pagamento → "Proposta enviada" no CRM.
         // Quando a plataforma avisar que pagou, o pedido vira "Pago" (avisos de pagamento).
         if (saleMode === 'link' && sentCheckoutLink(reply, productCheckoutLinks)) {
@@ -1297,7 +1333,8 @@ async function handleWebhookLogic(body: any, correlationId: string, isRetry: boo
         // pessoa (avisa o dono e pausa). Nunca trava o atendimento.
         if (!deliveryOrder) {
             const call = ownerCallFrom(deliveryMarks, reply);
-            if (call && (call.kind === 'chamar' || askOwnerOn)) {
+            // Na crise o dono já recebeu o alerta de crise: sem segundo aviso.
+            if (call && !crisis && (call.kind === 'chamar' || askOwnerOn)) {
                 try {
                     const customerName = contact.name || body.data?.pushName || null;
                     if (call.kind === 'chamar') {
@@ -1358,7 +1395,8 @@ async function handleWebhookLogic(body: any, correlationId: string, isRetry: boo
                 conversationId,
                 textMessage,
                 reply,
-                marks: deliveryMarks,
+                // Na crise o dono já recebeu o alerta de crise e a IA já pausou: sem segundo aviso.
+                marks: crisis ? { ...deliveryMarks, alert: null, handoff: null } : deliveryMarks,
                 alertChannel,
                 ownerPhone: profile.notification_whatsapp || null,
                 chatUrl: chatPageUrl(contact.id),
