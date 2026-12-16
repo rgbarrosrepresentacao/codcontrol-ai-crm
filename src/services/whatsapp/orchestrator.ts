@@ -20,6 +20,7 @@ import { messagePush, handoffPush, salePush, questionPush } from '@/services/pus
 import { ASK_OWNER_CONTEXT, orderMissingText, ownerCallFrom, ownerCallText, priceTalked, recentlyAsked, thinksOrderPlaced } from '@/services/whatsapp/ask-owner';
 import { parseCoverageList, isCovered, extractCep, buildCepContext, hasCoverageRestriction } from '@/services/logistics/coverage';
 import { lookupCep, searchCepByAddress } from '@/services/logistics/cep';
+import { isSocioMessage, handleSocioMessage } from '@/services/socio/socio';
 import { mentionsAddress, pickCep, shouldLookupAddress, spokenAddressContext, storedLookupValid } from '@/services/logistics/spoken-address';
 import { resolveAiKey, creditGate } from '@/services/ai-credits/wallet';
 import {
@@ -211,6 +212,12 @@ async function handleWebhookLogic(body: any, correlationId: string, isRetry: boo
             return;
         }
         const textMessage = result.text || '';
+
+        // Sócio no WhatsApp: o dono da conta (WhatsApp de avisos) falando com o número da própria IA.
+        if (await isSocioMessage(profile, remoteJid)) {
+            await handleSocioMessage({ userId: profile.id, instanceId: instance.id, remoteJid, text: textMessage, aiKey: profile.openai_api_key, correlationId: correlationIdFinal });
+            return;
+        }
 
         const phone = remoteJid.replace(/\D/g, '');
         const contact = await ContactService.upsert(profile.id, instance.id, remoteJid, phone, body.data?.pushName);

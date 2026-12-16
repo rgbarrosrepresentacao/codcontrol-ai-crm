@@ -20,9 +20,12 @@ export function isAccessLevel(v: unknown): v is AccessLevel {
 
 export interface McpContext {
     userId: string;
-    connectionId: string;
+    /** Link do Claude que fez o pedido. null = Sócio no WhatsApp (não usa link). */
+    connectionId: string | null;
     /** Sem nível informado vale o mais restrito. */
     accessLevel?: AccessLevel;
+    /** De onde veio o pedido, para o registro (ex.: "Sócio no WhatsApp"). */
+    via?: string;
 }
 
 export interface McpTool {

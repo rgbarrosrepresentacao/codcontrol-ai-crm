@@ -139,7 +139,7 @@ export class McpConnectionService {
             connection_id: ctx.connectionId,
             tool,
             target_id: targetId,
-            summary: summary.slice(0, 1000),
+            summary: `${ctx.via ? `[${ctx.via}] ` : ''}${summary}`.slice(0, 1000),
         });
         if (error) console.error('[MCP_AUDIT] Falha ao gravar registro:', error.message);
     }

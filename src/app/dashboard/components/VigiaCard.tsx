@@ -14,6 +14,7 @@ interface Settings {
   ad_spend_limit: number
   ad_conversation_limit: number
   ask_owner_on: boolean
+  socio_on?: boolean
   last_run_at: string | null
 }
 interface Overview {
@@ -35,6 +36,7 @@ interface Form {
   adSpendLimit: string
   adConversationLimit: string
   askOwnerOn: boolean
+  socioOn: boolean
 }
 
 const LABEL: Record<AlertKind, string> = {
@@ -76,6 +78,7 @@ const toForm = (s: Settings): Form => ({
   adSpendLimit: String(s.ad_spend_limit),
   adConversationLimit: String(s.ad_conversation_limit),
   askOwnerOn: s.ask_owner_on !== false,
+  socioOn: s.socio_on === true,
 })
 
 /** Página "Vigia e avisos": o CodControl avisa quando algo quebra e manda o resumo de ontem. */
@@ -128,6 +131,7 @@ export function VigiaCard({ standalone = false }: { standalone?: boolean }) {
         adSpendLimit: Number(form.adSpendLimit.replace(',', '.')),
         adConversationLimit: Number(form.adConversationLimit),
         askOwnerOn: form.askOwnerOn,
+        socioOn: form.socioOn,
       }
       const res = await fetch('/api/vigia', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
       const d = await res.json().catch(() => ({}))
@@ -286,6 +290,25 @@ export function VigiaCard({ standalone = false }: { standalone?: boolean }) {
                 <span className="block text-xs text-slate-500 mt-1">
                   No máximo 1 aviso por cliente a cada 2 horas. Se a cliente estiver irritada ou reclamando, a IA chama você e para de responder nessa conversa (isso acontece mesmo com esta opção desligada).
                 </span>
+              </span>
+            </label>
+          </div>
+
+          <div className={cn('rounded-lg border p-3', form.socioOn ? 'border-emerald-200 bg-emerald-50/40' : 'border-slate-200')}>
+            <label className="flex items-start gap-2 text-sm">
+              <input type="checkbox" className="mt-0.5" checked={form.socioOn} onChange={e => change({ socioOn: e.target.checked })} />
+              <span>
+                <span className="font-medium text-slate-800">Sócio no WhatsApp</span>
+                <span className="block text-slate-500">
+                  Mande mensagem (texto ou áudio) do seu WhatsApp de avisos{data.ownerPhone ? ` (${maskPhone(data.ownerPhone)})` : ''} para o número da sua IA e quem responde é o Sócio:
+                  vendas do dia, quem está esperando resposta, pedidos, anúncios e o que a cliente falou. Para pausar a IA numa conversa, mudar um pedido,
+                  mandar mensagem para uma cliente ou ligar/desligar a IA, ele explica o que vai fazer e só faz depois do seu &quot;OK&quot;.
+                </span>
+                <span className="block text-xs text-slate-500 mt-1">
+                  Mande &quot;ajuda&quot; para ver os exemplos. Com ele ligado, o seu número de avisos fala com o Sócio, não com a IA vendedora (para testar como cliente, use outro celular ou desligue aqui).
+                  Usa os créditos de IA da conta (poucos centavos por pergunta).
+                </span>
+                {!data.ownerPhone && <span className="block text-xs text-amber-700 mt-1">Cadastre o seu WhatsApp de avisos em Configurações para usar o Sócio.</span>}
               </span>
             </label>
           </div>

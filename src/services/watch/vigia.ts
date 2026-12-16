@@ -47,6 +47,8 @@ export interface WatchSettings {
     ad_conversation_limit: number;
     /** A IA avisa o dono quando não sabe responder (começa LIGADO). */
     ask_owner_on: boolean;
+    /** Sócio no WhatsApp: o dono conversa com o número da própria IA (começa DESLIGADO). */
+    socio_on: boolean;
     last_summary_day: string | null;
     last_run_at: string | null;
 }
@@ -54,10 +56,10 @@ export interface WatchSettings {
 /** Tudo começa desligado (o dono liga na tela), menos o aviso de quando a IA não sabe responder. */
 export const DEFAULT_WATCH: WatchSettings = {
     vigia_on: false, summary_on: false, summary_hour: 8, ad_alert_on: false,
-    ad_spend_limit: 20, ad_conversation_limit: 15, ask_owner_on: true, last_summary_day: null, last_run_at: null,
+    ad_spend_limit: 20, ad_conversation_limit: 15, ask_owner_on: true, socio_on: false, last_summary_day: null, last_run_at: null,
 };
 
-const SETTINGS_COLS = 'user_id, vigia_on, summary_on, summary_hour, ad_alert_on, ad_spend_limit, ad_conversation_limit, ask_owner_on, last_summary_day, last_run_at';
+const SETTINGS_COLS = 'user_id, vigia_on, summary_on, summary_hour, ad_alert_on, ad_spend_limit, ad_conversation_limit, ask_owner_on, socio_on, last_summary_day, last_run_at';
 
 export function normalizeSettings(row: Partial<Record<keyof WatchSettings, unknown>> | null | undefined): WatchSettings {
     if (!row) return { ...DEFAULT_WATCH };
@@ -70,6 +72,7 @@ export function normalizeSettings(row: Partial<Record<keyof WatchSettings, unkno
         ad_spend_limit: num(row.ad_spend_limit, 20),
         ad_conversation_limit: num(row.ad_conversation_limit, 15),
         ask_owner_on: row.ask_owner_on !== false,
+        socio_on: row.socio_on === true,
         last_summary_day: typeof row.last_summary_day === 'string' ? row.last_summary_day : null,
         last_run_at: typeof row.last_run_at === 'string' ? row.last_run_at : null,
     };
@@ -978,6 +981,7 @@ export interface WatchSettingsInput {
     adSpendLimit: number;
     adConversationLimit: number;
     askOwnerOn?: boolean;
+    socioOn?: boolean;
 }
 
 export async function saveWatchSettings(userId: string, input: WatchSettingsInput): Promise<void> {
@@ -990,6 +994,7 @@ export async function saveWatchSettings(userId: string, input: WatchSettingsInpu
         ad_spend_limit: input.adSpendLimit,
         ad_conversation_limit: input.adConversationLimit,
         ...(input.askOwnerOn === undefined ? {} : { ask_owner_on: input.askOwnerOn }),
+        ...(input.socioOn === undefined ? {} : { socio_on: input.socioOn }),
         updated_at: new Date().toISOString(),
     }, { onConflict: 'user_id' });
     if (error) throw new Error(isMissingTable(error) ? 'O Vigia ainda não foi ativado no banco de dados.' : error.message);

@@ -37,6 +37,7 @@ const schema = z.object({
     adSpendLimit: z.number().min(5, 'O limite de gasto precisa ser de pelo menos R$ 5.').max(10000, 'Limite de gasto alto demais.'),
     adConversationLimit: z.number().int().min(3, 'O limite de conversas precisa ser de pelo menos 3.').max(1000, 'Limite de conversas alto demais.'),
     askOwnerOn: z.boolean().optional(),
+    socioOn: z.boolean().optional(),
 });
 
 export async function PATCH(req: NextRequest) {
@@ -47,7 +48,7 @@ export async function PATCH(req: NextRequest) {
     try {
         await saveWatchSettings(userId, parsed.data);
         const d = parsed.data;
-        console.log(`[VIGIA] Conta ${userId.slice(0, 8)} salvou: vigia=${d.vigiaOn} resumo=${d.summaryOn}(${d.summaryHour}h) anuncio=${d.adAlertOn}(R$${d.adSpendLimit}/${d.adConversationLimit} conversas) ia_pergunta=${d.askOwnerOn ?? 'igual'}.`);
+        console.log(`[VIGIA] Conta ${userId.slice(0, 8)} salvou: vigia=${d.vigiaOn} resumo=${d.summaryOn}(${d.summaryHour}h) anuncio=${d.adAlertOn}(R$${d.adSpendLimit}/${d.adConversationLimit} conversas) ia_pergunta=${d.askOwnerOn ?? 'igual'} socio=${d.socioOn ?? 'igual'}.`);
         return NextResponse.json({ ok: true });
     } catch (err) {
         console.error('[VIGIA] Falha ao salvar:', err instanceof Error ? err.message : err);

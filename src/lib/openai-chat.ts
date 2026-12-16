@@ -29,6 +29,8 @@ export interface ChatRequest {
     json?: boolean;
     /** Quanto o modelo "pensa" antes de responder (só modelos novos). Padrão: none. */
     effort?: ReasoningEffort;
+    /** Ferramentas que o modelo pode chamar (formato "function" da OpenAI). */
+    tools?: Array<Record<string, unknown>>;
 }
 
 /** Modelos antigos (gpt-4o, gpt-4.1...) usam max_tokens/temperature e não têm reasoning_effort. */
@@ -50,6 +52,7 @@ export function buildChatBody(req: ChatRequest, model: string, opts: { withTempe
         if (req.maxTokens !== undefined) body.max_completion_tokens = req.maxTokens;
     }
     if (req.json) body.response_format = { type: 'json_object' };
+    if (req.tools?.length) body.tools = req.tools;
     return body;
 }
 
