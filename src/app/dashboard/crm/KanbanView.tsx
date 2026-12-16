@@ -50,6 +50,7 @@ const STAGE_TO_TAG: Record<string, string> = {
 import { supabase } from '@/lib/supabase'
 import { mapTagToStage } from '@/lib/lead-stages'
 import { toast } from 'sonner'
+import { ERASE_CONFIRM_TEXT, eraseCustomerData } from '@/lib/lgpd-client'
 
 
 export default function KanbanView({ leads, onRefresh }: KanbanViewProps) {
@@ -97,14 +98,13 @@ export default function KanbanView({ leads, onRefresh }: KanbanViewProps) {
 
     const deleteLead = async (lead: any) => {
         const displayName = lead.name || lead.push_name || lead.phone || 'Contato'
-        if (!confirm(`Tem certeza que deseja excluir "${displayName}"? Isso apagará todo o histórico permanentemente.`)) return
-        
-        const { error } = await supabase.from('contacts').delete().eq('id', lead.id)
-        if (!error) {
-            toast.success('Contato removido com sucesso')
+        if (!confirm(ERASE_CONFIRM_TEXT(displayName))) return
+        const { ok, message } = await eraseCustomerData(lead.id)
+        if (ok) {
+            toast.success(message)
             onRefresh()
         } else {
-            toast.error('Erro ao remover contato')
+            toast.error(message)
         }
     }
 

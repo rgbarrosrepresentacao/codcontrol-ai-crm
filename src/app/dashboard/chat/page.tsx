@@ -14,6 +14,7 @@ import LeadPanel from '@/components/chat/LeadPanel'
 import LeadSummaryBar from '@/components/chat/LeadSummaryBar'
 import type { LeadIntelligence } from '@/components/chat/lead-summary'
 import QuickRepliesManager from '@/components/chat/QuickRepliesManager'
+import { ERASE_CONFIRM_TEXT, eraseCustomerData } from '@/lib/lgpd-client'
 
 // ─── Types ──────────────────────────────────────────────────────────────────
 
@@ -524,14 +525,14 @@ function ChatContent() {
 
     async function deleteContact() {
         if (!selected) return
-        if (!confirm(`Excluir contato "${selected.contact.name || selected.contact.push_name || selected.contact.phone}"? Isso apagará todo o histórico.`)) return
-        const { error } = await supabase.from('contacts').delete().eq('id', selected.contact.id)
-        if (!error) {
-            toast.success('Contato excluído')
+        if (!confirm(ERASE_CONFIRM_TEXT(selected.contact.name || selected.contact.push_name || selected.contact.phone || 'Contato'))) return
+        const { ok, message } = await eraseCustomerData(selected.contact.id)
+        if (ok) {
+            toast.success(message)
             setSelected(null)
-            setConversations(prev => prev.filter(c => c.id !== selected.id))
+            setConversations(prev => prev.filter(c => c.contact_id !== selected.contact_id))
         } else {
-            toast.error('Erro ao excluir contato')
+            toast.error(message)
         }
     }
 

@@ -4,6 +4,7 @@ import { getSupabaseAdmin } from '@/lib/supabase-admin'
 import { evolutionApi } from '@/lib/evolution'
 import { MetaProvider } from '@/services/whatsapp/MetaProvider'
 import { GuardService } from '@/services/whatsapp/guard'
+import { isDoNotContact } from '@/services/lgpd/do-not-contact'
 
 export const maxDuration = 300
 export const revalidate = 0
@@ -124,6 +125,14 @@ export async function GET(req: NextRequest) {
                 if (contact.opted_out) {
                     await supabase.from('blast_queue').update({ status: 'opted_out' }).eq('id', item.id).eq('user_id', item.user_id)
                     console.log(`[BLAST_CRON] ⛔ Contato ${contact.phone} optou por sair. Pulando.`)
+                    continue
+                }
+
+                // Skip: número na lista "Não contatar" desta conta (LGPD)
+                if (await isDoNotContact(supabase, item.user_id, contact.phone)) {
+                    await supabase.from('blast_contacts').update({ opted_out: true, opted_out_at: new Date().toISOString() }).eq('id', contact.id).eq('user_id', item.user_id)
+                    await supabase.from('blast_queue').update({ status: 'opted_out' }).eq('id', item.id).eq('user_id', item.user_id)
+                    console.log(`[BLAST_CRON] ⛔ Número na lista Não contatar. Pulando item ${item.id}.`)
                     continue
                 }
 

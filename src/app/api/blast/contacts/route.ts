@@ -2,6 +2,7 @@ export const dynamic = 'force-dynamic'
 import { NextRequest, NextResponse } from 'next/server'
 import { getSupabaseAdmin } from '@/lib/supabase-admin'
 import { createSupabaseServerClient } from '@/lib/supabase-server'
+import { doNotContactPhones } from '@/services/lgpd/do-not-contact'
 
 async function requireAdmin() {
     const supabase = await createSupabaseServerClient()
@@ -67,6 +68,9 @@ export async function POST(req: NextRequest) {
 
     if (normalized.length === 0) return NextResponse.json({ error: 'Nenhum número válido encontrado' }, { status: 400 })
 
+    // LGPD: números da lista "Não contatar" desta conta entram já marcados como "saiu"
+    const blocked = await doNotContactPhones(adminSupabase, user.id, normalized.map((c: { phone: string }) => c.phone))
+
     // Insere todos os contatos em lote
     const contactInserts = normalized.map((c: any) => ({
         campaign_id,
@@ -75,7 +79,8 @@ export async function POST(req: NextRequest) {
         name: c.name || null,
         variables: c.variables || {},
         opted_in: true,
-        opted_out: false,
+        opted_out: blocked.has(c.phone),
+        opted_out_at: blocked.has(c.phone) ? new Date().toISOString() : null,
     }))
 
     const { data: insertedContacts, error: contactError } = await adminSupabase

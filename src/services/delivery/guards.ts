@@ -3,6 +3,8 @@
  * e não respondeu depois não recebe lembrete de venda.
  * Se as tabelas dos avisos ainda não existirem, nada é bloqueado.
  */
+import { contactDoNotContactBlock } from '@/services/lgpd/do-not-contact';
+
 type Db = ReturnType<typeof import('@/lib/supabase-admin').getSupabaseAdmin>;
 
 /** Motivo para não mandar o follow-up de vendas, ou null se pode. */
@@ -13,6 +15,8 @@ export async function deliveryFollowUpBlock(supabase: Db, a: {
 }): Promise<string | null> {
     const orderBlock = await orderFollowUpBlock(supabase, a.contactId);
     if (orderBlock) return orderBlock;
+    const dncBlock = await contactDoNotContactBlock(supabase, a.contactId);
+    if (dncBlock) return dncBlock;
     let q = supabase.from('delivery_notices').select('id').eq('contact_id', a.contactId).eq('status', 'enviado');
     if (a.lastInboundAt) q = q.gt('sent_at', a.lastInboundAt);
     const { data } = await q.limit(1);

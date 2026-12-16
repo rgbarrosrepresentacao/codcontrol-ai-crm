@@ -32,6 +32,7 @@ import {
 } from 'lucide-react'
 import { toast } from 'sonner'
 import KanbanView from './KanbanView'
+import { ERASE_CONFIRM_TEXT, eraseCustomerData } from '@/lib/lgpd-client'
 import { PageShell, PageHeader, cardClass, buttonClass } from '@/components/ui/page'
 
 import { useRouter } from 'next/navigation'
@@ -364,17 +365,17 @@ export default function CRMPage() {
                         </button>
                         <button 
                           onClick={async () => {
-                            if (!confirm(`Tem certeza que deseja excluir o contato "${lead.name}"? Isso apagará todo o histórico permanentemente.`)) return
-                            const { error } = await supabase.from('contacts').delete().eq('id', lead.id)
-                            if (!error) {
-                              toast.success('Contato excluído')
+                            if (!confirm(ERASE_CONFIRM_TEXT(lead.name || 'Contato'))) return
+                            const { ok, message } = await eraseCustomerData(lead.id)
+                            if (ok) {
+                              toast.success(message)
                               fetchLeads()
                             } else {
-                              toast.error('Erro ao excluir: ' + error.message)
+                              toast.error(message)
                             }
                           }}
                           className="p-2 bg-rose-50 hover:bg-rose-100 rounded-lg text-rose-600 transition-all border border-rose-200" 
-                          title="Excluir Contato"
+                          title="Apagar dados da cliente"
                         >
                           <Trash2 className="w-4 h-4" />
                         </button>

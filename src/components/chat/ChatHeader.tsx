@@ -305,7 +305,7 @@ export default function ChatHeader({
                                     className="w-full flex items-center gap-2.5 px-3.5 py-2.5 text-sm hover:bg-red-500/10 text-red-400 transition-colors text-left"
                                 >
                                     <Trash2 className="w-4 h-4" />
-                                    <span>Excluir Contato</span>
+                                    <span>Apagar dados da cliente</span>
                                 </button>
                             </div>
                         )}

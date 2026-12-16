@@ -30,6 +30,7 @@ import {
     summaryRetryInstruction, missingDataQuestion, lastOrderSummary, summaryFacts, variationComplete,
     FALSE_CONFIRMATION_INSTRUCTION, type OrderGateResult, type ConfirmationState,
 } from '@/services/orders/order-data';
+import { addDoNotContact } from '@/services/lgpd/do-not-contact';
 import { detectCrisis, crisisContext, crisisAlertText, crisisAlertedRecently, type CrisisHit } from '@/services/whatsapp/crisis';
 import { OrderService, ORDERS_PAGE_URL, chatPageUrl } from '@/services/orders/orders';
 import { sendPurchaseToMeta } from '@/services/ads/meta-ads';
@@ -174,11 +175,15 @@ async function handleWebhookLogic(body: any, correlationId: string, isRetry: boo
             const phone = remoteJid.replace(/\D/g, '');
             const normalizedPhone = phone.startsWith('55') ? phone : '55' + phone;
 
+            // Só nas listas da conta dona deste número (antes marcava em todas as contas).
             await supabase
                 .from('blast_contacts')
                 .update({ opted_out: true, opted_out_at: new Date().toISOString() })
+                .eq('user_id', instance.user_id)
                 .eq('phone', normalizedPhone)
                 .eq('opted_out', false);
+            // LGPD: lista "Não contatar" desta conta (vale também para listas importadas depois e lembretes).
+            await addDoNotContact(supabase, instance.user_id, phone, 'pediu_sair');
 
             console.log(`[BLAST OPT-OUT] ⛔ ${phone} pediu para sair.`);
         }
