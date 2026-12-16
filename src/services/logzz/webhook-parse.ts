@@ -292,3 +292,23 @@ export function extractLogzzOrderInfo(payload: Json): LogzzOrderInfo {
         totalPrice: brMoney(p.order_final_price) ?? brMoney(main.sale_price),
     };
 }
+
+export interface LogzzMoney {
+    /** Quanto o dono da conta recebe por este pedido (campo "commission" da Logzz). */
+    commission: number | null;
+    /** Entrega + manuseio. */
+    logisticFee: number | null;
+    /** Antifraude + transação. */
+    financialFee: number | null;
+}
+
+/** Valores do pedido no aviso da Logzz: comissão (o que você recebe) e taxas. */
+export function extractLogzzMoney(payload: Json): LogzzMoney {
+    const p = (payload && typeof payload === 'object' && !Array.isArray(payload) ? payload : {}) as Record<string, unknown>;
+    const total = (v: unknown) => (v && typeof v === 'object' && !Array.isArray(v) ? brMoney((v as Record<string, unknown>).total) : brMoney(v));
+    return {
+        commission: brMoney(p.commission),
+        logisticFee: total(p.logistic_fees),
+        financialFee: total(p.financial_fees),
+    };
+}

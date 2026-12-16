@@ -10,7 +10,7 @@ type Period = 'hoje' | '7d' | '30d'
 interface AdRow {
     ad_id: string; name: string; campaign: string | null
     spend: number; conversations: number; orders: number; delivered: number; frustrated: number; pending: number
-    revenue: number; productCost: number; shippingCost: number; profit: number; forecastProfit: number
+    revenue: number; productCost: number; shippingCost: number; received?: number; realValue?: number; profit: number; forecastProfit: number
     costPerConversation: number | null; costPerOrder: number | null; roas: number | null
 }
 interface Report {
@@ -122,9 +122,10 @@ export default function LucroPorAnuncioPage() {
                         </div>
                     )}
 
-                    <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
+                    <div className="grid grid-cols-2 lg:grid-cols-6 gap-3">
                         <StatCard label="Gasto em anúncios" value={brl(t.spend)} hint={configured ? `atualizado ${when(report.settings.last_sync_at)}` : 'escolha a conta de anúncio'} />
                         <StatCard label="Faturamento entregue" value={brl(t.revenue)} hint={`${t.delivered} entregue(s)`} />
+                        <StatCard label="Você recebe" value={brl(t.received ?? 0)} hint={t.delivered ? `${t.realValue ?? 0} de ${t.delivered} com o valor real da Logzz` : 'dos pedidos entregues'} />
                         <StatCard label="Lucro até agora" value={brl(t.profit)} tone={t.profit > 0 ? 'emerald' : t.profit < 0 ? 'rose' : 'slate'} hint="só pedidos já entregues" />
                         <StatCard label="Lucro previsto" value={brl(t.forecastProfit)} tone={t.forecastProfit > 0 ? 'emerald' : t.forecastProfit < 0 ? 'rose' : 'slate'} hint={`se ${Math.round(report.deliveryRate * 100)}% dos ${t.pending} a caminho forem entregues`} />
                         <StatCard label="Pedidos" value={t.orders} hint={`${t.conversations} conversa(s) · ${t.frustrated} frustrado(s)`} />
@@ -147,6 +148,7 @@ export default function LucroPorAnuncioPage() {
                                         <th className="px-3 py-3 font-medium text-right">Custo por pedido</th>
                                         <th className="px-3 py-3 font-medium text-right">Entregue / Frustrado / A caminho</th>
                                         <th className="px-3 py-3 font-medium text-right">Faturamento</th>
+                                        <th className="px-3 py-3 font-medium text-right">Você recebe</th>
                                         <th className="px-3 py-3 font-medium text-right">Lucro</th>
                                         <th className="px-4 py-3 font-medium text-right">Previsto</th>
                                     </tr>
@@ -165,6 +167,7 @@ export default function LucroPorAnuncioPage() {
                                             <td className="px-3 py-3 text-right tabular-nums">{brl(ad.costPerOrder)}</td>
                                             <td className="px-3 py-3 text-right tabular-nums text-slate-600">{ad.delivered} / {ad.frustrated} / {ad.pending}</td>
                                             <td className="px-3 py-3 text-right tabular-nums">{brl(ad.revenue)}</td>
+                                            <td className="px-3 py-3 text-right tabular-nums">{brl(ad.received ?? 0)}</td>
                                             <td className={cn('px-3 py-3 text-right tabular-nums font-semibold', profitTone(ad.profit))}>{brl(ad.profit)}</td>
                                             <td className={cn('px-4 py-3 text-right tabular-nums', profitTone(ad.forecastProfit))}>{brl(ad.forecastProfit)}</td>
                                         </tr>
@@ -180,7 +183,8 @@ export default function LucroPorAnuncioPage() {
                                 {report.missingCostProducts} produto(s) vendido(s) sem custo na ficha. Preencha o custo em Produtos para o lucro ficar certo.</p>
                         )}
                         <p className="flex gap-2"><Info className="w-4 h-4 shrink-0" />
-                            Lucro = faturamento dos entregues − custo do produto − frete e taxas − gasto do anúncio. O previsto usa a taxa de entrega
+                            Lucro = o que você recebe dos entregues − custo dos frustrados − gasto do anúncio. &quot;Você recebe&quot; usa a comissão que a Logzz informa em cada pedido
+                            (o mesmo valor da coluna Comissão na Logzz); sem ela, usa faturamento − custo do produto − frete e taxas abaixo. O previsto usa a taxa de entrega
                             {report.deliveryRateFromHistory ? ' da sua conta nos últimos 90 dias' : ' de 70% (ainda não há histórico suficiente)'}.
                             A cliente conta para o anúncio que a trouxe, mesmo que compre dias depois.</p>
                     </div>
@@ -357,7 +361,10 @@ function SettingsCard({ onSaved }: { onSaved: () => void }) {
 
             <div>
                 <h2 className="font-semibold text-slate-900">2. Custos da entrega</h2>
-                <p className="text-sm text-slate-500 mt-0.5">O custo do produto vem da ficha em Produtos. Aqui vai o que a Logzz cobra por pedido.</p>
+                <p className="text-sm text-slate-500 mt-0.5">
+                    Com a Logzz ligada (&quot;atualizar sozinho&quot;), cada pedido já vem com o valor real que você recebe e o frete de entregue abaixo não é usado.
+                    O custo do produto vem da ficha em Produtos (se você é afiliado, deixe o custo em branco). O custo por frustrado continua valendo.
+                </p>
                 <div className="mt-3 grid sm:grid-cols-2 gap-3 max-w-xl">
                     <label className="text-sm text-slate-700">Frete + taxas por pedido <b>entregue</b> (R$)
                         <input className={cn(inputClass, 'mt-1')} inputMode="decimal" placeholder="ex.: 25,00" value={delivered} onChange={e => setDelivered(e.target.value)} />

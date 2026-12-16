@@ -7,7 +7,7 @@ import crypto from 'crypto';
 import { sendDeliveredPurchase } from '@/services/ads/meta-ads';
 import { getSupabaseAdmin } from '@/lib/supabase-admin';
 import { encrypt, decrypt } from '@/lib/crypto';
-import { attentionNote, extractLogzzFields, extractLogzzOrderInfo, mapLogzzStatus, parseDeliveryDate, phoneKey, phoneTail, pickOrder, secondaryOf, shouldApply, STATUS_LABEL, type OrderLite, type OrderStatus } from './webhook-parse';
+import { attentionNote, extractLogzzFields, extractLogzzMoney, extractLogzzOrderInfo, mapLogzzStatus, parseDeliveryDate, phoneKey, phoneTail, pickOrder, secondaryOf, shouldApply, STATUS_LABEL, type OrderLite, type OrderStatus } from './webhook-parse';
 import { onLogzzOrderEvent } from '@/services/delivery/notices';
 
 const db = () => getSupabaseAdmin();
@@ -132,6 +132,18 @@ export async function processLogzzEvent(userId: string, payload: unknown, autoUp
     // Mesmo sem mudar a situação, liga o pedido ao da Logzz para os próximos avisos.
     if (autoUpdate && order && !applied && !secondary && fields.logzzOrderId && !order.logzz_order_id) {
         await db().from('orders').update({ logzz_order_id: fields.logzzOrderId }).eq('id', order.id).eq('user_id', userId);
+    }
+    // Lucro real: guarda no pedido quanto o dono recebe (comissão da Logzz) e as taxas.
+    if (autoUpdate && order && !secondary) {
+        const money = extractLogzzMoney(payload);
+        const patch: Record<string, number> = {};
+        if (money.commission !== null) patch.logzz_commission = money.commission;
+        if (money.logisticFee !== null) patch.logzz_logistic_fee = money.logisticFee;
+        if (money.financialFee !== null) patch.logzz_financial_fee = money.financialFee;
+        if (Object.keys(patch).length) {
+            const { error } = await db().from('orders').update(patch).eq('id', order.id).eq('user_id', userId);
+            if (error) console.error('[LOGZZ_WEBHOOK] Não consegui guardar a comissão e as taxas:', error.message);
+        }
     }
     // Avisos de entrega: guarda a data e a situação da Logzz no pedido e põe as mensagens na fila
     // (cada mensagem tem seu interruptor, todos começam desligados).

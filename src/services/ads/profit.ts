@@ -6,7 +6,10 @@
  *  - faturamento e custo do produto só dos pedidos ENTREGUES;
  *  - pedido frustrado custa o "custo por frustrado";
  *  - pedido ainda a caminho (lancar/lancado) entra só no "lucro previsto",
- *    usando a taxa de entrega que a própria conta já teve (ou 70% sem histórico).
+ *    usando a taxa de entrega que a própria conta já teve (ou 70% sem histórico);
+ *  - quando a Logzz informa a comissão do pedido (o que o dono recebe), ela vale
+ *    no lugar da conta "preço - custo do produto - custo por entregue". Custo do
+ *    produto só é descontado se estiver na ficha (afiliado não tem custo).
  * Função pura (sem banco), para dar para testar com números.
  */
 
@@ -23,6 +26,8 @@ export interface ProfitOrder {
     quantity: number | null;
     /** Venda por link: taxa da plataforma (Kiwify, Hotmart...). */
     payment_fee?: number | null;
+    /** Quanto o dono recebe por este pedido, segundo a Logzz (já sem as taxas dela). */
+    logzz_commission?: number | string | null;
 }
 export interface ProfitCosts { cost_per_delivered: number; cost_per_frustrated: number }
 
@@ -38,7 +43,9 @@ export interface AdProfit {
     pending: number;         // lancar + lancado
     revenue: number;         // só entregues
     productCost: number;     // só entregues
-    shippingCost: number;    // entregues x custo + frustrados x custo
+    shippingCost: number;    // entregues x custo (ou taxas e repasses da Logzz) + frustrados x custo
+    received: number;        // o que o dono recebe dos entregues/pagos (antes do anúncio e dos frustrados)
+    realValue: number;       // entregues com o valor real informado pela Logzz
     profit: number;          // revenue - productCost - shippingCost - spend
     forecastProfit: number;  // profit + o que os pendentes devem render
     costPerConversation: number | null;
@@ -60,7 +67,7 @@ const round2 = (v: number) => Math.round(v * 100) / 100;
 function emptyAd(ad_id: string, name: string, campaign: string | null): AdProfit {
     return {
         ad_id, name, campaign, spend: 0, conversations: 0, orders: 0, delivered: 0, frustrated: 0, pending: 0,
-        revenue: 0, productCost: 0, shippingCost: 0, profit: 0, forecastProfit: 0,
+        revenue: 0, productCost: 0, shippingCost: 0, received: 0, realValue: 0, profit: 0, forecastProfit: 0,
         costPerConversation: null, costPerOrder: null, roas: null,
     };
 }
@@ -112,7 +119,9 @@ export function computeAdProfit(input: {
         const ad = get(adId);
         const price = n(o.total_price);
         const unitCost = o.product_id ? input.productCost[o.product_id] : null;
-        if (o.product_id && (unitCost === null || unitCost === undefined)) missing.add(o.product_id);
+        const commission = o.logzz_commission === null || o.logzz_commission === undefined || o.logzz_commission === '' ? null : n(o.logzz_commission);
+        // Com a comissão da Logzz, custo em branco é normal (afiliado não tem custo de produto).
+        if (o.product_id && commission === null && (unitCost === null || unitCost === undefined)) missing.add(o.product_id);
         const productCost = n(unitCost) * Math.max(1, n(o.quantity) || 1);
         ad.orders += 1;
         if (o.status === 'pago') {
@@ -121,19 +130,28 @@ export function computeAdProfit(input: {
             ad.revenue += price;
             ad.productCost += productCost;
             ad.shippingCost += n(o.payment_fee);
+            ad.received += price - productCost - n(o.payment_fee);
         } else if (o.status === 'entregue') {
             ad.delivered += 1;
             ad.revenue += price;
             ad.productCost += productCost;
-            ad.shippingCost += input.costs.cost_per_delivered;
+            if (commission !== null) {
+                // Valor real da Logzz: o que fica com ela (taxas e repasses) entra como custo.
+                ad.shippingCost += Math.max(0, price - commission);
+                ad.received += commission - productCost;
+                ad.realValue += 1;
+            } else {
+                ad.shippingCost += input.costs.cost_per_delivered;
+                ad.received += price - productCost - input.costs.cost_per_delivered;
+            }
         } else if (o.status === 'frustrado') {
             ad.frustrated += 1;
             ad.shippingCost += input.costs.cost_per_frustrated;
         } else {
             ad.pending += 1;
             // O que um pedido a caminho deve render, na média.
-            const expected = deliveryRate * (price - productCost - input.costs.cost_per_delivered)
-                - (1 - deliveryRate) * input.costs.cost_per_frustrated;
+            const net = commission !== null ? commission - productCost : price - productCost - input.costs.cost_per_delivered;
+            const expected = deliveryRate * net - (1 - deliveryRate) * input.costs.cost_per_frustrated;
             pendingForecast.set(adId, (pendingForecast.get(adId) || 0) + expected);
         }
     }
@@ -144,7 +162,7 @@ export function computeAdProfit(input: {
         ad.costPerConversation = ad.conversations > 0 && ad.spend > 0 ? round2(ad.spend / ad.conversations) : null;
         ad.costPerOrder = ad.orders > 0 && ad.spend > 0 ? round2(ad.spend / ad.orders) : null;
         ad.roas = ad.spend > 0 ? round2(ad.revenue / ad.spend) : null;
-        for (const k of ['spend', 'revenue', 'productCost', 'shippingCost', 'profit', 'forecastProfit'] as const) ad[k] = round2(ad[k]);
+        for (const k of ['spend', 'revenue', 'productCost', 'shippingCost', 'received', 'profit', 'forecastProfit'] as const) ad[k] = round2(ad[k]);
         return ad;
     };
 
@@ -155,7 +173,7 @@ export function computeAdProfit(input: {
     });
 
     const summed = list.reduce((t, a) => {
-        for (const k of ['spend', 'conversations', 'orders', 'delivered', 'frustrated', 'pending', 'revenue', 'productCost', 'shippingCost'] as const) t[k] += a[k];
+        for (const k of ['spend', 'conversations', 'orders', 'delivered', 'frustrated', 'pending', 'revenue', 'productCost', 'shippingCost', 'received', 'realValue'] as const) t[k] += a[k];
         return t;
     }, emptyAd('total', 'Total', null));
     const totals = finish(summed, [...pendingForecast.values()].reduce((a, b) => a + b, 0));

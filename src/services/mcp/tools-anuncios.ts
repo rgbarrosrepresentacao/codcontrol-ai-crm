@@ -30,14 +30,14 @@ const verLucroAnuncios: McpTool = {
                 ? `Gasto atualizado em: ${r.settings.last_sync_at ? new Date(r.settings.last_sync_at).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo' }) : 'nunca'}`
                 : 'ATENÇÃO: nenhuma conta de anúncio escolhida na tela "Lucro por anúncio"; o gasto aparece zerado.',
             ...(r.settings.last_sync_error ? [`ERRO ao puxar o gasto: ${r.settings.last_sync_error}`] : []),
-            `TOTAL: gasto ${brl(t.spend)} | ${t.conversations} conversas | ${t.orders} pedidos (${t.delivered} entregues, ${t.frustrated} frustrados, ${t.pending} a caminho) | faturamento entregue ${brl(t.revenue)} | lucro até agora ${brl(t.profit)} | lucro previsto ${brl(t.forecastProfit)}`,
+            `TOTAL: gasto ${brl(t.spend)} | ${t.conversations} conversas | ${t.orders} pedidos (${t.delivered} entregues, ${t.frustrated} frustrados, ${t.pending} a caminho) | faturamento entregue ${brl(t.revenue)} | você recebe ${brl(t.received)} (${t.realValue} de ${t.delivered} entregues com o valor real da Logzz) | lucro até agora ${brl(t.profit)} | lucro previsto ${brl(t.forecastProfit)}`,
             `Taxa de entrega usada no previsto: ${Math.round(r.deliveryRate * 100)}%${r.deliveryRateFromHistory ? ' (histórico da conta)' : ' (padrão, sem histórico)'}.`,
             ...(r.missingCostProducts ? [`ATENÇÃO: ${r.missingCostProducts} produto(s) vendido(s) sem custo na ficha; o lucro está maior do que o real.`] : []),
             '',
             ...(r.ads.length ? r.ads.map(a => [
                 `- ${a.name}${a.campaign ? ` [campanha: ${a.campaign}]` : ''} (id: ${a.ad_id})`,
                 `  gasto ${brl(a.spend)} | ${a.conversations} conversas (${brl(a.costPerConversation)} cada) | ${a.orders} pedidos (${brl(a.costPerOrder)} cada)`,
-                `  entregues ${a.delivered} | frustrados ${a.frustrated} | a caminho ${a.pending} | faturamento ${brl(a.revenue)} | lucro ${brl(a.profit)} | previsto ${brl(a.forecastProfit)}`,
+                `  entregues ${a.delivered} | frustrados ${a.frustrated} | a caminho ${a.pending} | faturamento ${brl(a.revenue)} | você recebe ${brl(a.received)} | lucro ${brl(a.profit)} | previsto ${brl(a.forecastProfit)}`,
             ].join('\n')) : ['Nenhum anúncio com gasto ou cliente no período.']),
         ];
         return lines.join('\n');
