@@ -3,6 +3,7 @@ import { getSupabaseAdmin } from '@/lib/supabase-admin'
 import { createSupabaseServerClient } from '@/lib/supabase-server'
 import { evolutionApi } from '@/lib/evolution'
 import { MetaProvider } from '@/services/whatsapp/MetaProvider'
+import { deliverableMediaUrl } from '@/services/storage/chat-media'
 import {
     validateMediaFile,
     sanitizeStoragePath,
@@ -134,7 +135,7 @@ export async function POST(req: NextRequest) {
                     result = await provider.sendMedia(contactWhatsappId, { id: mediaId }, mediaType, caption)
                 } else {
                     console.warn(`[MEDIA_UPLOAD_FAILED] [${logCtx}] Meta Direct Upload falhou, usando link público`)
-                    result = await provider.sendMedia(contactWhatsappId, { link: publicUrl }, mediaType, caption)
+                    result = await provider.sendMedia(contactWhatsappId, { link: await deliverableMediaUrl(supabaseAdmin, publicUrl) }, mediaType, caption)
                 }
 
                 if (!result.success) {
@@ -165,7 +166,7 @@ export async function POST(req: NextRequest) {
                     const result = await evolutionApi.sendMedia(
                         instance.instance_name,
                         contactWhatsappId,
-                        publicUrl,
+                        await deliverableMediaUrl(supabaseAdmin, publicUrl),
                         mediaType,
                         caption
                     )

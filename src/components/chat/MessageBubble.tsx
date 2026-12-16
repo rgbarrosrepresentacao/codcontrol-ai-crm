@@ -2,6 +2,7 @@
 import { useRef, useState, useEffect } from 'react'
 import { Bot, Mic, AlertCircle, Play, Pause, Download, FileText, Film } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import { mediaViewUrl } from '@/lib/chat-media-url'
 
 interface Message {
     id: string
@@ -93,11 +94,20 @@ function DateDivider({ date }: { date: string }) {
     )
 }
 
+// Arquivos do chat (pasta chat-media) abrem pelo /api/media, que confere o dono.
+function viewMsg(msg: Message): Message {
+    const content = mediaViewUrl(msg.content)
+    const audioUrl = mediaViewUrl(msg.payload?.audioUrl) ?? undefined
+    if (content === msg.content && audioUrl === msg.payload?.audioUrl) return msg
+    return { ...msg, content, payload: msg.payload ? { ...msg.payload, audioUrl } : msg.payload }
+}
+
 // ── Audio bubble ──────────────────────────────────────────────────────────────
 // WhatsApp-style player: play/pause, progress bar, time, error state.
 // Resolves audio URL priority: payload.audioUrl > content (if https) > null.
 
-function AudioBubble({ msg }: { msg: Message }) {
+function AudioBubble({ msg: rawMsg }: { msg: Message }) {
+    const msg = viewMsg(rawMsg)
     const isMe = msg.from_me
 
     // Resolve the best available URL: payload.audioUrl first, then content if it looks like a URL
@@ -234,7 +244,8 @@ function AudioBubble({ msg }: { msg: Message }) {
 
 // ── Image bubble ──────────────────────────────────────────────────────────────
 
-function ImageBubble({ msg }: { msg: Message }) {
+function ImageBubble({ msg: rawMsg }: { msg: Message }) {
+    const msg = viewMsg(rawMsg)
     const isMe = msg.from_me
     const [hasError, setHasError] = useState(false)
     return (
@@ -272,7 +283,8 @@ function ImageBubble({ msg }: { msg: Message }) {
 
 // ── Video bubble ──────────────────────────────────────────────────────────────
 
-function VideoBubble({ msg }: { msg: Message }) {
+function VideoBubble({ msg: rawMsg }: { msg: Message }) {
+    const msg = viewMsg(rawMsg)
     const isMe = msg.from_me
     const [hasError, setHasError] = useState(false)
     return (
@@ -319,7 +331,8 @@ function VideoBubble({ msg }: { msg: Message }) {
 
 // ── Document bubble ───────────────────────────────────────────────────────────
 
-function DocumentBubble({ msg }: { msg: Message }) {
+function DocumentBubble({ msg: rawMsg }: { msg: Message }) {
+    const msg = viewMsg(rawMsg)
     const isMe = msg.from_me
     const raw = msg.content?.split('/').pop()?.split('?')[0] || 'Documento'
     const filename = decodeURIComponent(raw).slice(0, 40) + (raw.length > 40 ? '…' : '')

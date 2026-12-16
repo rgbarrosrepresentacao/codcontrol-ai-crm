@@ -9,6 +9,7 @@ import {
 } from 'lucide-react'
 import { PageShell, PageHeader, EmptyState, cardClass, buttonClass } from '@/components/ui/page'
 import { validateMediaFile, friendlyMediaError, sanitizeStoragePath, type MediaCategory } from '@/lib/media-validator'
+import { mediaViewUrl } from '@/lib/chat-media-url'
 
 interface KnowledgeItem {
     id: string
@@ -454,7 +455,7 @@ export default function ConhecimentoPage() {
 
                                 {/* Preview Link */}
                                 <a
-                                    href={item.media_url}
+                                    href={mediaViewUrl(item.media_url)}
                                     target="_blank"
                                     rel="noopener noreferrer"
                                     className="text-xs font-medium text-emerald-700 hover:underline truncate block"

@@ -4,6 +4,7 @@ import { chatCompletion } from '@/lib/openai-chat';
 import crypto from 'crypto';
 import { validateMediaBuffer, sanitizeStoragePath } from '@/lib/media-validator';
 import { describeLocation } from '@/services/whatsapp/meta-normalize';
+import { fetchMediaBuffer } from '@/services/storage/chat-media';
 
 export class ProcessorService {
     /**
@@ -52,9 +53,7 @@ export class ProcessorService {
 
             if (body.provider === 'meta' && audioUrl) {
                 console.log(`[ProcessorService] [META_AUDIO] Baixando áudio para transcrição: ${audioUrl}`);
-                const audioRes = await fetch(audioUrl);
-                if (!audioRes.ok) throw new Error(`Falha ao baixar áudio da URL: ${audioUrl}`);
-                audioBuffer = Buffer.from(await audioRes.arrayBuffer());
+                audioBuffer = await fetchMediaBuffer(getSupabaseAdmin(), audioUrl);
             } else {
                 const EVOLUTION_URL = process.env.EVOLUTION_API_URL || 'https://api.codcontrolpro.bond';
                 const mediaRes = await fetch(`${EVOLUTION_URL}/chat/getBase64FromMediaMessage/${instanceName}`, {
@@ -135,9 +134,9 @@ export class ProcessorService {
                 // Meta: a foto já foi baixada pelo webhook e guardada no Storage.
                 const url = body.metaMediaUrl || body.data?.message?.imageMessage?.url;
                 if (!url) return null;
-                const imgRes = await fetch(url);
-                if (!imgRes.ok) return null;
-                base64Image = Buffer.from(await imgRes.arrayBuffer()).toString('base64');
+                const imgBuffer = await fetchMediaBuffer(getSupabaseAdmin(), url).catch(() => null);
+                if (!imgBuffer) return null;
+                base64Image = imgBuffer.toString('base64');
             } else {
                 const EVOLUTION_URL = process.env.EVOLUTION_API_URL || 'https://api.codcontrolpro.bond';
                 const mediaRes = await fetch(`${EVOLUTION_URL}/chat/getBase64FromMediaMessage/${instanceName}`, {

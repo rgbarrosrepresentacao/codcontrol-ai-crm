@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getSupabaseAdmin } from '@/lib/supabase-admin'
+import { cleanupOldWebhookJobs } from '@/services/lgpd/retention'
 
 export const dynamic = 'force-dynamic'
 export const maxDuration = 300 // 5 minutes
@@ -19,6 +20,9 @@ export async function GET(req: NextRequest) {
     const supabase = getSupabaseAdmin()
     
     try {
+        // LGPD: cópias brutas das mensagens (fila do webhook) só ficam 30 dias.
+        const jobsRemoved = await cleanupOldWebhookJobs(supabase);
+
         // Calcula a data de 60 dias atrás
         const sixtyDaysAgo = new Date(Date.now() - 60 * 24 * 60 * 60 * 1000).toISOString();
 
@@ -35,7 +39,7 @@ export async function GET(req: NextRequest) {
         }
 
         if (!messages || messages.length === 0) {
-            return NextResponse.json({ success: true, deleted: 0, message: 'Nenhuma mídia antiga encontrada.' });
+            return NextResponse.json({ success: true, deleted: 0, jobs_removed: jobsRemoved, message: 'Nenhuma mídia antiga encontrada.' });
         }
 
         console.log(`[CRON_CLEANUP] Found ${messages.length} messages with media to clean up.`);
@@ -96,7 +100,7 @@ export async function GET(req: NextRequest) {
             }
         }
 
-        return NextResponse.json({ success: true, deleted: deletedCount, total_processed: messages.length });
+        return NextResponse.json({ success: true, deleted: deletedCount, total_processed: messages.length, jobs_removed: jobsRemoved });
 
     } catch (err: any) {
         console.error('[CRON_CLEANUP] Fatal Error:', err);

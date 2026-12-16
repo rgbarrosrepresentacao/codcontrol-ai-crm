@@ -1,6 +1,7 @@
 import { getSupabaseAdmin } from '@/lib/supabase-admin';
 import { evolutionApi } from '@/lib/evolution';
 import { MetaProvider, type MetaConfig } from './MetaProvider';
+import { deliverableMediaUrl } from '@/services/storage/chat-media';
 
 export class MessageService {
     /**
@@ -79,6 +80,8 @@ export class MessageService {
                     audioUrl = publicUrl;
                 }
 
+                // Arquivo do chat (pasta fechada): a Meta recebe um link que vale 1 hora.
+                audioUrl = await deliverableMediaUrl(supabase, audioUrl);
                 const provider = new MetaProvider(instance.meta_config as any, instance.meta_access_token_encrypted || '');
                 const result = await provider.sendMedia(remoteJid, { link: audioUrl }, 'audio');
                 return { success: result.success, messageId: result.message_id, error: result.error };
@@ -118,6 +121,9 @@ export class MessageService {
             console.error(`[MessageService.sendMedia] Instância ${instanceId} não encontrada:`, error);
             return { success: false, error: 'Instância não encontrada' };
         }
+
+        // Arquivo do chat (pasta fechada): o WhatsApp recebe um link que vale 1 hora.
+        url = await deliverableMediaUrl(supabase, url);
 
         if (instance.provider_type === 'META') {
             // Validações defensivas para evitar falhas silenciosas
