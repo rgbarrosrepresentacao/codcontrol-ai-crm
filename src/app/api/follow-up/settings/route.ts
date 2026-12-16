@@ -122,32 +122,35 @@ export async function POST(req: NextRequest) {
             return NextResponse.json({ error: 'Objetivo inválido' }, { status: 400 });
         }
 
-        const supabase = getSupabaseAdmin();
-        
         // Upsert por user_id garantindo que apenas o id do usuário logado seja afetado
-        const { data: savedSettings, error } = await supabase
-            .from('followup_settings')
-            .upsert({
-                user_id: user.id,
-                enabled,
-                delay_minutes,
-                max_attempts,
-                allowed_start_time,
-                allowed_end_time,
-                allowed_days,
-                allowed_statuses,
-                stop_on_reply,
-                stop_on_human_takeover,
-                stop_on_sale,
-                stop_on_status_change,
-                strategy,
-                objective,
-                custom_prompt,
-                use_ai,
-                updated_at: new Date().toISOString()
-            }, { onConflict: 'user_id' })
-            .select('*')
-            .single();
+        const payload = {
+            user_id: user.id,
+            enabled,
+            delay_minutes,
+            max_attempts,
+            allowed_start_time,
+            allowed_end_time,
+            allowed_days,
+            allowed_statuses,
+            stop_on_reply,
+            stop_on_human_takeover,
+            stop_on_sale,
+            stop_on_status_change,
+            strategy,
+            objective,
+            custom_prompt,
+            use_ai,
+            updated_at: new Date().toISOString()
+        };
+        // Salva com a sessão do dono (o histórico das regras registra "você, pelo painel");
+        // se a sessão não puder gravar, salva como antes (chave do servidor).
+        let { data: savedSettings, error } = await supabaseAuth
+            .from('followup_settings').upsert(payload, { onConflict: 'user_id' }).select('*').single();
+        if (error) {
+            console.warn('[FOLLOWUP_SETTINGS_SAVE] Sessão do dono não gravou, usando a chave do servidor:', error.message);
+            ({ data: savedSettings, error } = await getSupabaseAdmin()
+                .from('followup_settings').upsert(payload, { onConflict: 'user_id' }).select('*').single());
+        }
 
         if (error) {
             console.error('[FOLLOWUP_SETTINGS_ERROR] Erro ao salvar configurações no banco:', error.message);

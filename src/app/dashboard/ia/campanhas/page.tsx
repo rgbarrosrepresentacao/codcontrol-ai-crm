@@ -165,6 +165,7 @@ export default function CampaignsPage() {
           title="Campanhas"
           description="Um jeito de atender para cada produto, no mesmo WhatsApp. A frase que o cliente manda escolhe a campanha."
           actions={<>
+            <Link href="/dashboard/ia/historico" className={buttonClass.secondary}>Histórico das regras</Link>
             <button 
               onClick={() => {
                   setIsEditing(null)

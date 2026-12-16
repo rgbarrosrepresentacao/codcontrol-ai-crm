@@ -1869,7 +1869,7 @@ export default function FollowUpPage() {
                             className="w-full bg-slate-50 border border-border rounded-xl px-4 py-3 text-slate-900 focus:outline-none focus:ring-2 focus:ring-primary/50 text-sm placeholder:text-muted-foreground/40"
                         />
                         <div className="flex justify-between text-[10px] text-muted-foreground">
-                            <span>Forneça diretrizes adicionais sobre o que a IA deve falar ou focar.</span>
+                            <span>Forneça diretrizes adicionais sobre o que a IA deve falar ou focar. <Link href="/dashboard/ia/historico" className="text-emerald-700 hover:underline">Ver textos antigos</Link></span>
                             <span>{settings.custom_prompt.length} / 3000</span>
                         </div>
                     </div>
