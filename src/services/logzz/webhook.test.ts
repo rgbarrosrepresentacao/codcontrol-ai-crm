@@ -55,6 +55,45 @@ describe('aviso da Logzz', () => {
         expect(calls.find(isSelectOrders)!.ops).toContainEqual(['eq', ['user_id', USER]]);
     });
 
+    it('pedido só da Logzz + cliente que conversou com a conta: cria o pedido ligado à conversa', async () => {
+        const CONTACT = { id: 'contato-1', name: 'Maria', push_name: null, phone: '5511999998888' };
+        const created = { id: 'novo-1', status: 'lancado', customer_phone: '5511999998888', created_at: '2026-12-15T00:00:00Z', logzz_order_id: 'LZ-7' };
+        const calls = fakeDb(c => {
+            const insert = c.ops.find(([o]) => o === 'insert');
+            if (c.table === 'orders' && insert) return { data: created, error: null };
+            if (isSelectOrders(c)) return { data: [], error: null };
+            if (c.table === 'contacts') return { data: [CONTACT], error: null };
+            return { data: null, error: null };
+        });
+        const r = await processLogzzEvent(USER, {
+            order_status: 'Agendado', order_number: 'LZ-7', client_phone: '(11) 99999-8888', client_name: 'Maria Silva', order_final_price: '179,99',
+            products: { main: { product_name: 'Macaquinho', quantity: 2, variations: [{ quantity: 1, product_name: 'Macaquinho-G-Preto' }] } },
+        }, true);
+        expect(r).toMatchObject({ applied: true, orderId: 'novo-1' });
+        expect(r.result).toContain('Pedido criado no CRM');
+        const ins = calls.find(c => c.table === 'orders' && c.ops.some(([o]) => o === 'insert'))!;
+        expect(ins.ops.find(([o]) => o === 'insert')![1][0]).toMatchObject({
+            user_id: USER, contact_id: 'contato-1', status: 'lancado', product_name: 'Macaquinho', variation: 'G-Preto',
+            total_price: 179.99, customer_name: 'Maria Silva', logzz_order_id: 'LZ-7', notification_status: 'desligado',
+        });
+        expect(calls.find(c => c.table === 'contacts')!.ops).toContainEqual(['eq', ['user_id', USER]]);
+    });
+
+    it('pedido só da Logzz sem conversa com esse telefone: não cria nada', async () => {
+        const calls = fakeDb(c => ({ data: c.table === 'orders' || c.table === 'contacts' ? [] : null, error: null }));
+        const r = await processLogzzEvent(USER, { order_status: 'Agendado', client_phone: '11999998888' }, true);
+        expect(r.applied).toBe(false);
+        expect(r.result).toContain('Nenhum pedido do CRM');
+        expect(calls.some(c => c.table === 'orders' && c.ops.some(([o]) => o === 'insert'))).toBe(false);
+    });
+
+    it('pedido só da Logzz, mas só escutando: não cria nada', async () => {
+        const calls = fakeDb(c => ({ data: c.table === 'contacts' ? [{ id: 'c', phone: '5511999998888' }] : [], error: null }));
+        const r = await processLogzzEvent(USER, { order_status: 'Agendado', client_phone: '11999998888' }, false);
+        expect(r.applied).toBe(false);
+        expect(calls.some(c => c.table === 'orders' && c.ops.some(([o]) => o === 'insert'))).toBe(false);
+    });
+
     it('situação desconhecida não muda nada, mesmo ligado', async () => {
         const calls = fakeDb(c => ({ data: isSelectOrders(c) ? [ORDER] : null, error: null }));
         const r = await processLogzzEvent(USER, { status: 'Pendente', phone: '11999998888' }, true);

@@ -7,7 +7,7 @@ import crypto from 'crypto';
 import { sendDeliveredPurchase } from '@/services/ads/meta-ads';
 import { getSupabaseAdmin } from '@/lib/supabase-admin';
 import { encrypt, decrypt } from '@/lib/crypto';
-import { attentionNote, extractLogzzFields, mapLogzzStatus, parseDeliveryDate, phoneTail, pickOrder, secondaryOf, shouldApply, STATUS_LABEL, type OrderLite, type OrderStatus } from './webhook-parse';
+import { attentionNote, extractLogzzFields, extractLogzzOrderInfo, mapLogzzStatus, parseDeliveryDate, phoneKey, phoneTail, pickOrder, secondaryOf, shouldApply, STATUS_LABEL, type OrderLite, type OrderStatus } from './webhook-parse';
 import { onLogzzOrderEvent } from '@/services/delivery/notices';
 
 const db = () => getSupabaseAdmin();
@@ -90,6 +90,15 @@ export async function processLogzzEvent(userId: string, payload: unknown, autoUp
         order = pickOrder((data || []) as OrderLite[], fields);
     }
 
+    // Pedido lançado direto na Logzz (sem passar pela IA): se o telefone é de uma cliente que já
+    // conversou com esta conta, o pedido é criado no CRM e ligado à conversa dela. Assim a IA sabe
+    // responder "como está o meu pedido?". Sem conversa com esse telefone, nada é criado.
+    let createdFromLogzz = false;
+    if (!order && autoUpdate && mapped && mapped !== 'cancelado' && !secondary && !attention && fields.phone) {
+        const created = await createOrderFromLogzz(userId, payload, fields, mapped);
+        if (created) { order = created; createdFromLogzz = true; }
+    }
+
     let applied = false;
     let result: string;
     const currentLabel = order ? STATUS_LABEL[order.status as OrderStatus] || order.status : '';
@@ -98,6 +107,10 @@ export async function processLogzzEvent(userId: string, payload: unknown, autoUp
     else if (secondary) result = `Pedido secundário da Logzz${secondary !== '?' ? ` (do pedido ${secondary})` : ''}: só guardado, nada mudou.`;
     else if (attention) result = attention;
     else if (!mapped) result = `Situação "${fields.statusRaw}" ainda não é conhecida pelo CRM; nada mudou.`;
+    else if (createdFromLogzz) {
+        applied = true;
+        result = `Pedido criado no CRM a partir da Logzz e ligado à conversa da cliente (situação: ${STATUS_LABEL[mapped]}).`;
+    }
     else if (!order) result = `Nenhum pedido do CRM com esse telefone (situação: ${STATUS_LABEL[mapped]}).`;
     else if (!shouldApply(order.status, mapped, fields.statusRaw)) {
         result = autoUpdate
@@ -150,6 +163,47 @@ export async function processLogzzEvent(userId: string, payload: unknown, autoUp
 
     console.log(`[LOGZZ_WEBHOOK] Usuário ${userId}: "${fields.statusRaw ?? '-'}" → ${mapped ?? '-'} | pedido ${order?.id ?? '-'} | ${result}`);
     return { applied, result, mappedStatus: mapped, orderId: order?.id || null };
+}
+
+/** Cria no CRM o pedido que só existe na Logzz, se o telefone for de uma cliente desta conta. Nunca lança erro. */
+async function createOrderFromLogzz(
+    userId: string, payload: unknown, fields: { phone: string | null; logzzOrderId: string | null }, status: OrderStatus,
+): Promise<OrderLite | null> {
+    try {
+        const key = phoneKey(fields.phone);
+        if (!key) return null;
+        const { data: contacts } = await db().from('contacts').select('id, name, push_name, phone')
+            .eq('user_id', userId).ilike('phone', `%${key.slice(-8)}`)
+            .order('last_message_at', { ascending: false, nullsFirst: false }).limit(5);
+        const contact = (contacts || []).find(c => phoneKey(c.phone) === key);
+        if (!contact) return null;
+        const info = extractLogzzOrderInfo(payload);
+        const phoneDigits = String(contact.phone || fields.phone || '').replace(/\D/g, '');
+        const { data, error } = await db().from('orders').insert({
+            user_id: userId,
+            contact_id: contact.id,
+            product_name: info.productName,
+            variation: info.variation,
+            quantity: info.quantity,
+            total_price: info.totalPrice,
+            customer_name: info.customerName || contact.name || contact.push_name || null,
+            customer_phone: phoneDigits || null,
+            status,
+            notification_status: 'desligado',
+            logzz_order_id: fields.logzzOrderId,
+            sale_type: 'entrega',
+            raw_data: { source: 'logzz_webhook' },
+        }).select('id, status, customer_phone, created_at, logzz_order_id').single();
+        if (error || !data) {
+            console.error('[LOGZZ_WEBHOOK] Não consegui criar o pedido vindo da Logzz:', error?.message);
+            return null;
+        }
+        console.log(`[LOGZZ_WEBHOOK] Pedido ${data.id} criado a partir da Logzz e ligado ao contato ${contact.id}.`);
+        return data as OrderLite;
+    } catch (err) {
+        console.error('[LOGZZ_WEBHOOK] Erro ao criar o pedido vindo da Logzz:', err instanceof Error ? err.message : err);
+        return null;
+    }
 }
 
 export interface RecentEvent {

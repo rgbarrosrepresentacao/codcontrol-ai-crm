@@ -236,3 +236,59 @@ export function parseDeliveryDate(payload: Json): string | null {
     }
     return null;
 }
+
+/** "179,99", "1.234,50", "179.99" ou 179.99 → número. Vazio ou inválido → null. */
+export function brMoney(v: unknown): number | null {
+    if (typeof v === 'number') return Number.isFinite(v) && v >= 0 ? v : null;
+    if (typeof v !== 'string') return null;
+    let s = v.replace(/[^\d.,]/g, '');
+    if (!s) return null;
+    if (s.includes(',')) s = s.replace(/\./g, '').replace(',', '.');
+    const n = Number(s);
+    return Number.isFinite(n) && n >= 0 ? Math.round(n * 100) / 100 : null;
+}
+
+export interface LogzzOrderInfo {
+    customerName: string | null;
+    productName: string | null;
+    variation: string | null;
+    quantity: number;
+    totalPrice: number | null;
+}
+
+const text = (v: unknown, max = 200): string | null => {
+    if (typeof v !== 'string' && typeof v !== 'number') return null;
+    const t = String(v).replace(/\s+/g, ' ').trim();
+    return t ? t.slice(0, max) : null;
+};
+
+/**
+ * Dados do pedido no aviso da Logzz, para criar no CRM o pedido que foi lançado
+ * direto lá (sem passar pela IA). Ex.: produto "Macaquinho Modelador DivaSlim",
+ * variações "G-Preto, G-Bege", quantidade 2, valor 179,99.
+ */
+export function extractLogzzOrderInfo(payload: Json): LogzzOrderInfo {
+    const p = (payload && typeof payload === 'object' && !Array.isArray(payload) ? payload : {}) as Record<string, unknown>;
+    const products = (p.products && typeof p.products === 'object' ? p.products : {}) as Record<string, unknown>;
+    const main = (products.main && typeof products.main === 'object' ? products.main : {}) as Record<string, unknown>;
+    const productName = text(main.product_name) || text(p.product_name) || text(p.produto);
+    const variations = Array.isArray(main.variations) ? (main.variations as Record<string, unknown>[]) : [];
+    const variation = variations
+        .map(v => {
+            let name = text(v?.product_name, 120);
+            if (!name) return null;
+            if (productName && name.toLowerCase().startsWith(productName.toLowerCase())) name = name.slice(productName.length).replace(/^[\s\-–—:]+/, '');
+            const q = Number(v?.quantity) || 1;
+            return name ? `${q > 1 ? `${q}x ` : ''}${name}` : null;
+        })
+        .filter(Boolean)
+        .join(', ') || null;
+    const quantity = Math.max(1, Math.min(999, Math.round(Number(p.order_quantity ?? main.quantity) || 1)));
+    return {
+        customerName: text(p.client_name, 120),
+        productName,
+        variation: variation ? variation.slice(0, 200) : null,
+        quantity,
+        totalPrice: brMoney(p.order_final_price) ?? brMoney(main.sale_price),
+    };
+}

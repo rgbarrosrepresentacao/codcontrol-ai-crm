@@ -32,7 +32,7 @@ import {
 } from '@/services/orders/order-data';
 import { OrderService, ORDERS_PAGE_URL, chatPageUrl } from '@/services/orders/orders';
 import { sendPurchaseToMeta } from '@/services/ads/meta-ads';
-import { afterDeliveryReply, deliveryChatContext, findDeliveryOrder, takeDeliveryMarkers } from '@/services/delivery/delivery-chat';
+import { afterDeliveryReply, deliveryChatContext, findDeliveryOrder, findRecentOrder, recentOrderContext, takeDeliveryMarkers } from '@/services/delivery/delivery-chat';
 import { audioContext, audioPreferenceFrom, hasLink, replyMode, sentCheckoutLink, stripLinks, unknownLinks, willReplyWithAudio, UNKNOWN_LINK_INSTRUCTION, type AudioPreference } from '@/services/whatsapp/reply-mode';
 
 // ── Utilitário: limpa texto antes de converter em áudio ────────────────────
@@ -741,6 +741,8 @@ async function handleWebhookLogic(body: any, correlationId: string, isRetry: boo
         // Pedido já enviado para a entrega (Logzz): a Camila recebe os dados da entrega
         // e, depois da resposta, avisa o dono ou chama uma pessoa quando precisa.
         const deliveryOrder = wasBuyerAtStart ? null : await findDeliveryOrder(supabase, profile.id, contact.id);
+        // Último pedido fora da entrega (a lançar, entregue, cancelado, venda por link): a IA sabe a situação dele.
+        const recentOrder = deliveryOrder ? null : await findRecentOrder(supabase, profile.id, contact.id);
 
         // Ficha: cidades atendidas, tamanhos/cores obrigatórios e preços (para detectar promoção).
         let productInfo: { delivery_cities: string | null; sizes: string | null; colors: string | null; regular_price: number | string | null; promo_price: number | string | null } | null = null;
@@ -988,8 +990,9 @@ async function handleWebhookLogic(body: any, correlationId: string, isRetry: boo
             }
             if (deliveryOrder) customLeadContext += `\n${deliveryChatContext(deliveryOrder)}`;
         }
-        // Cliente com pedido na entrega falando dele: "pedido confirmado" é verdade, não é erro.
-        const deliveryTopic = !!deliveryOrder && confirmState === 'none';
+        if (recentOrder) customLeadContext += `\n${recentOrderContext(recentOrder)}`;
+        // Cliente com pedido na entrega (ou já entregue/pago) falando dele: "pedido confirmado" é verdade, não é erro.
+        const deliveryTopic = (!!deliveryOrder || (!!recentOrder && ['entregue', 'pago'].includes(recentOrder.status))) && confirmState === 'none';
 
         // A IA chama o dono quando não sabe responder (conversa de venda; a de entrega tem regras próprias).
         // Ligado por padrão; o dono desliga em "Vigia e avisos". Erro ao ler a configuração = desligado.

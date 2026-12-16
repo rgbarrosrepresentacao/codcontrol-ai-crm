@@ -83,6 +83,80 @@ export function deliveryChatContext(o: DeliveryOrder): string {
     ].filter(Boolean).join('\n');
 }
 
+/** Outros pedidos recentes (fora da entrega): a IA sabe a situação deles por até 30 dias. */
+export const RECENT_ORDER_DAYS = 30;
+const OTHER_STATUSES = ['lancar', 'entregue', 'cancelado', 'aguardando_pagamento', 'pago'];
+
+export interface RecentOrder extends DeliveryOrder { paid_at?: string | null }
+
+/** Último pedido desta cliente que não está na entrega (a lançar, entregue, cancelado, venda por link), ou null. Nunca lança erro. */
+export async function findRecentOrder(db: Db, userId: string, contactId: string, now: Date = new Date()): Promise<RecentOrder | null> {
+    try {
+        const since = new Date(now.getTime() - RECENT_ORDER_DAYS * 86_400_000).toISOString();
+        const { data, error } = await db.from('orders').select(`${ORDER_COLS}, paid_at`)
+            .eq('user_id', userId).eq('contact_id', contactId).in('status', OTHER_STATUSES)
+            .gte('created_at', since).order('created_at', { ascending: false }).limit(1).maybeSingle();
+        if (error) {
+            console.error('[DELIVERY_CHAT] Não consegui procurar o último pedido:', error.message);
+            return null;
+        }
+        return (data as RecentOrder | null) ?? null;
+    } catch (err) {
+        console.error('[DELIVERY_CHAT] Erro ao procurar o último pedido:', err instanceof Error ? err.message : err);
+        return null;
+    }
+}
+
+const dayBr = (iso: string | null | undefined): string | null => {
+    if (!iso) return null;
+    const day = iso.slice(0, 10);
+    const label = formatDateBr(day);
+    return label ? `${weekdayPt(day)}, ${label}` : null;
+};
+
+/** O que a IA precisa saber do último pedido da cliente quando ele não está na entrega. */
+export function recentOrderContext(o: RecentOrder): string {
+    const product = `${o.product_name || 'Produto'}${o.variation ? ` — ${o.variation}` : ''}${o.quantity && o.quantity > 1 ? ` (${o.quantity} unidades)` : ''}`;
+    const valor = formatBRL(o.total_price);
+    const feito = dayBr(new Date(o.created_at).toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' }));
+    const lines: (string | null)[] = [
+        '[ÚLTIMO PEDIDO DESTA CLIENTE] Dados do sistema (use só isto, nunca invente):',
+        `- Produto: ${product}`,
+        valor ? `- Valor: ${valor}` : null,
+        feito ? `- Feito em: ${feito}` : null,
+    ];
+    if (o.status === 'lancar') {
+        lines.push(
+            '- Situação: pedido registrado; ainda vai ser enviado para a transportadora.',
+            '- Se ela perguntar quando chega: use o prazo de entrega da ficha e diga que ela recebe o aviso com o dia da entrega por aqui assim que for agendado. Nunca invente o dia.',
+        );
+    } else if (o.status === 'entregue') {
+        const day = dayBr(o.delivery_date);
+        lines.push(
+            `- Situação: ENTREGUE${day ? ` (${day})` : ''}.`,
+            '- Se ela perguntar do pedido: diga que consta como entregue.',
+            '- Se ela disser que não recebeu, ou quiser trocar, devolver ou reclamar: diga com gentileza que vai chamar uma pessoa da equipe e termine a mensagem com [CHAMAR_PESSOA: <motivo curto>].',
+            '- Se quiser comprar de novo: venda normalmente, com um pedido novo.',
+        );
+    } else if (o.status === 'cancelado') {
+        lines.push(
+            '- Situação: CANCELADO.',
+            '- Se ela perguntar do pedido: diga que ele consta como cancelado. Se ela ainda quiser o produto, faça um pedido novo normalmente.',
+            '- Se ela não entender por que foi cancelado ou reclamar: diga que vai chamar uma pessoa da equipe e termine a mensagem com [CHAMAR_PESSOA: <motivo curto>].',
+        );
+    } else if (o.status === 'aguardando_pagamento') {
+        lines.push(
+            '- Situação: esperando o pagamento (compra pelo link). O pagamento AINDA NÃO foi confirmado.',
+            '- Se ela disser que já pagou: diga que a confirmação chega sozinha em alguns minutos e que ela recebe o aviso por aqui. Nunca diga que já está pago.',
+        );
+    } else if (o.status === 'pago') {
+        const day = dayBr(o.paid_at);
+        lines.push(`- Situação: PAGO${day ? ` (${day})` : ''}. Pagamento confirmado.`);
+    }
+    lines.push('- Não peça os dados deste pedido de novo e não mande o resumo dele de novo.');
+    return lines.filter(Boolean).join('\n');
+}
+
 export interface DeliveryMarks {
     /** Resposta sem os marcadores (é o que a cliente vê). */
     text: string;
