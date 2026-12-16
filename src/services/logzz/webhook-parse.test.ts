@@ -176,6 +176,10 @@ describe('data da entrega no aviso da Logzz', () => {
     });
 
     it('data vazia ou impossível não vale', () => {
+        // Formato real da Logzz em 15/12/2026.
+        expect(parseDeliveryDate({ date_delivery: '16.12.2026', date_delivery_day: 'quarta-feira' })).toBe('2026-12-16');
+        expect(parseDeliveryDate({ date_delivery: '16-12-2026' })).toBe('2026-12-16');
+        expect(parseDeliveryDate({ date_delivery: '31.02.2026' })).toBeNull();
         expect(parseDeliveryDate({ date_delivery: '0000-00-00 00:00:00' })).toBeNull();
         expect(parseDeliveryDate({})).toBeNull();
         expect(parseDeliveryDate('texto')).toBeNull();

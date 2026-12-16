@@ -216,7 +216,8 @@ export function toIsoDay(v: unknown): string | null {
     const s = v.trim();
     let y: string, m: string, d: string;
     const iso = s.match(/^(\d{4})-(\d{2})-(\d{2})/);
-    const br = s.match(/^(\d{2})\/(\d{2})\/(\d{4})/);
+    // Dia/mês/ano com barra, ponto ou traço (a Logzz manda "16.12.2026").
+    const br = s.match(/^(\d{2})[/.-](\d{2})[/.-](\d{4})/);
     if (iso) [, y, m, d] = iso;
     else if (br) [, d, m, y] = br;
     else return null;

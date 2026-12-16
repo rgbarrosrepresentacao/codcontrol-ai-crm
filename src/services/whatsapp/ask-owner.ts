@@ -53,13 +53,50 @@ const REPEAT_MS = 2 * 60 * 60 * 1000;
 const sent = new Map<string, number>();
 
 /** Mesmo cliente e mesmo tipo de aviso nas últimas 2 horas? (chamar uma pessoa sempre avisa) */
-export function recentlyAsked(contactId: string, kind: 'perguntar' | 'chamar', now: number = Date.now()): boolean {
+export function recentlyAsked(contactId: string, kind: 'perguntar' | 'chamar' | 'pedido', now: number = Date.now()): boolean {
     for (const [k, at] of sent) if (now - at > REPEAT_MS) sent.delete(k);
     if (kind === 'chamar') return false;
     const key = `${contactId}|${kind}`;
     if (sent.has(key)) return true;
     sent.set(key, now);
     return false;
+}
+
+/* ─── Cliente acha que comprou, mas o pedido não está registrado ─────────── */
+
+/**
+ * A cliente fala como quem já comprou ("tô aguardando", "quando chega?", "já mandei o endereço",
+ * "vai trazer?"). Se ela não tem pedido no CRM, o dono precisa saber (caso Michele, 14/12):
+ * a IA falou como se o pedido estivesse feito, mas ele nunca foi registrado.
+ */
+export function thinksOrderPlaced(clientText: string | null | undefined): boolean {
+    const t = norm(clientText);
+    return /\b(?:to|tou|estou|esto|fico|vou ficar|vou)\s+(?:aguardando|esperando)\b/.test(t)
+        || /\b(?:aguardando|esperando)\s+(?:voces|vcs|o pedido|meu pedido|a entrega|o produto|chegar|trazer|levarem|trazerem|o macaquinho|o kit)\b/.test(t)
+        || /\bquando\s+(?:chega|vai chegar|vem|vai vir|sai|vao trazer|vai ser entregue|entrega)\b/.test(t)
+        || /\b(?:vai|vao|voces vao)\s+(?:trazer|mandar|entregar)\b.{0,30}\b(?:ou nao|hoje|amanha|quando)\b/.test(t)
+        || /\bja\s+(?:mandei|passei|enviei|dei)\s+(?:tudo|o endereco|meu endereco|os dados|meus dados|o cep)\b/.test(t)
+        || /\bja\s+(?:comprei|fiz o pedido|fechei|paguei)\b/.test(t)
+        || /\bcade\s+(?:o|meu|a|minha)\s+(?:pedido|produto|entrega|encomenda)\b/.test(t);
+}
+
+/** A IA já falou de preço nesta conversa (houve conversa de venda)? */
+export function priceTalked(history: { role: string; content: string | null }[]): boolean {
+    return history.some(m => m.role === 'assistant' && /R\$\s?\d/.test(m.content || ''));
+}
+
+export function orderMissingText(o: { name: string | null; phone: string; question: string; chatUrl: string | null }): string {
+    const question = o.question.replace(/\s+/g, ' ').trim().slice(0, 300);
+    return [
+        '⚠️ *Cliente acha que comprou, mas o pedido não está registrado*',
+        '',
+        `👤 *Cliente:* ${o.name?.trim() || 'Não informado'}`,
+        `📱 *WhatsApp:* ${o.phone}`,
+        question ? `💬 *Ela disse:* "${question}"` : null,
+        o.chatUrl ? `🔗 ${o.chatUrl}` : null,
+        '',
+        'Não existe pedido dela em Pedidos. Confira a conversa: pode estar faltando um dado (nome completo, número da casa) ou o "sim" ao resumo.',
+    ].filter((l): l is string => l !== null).join('\n');
 }
 
 /* ─── Textos ────────────────────────────────────────────────────────────── */

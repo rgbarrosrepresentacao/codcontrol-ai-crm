@@ -3,6 +3,7 @@ import { getSupabaseAdmin } from '@/lib/supabase-admin';
 import { toWhatsAppJid, toEvolutionNumber, phoneKey, isWithinServiceWindow, toTemplateParam } from '@/services/whatsapp/rules';
 import { MessageService } from '@/services/whatsapp/messages';
 import { MetaProvider, type MetaConfig } from '@/services/whatsapp/MetaProvider';
+import { supportInstance } from '@/services/signup/signup-code';
 
 /** Número que recebeu a mensagem da cliente (de onde o aviso sai primeiro). */
 export interface AlertChannel {
@@ -63,6 +64,31 @@ async function ownerWindowOpen(channel: AlertChannel, ownerPhone: string): Promi
  * Nunca lança erro; devolve se algum caminho deu certo.
  */
 async function deliverToOwner(channel: AlertChannel, ownerPhone: string, message: string, kind: string): Promise<boolean> {
+    if (await deliverOwnChannels(channel, ownerPhone, message, kind)) return true;
+    return deliverViaSupport(channel, ownerPhone, message, kind);
+}
+
+/**
+ * Último recurso (igual ao Vigia): nenhum número da conta conseguiu mandar. O aviso sai pelo
+ * número de suporte do CodControl, como texto normal (grátis). Serve para quem só tem o número
+ * oficial e ainda não aprovou o modelo "aviso_crm" na Meta. Nunca lança erro.
+ */
+async function deliverViaSupport(channel: AlertChannel, ownerPhone: string, message: string, kind: string): Promise<boolean> {
+    try {
+        const support = await supportInstance(getSupabaseAdmin());
+        if (!support || support.instance_name === channel.instance_name) return false;
+        const body = `📢 *Aviso da sua conta no CodControl*\n_(enviado pelo número de suporte do CodControl, porque os seus números não conseguiram mandar)_\n\n${message}`;
+        const ok = await sendViaEvolution(support.instance_name, ownerPhone, body);
+        console.log(ok ? `[Notification] ✅ ${kind} enviado ao dono pelo número de suporte do CodControl.` : `[Notification] ❌ ${kind}: o número de suporte também não conseguiu mandar.`);
+        return ok;
+    } catch (err) {
+        console.error(`[Notification] ❌ ${kind}: erro no número de suporte:`, err instanceof Error ? err.message : err);
+        return false;
+    }
+}
+
+/** Tenta pelos números da própria conta. */
+async function deliverOwnChannels(channel: AlertChannel, ownerPhone: string, message: string, kind: string): Promise<boolean> {
     if (channel.provider_type !== 'META') {
         const ok = await sendViaEvolution(channel.instance_name, ownerPhone, message);
         console.log(ok ? `[Notification] ✅ ${kind} enviado ao dono.` : `[Notification] ❌ Evolution não confirmou o envio (${kind}).`);

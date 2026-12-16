@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ASK_OWNER_CONTEXT, ownerCallFrom, ownerCallText, recentlyAsked, saysWillAskTeam, saysWillCallPerson } from './ask-owner';
+import { ASK_OWNER_CONTEXT, orderMissingText, ownerCallFrom, ownerCallText, priceTalked, recentlyAsked, saysWillAskTeam, saysWillCallPerson, thinksOrderPlaced } from './ask-owner';
 
 const none = { alert: null, handoff: null };
 
@@ -76,5 +76,44 @@ describe('textos', () => {
         expect(ASK_OWNER_CONTEXT).toContain('[AVISAR_DONO:');
         expect(ASK_OWNER_CONTEXT).toContain('[CHAMAR_PESSOA:');
         expect(ASK_OWNER_CONTEXT).toContain('Nunca invente');
+    });
+});
+
+describe('cliente acha que comprou (caso Michele)', () => {
+    it('frases reais da Michele avisam', () => {
+        for (const t of [
+            'Esperando vocês levarem o macaquinho. Até agora, uai.',
+            'Vocês vão mandar ou não? Fala aí.',
+            'Vai trazer o macaquinho ou não?',
+            'Já mandei meu endereço pra vocês, até agora.',
+            'Tudo bem, tá tudo certo, então. Então tá, eu tô aguardando vocês, tá?',
+            'Quando chega?',
+            'Cadê meu pedido?',
+        ]) expect(thinksOrderPlaced(t), t).toBe(true);
+    });
+
+    it('conversa normal de venda não avisa', () => {
+        for (const t of ['Quanto custa?', 'Quero 2, um preto e um bege', 'Vocês entregam em Goianira?', 'Vou pensar e te falo', 'Pode mandar a foto?', 'Qual o prazo de entrega?']) {
+            expect(thinksOrderPlaced(t), t).toBe(false);
+        }
+    });
+
+    it('só conta se a IA já falou de preço', () => {
+        expect(priceTalked([{ role: 'assistant', content: 'O kit sai por R$ 179,99' }])).toBe(true);
+        expect(priceTalked([{ role: 'user', content: 'R$ 100' }, { role: 'assistant', content: 'Oi!' }])).toBe(false);
+    });
+
+    it('aviso diz que não há pedido e o que conferir', () => {
+        const t = orderMissingText({ name: 'Michele', phone: '55', question: 'tô aguardando vocês', chatUrl: 'https://x/chat' });
+        expect(t).toContain('o pedido não está registrado');
+        expect(t).toContain('"tô aguardando vocês"');
+        expect(t).toContain('nome completo');
+    });
+
+    it('1 aviso por cliente a cada 2 horas', () => {
+        const t0 = Date.UTC(2026, 11, 16, 12);
+        expect(recentlyAsked('m-1', 'pedido', t0)).toBe(false);
+        expect(recentlyAsked('m-1', 'pedido', t0 + 60_000)).toBe(true);
+        expect(recentlyAsked('m-1', 'perguntar', t0 + 60_000)).toBe(false);
     });
 });

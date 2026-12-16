@@ -17,7 +17,7 @@ import { ProductService } from '@/services/whatsapp/products';
 import { parseOptionList, formatBRL } from '@/services/whatsapp/product-sheet';
 import { notifyUser } from '@/services/push/push';
 import { messagePush, handoffPush, salePush, questionPush } from '@/services/push/push-content';
-import { ASK_OWNER_CONTEXT, ownerCallFrom, ownerCallText, recentlyAsked } from '@/services/whatsapp/ask-owner';
+import { ASK_OWNER_CONTEXT, orderMissingText, ownerCallFrom, ownerCallText, priceTalked, recentlyAsked, thinksOrderPlaced } from '@/services/whatsapp/ask-owner';
 import { parseCoverageList, isCovered, extractCep, buildCepContext, hasCoverageRestriction } from '@/services/logistics/coverage';
 import { lookupCep, searchCepByAddress } from '@/services/logistics/cep';
 import { mentionsAddress, pickCep, shouldLookupAddress, spokenAddressContext, storedLookupValid } from '@/services/logistics/spoken-address';
@@ -1295,6 +1295,30 @@ async function handleWebhookLogic(body: any, correlationId: string, isRetry: boo
                 } catch (askErr: unknown) {
                     console.warn(`[ASK_OWNER] [${correlationId}] Falha ao avisar o dono:`, askErr instanceof Error ? askErr.message : askErr);
                 }
+            }
+        }
+
+        // A cliente fala como quem já comprou ("tô aguardando", "quando chega?"), mas não tem
+        // pedido no CRM (caso Michele, 14/12): o dono é avisado. Mesmo interruptor do aviso acima.
+        if (!deliveryOrder && askOwnerOn && !wasBuyerAtStart && saleMode !== 'link'
+            && thinksOrderPlaced(textMessage) && priceTalked(formattedHistory)) {
+            try {
+                const { data: anyOrder } = await supabase.from('orders').select('id')
+                    .eq('user_id', profile.id).eq('contact_id', contact.id).neq('status', 'cancelado')
+                    .gte('created_at', new Date(Date.now() - 60 * 86_400_000).toISOString()).limit(1);
+                if (!anyOrder?.length && !recentlyAsked(contact.id, 'pedido')) {
+                    const customerName = contact.name || body.data?.pushName || null;
+                    void notifyUser(profile.id, 'message', questionPush(contact.id, customerName, phone, 'acha que comprou, mas o pedido não está registrado'));
+                    let sentWa = false;
+                    if (profile.notification_whatsapp) {
+                        sentWa = await NotificationService.sendSaleNotification(alertChannel, orderMissingText({
+                            name: customerName, phone, question: textMessage, chatUrl: chatPageUrl(contact.id),
+                        }), profile.notification_whatsapp, 'Pedido não registrado');
+                    }
+                    console.log(`[ORDER_MISSING] [${correlationId}] Cliente fala como quem comprou, mas não tem pedido | aviso no WhatsApp=${sentWa}`);
+                }
+            } catch (missErr: unknown) {
+                console.warn(`[ORDER_MISSING] [${correlationId}] Falha ao conferir o pedido:`, missErr instanceof Error ? missErr.message : missErr);
             }
         }
 
