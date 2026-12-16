@@ -1,4 +1,6 @@
 import { getSupabaseAdmin } from '@/lib/supabase-admin';
+import { followupProductInfo } from './product-info';
+import type { Product } from '@/services/whatsapp/product-sheet';
 import { FollowUpAIService } from './ai';
 import { followUpChannelSkip } from './channel';
 import { deliveryFollowUpBlock } from '@/services/delivery/guards';
@@ -257,6 +259,14 @@ export class FollowUpProcessor {
                         .limit(1)
                         .maybeSingle();
 
+                    // 10.2 Produto da conversa: preço, kits, prazo e condição especial (para o lembrete trazer novidade).
+                    let productInfo = '';
+                    if (contact?.active_campaign_id) {
+                        const { data: prod } = await supabase.from('products').select('*')
+                            .eq('user_id', attempt.user_id).eq('campaign_id', contact.active_campaign_id).maybeSingle();
+                        productInfo = followupProductInfo(prod as Product | null);
+                    }
+
                     const botName = aiConfig?.bot_name || 'Assistente';
                     const systemPrompt = aiConfig?.system_prompt || '';
                     const tone = aiConfig?.tone || 'professional';
@@ -285,6 +295,7 @@ export class FollowUpProcessor {
                         attemptNumber: attempt.attempt_number,
                         maxAttempts: settings!.max_attempts,
                         customPrompt: settings!.custom_prompt || undefined,
+                        productInfo: productInfo || undefined,
                         learningProfile
                     });
 

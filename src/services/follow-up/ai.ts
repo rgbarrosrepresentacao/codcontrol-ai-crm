@@ -43,6 +43,8 @@ export class FollowUpAIService {
         attemptNumber: number;
         maxAttempts: number;
         customPrompt?: string;
+        /** Preço, kits, prazo e condição especial do produto da conversa. */
+        productInfo?: string;
         learningProfile?: {
             best_strategy: string | null;
             best_hour: number | null;
@@ -88,7 +90,7 @@ DIRETRIZES DO FOLLOW-UP:
 - Objetivo do Follow-up: ${params.objective}
 - Tentativa Atual: ${params.attemptNumber} de ${params.maxAttempts}
 - Instrução Personalizada do Usuário: ${params.customPrompt || 'Nenhuma'}
-${learningContext ? `\n${learningContext}` : ''}
+${params.productInfo ? `\nDADOS DO PRODUTO DA CONVERSA (use só isto; nunca invente preço, desconto ou prazo):\n${params.productInfo}\n` : ''}${learningContext ? `\n${learningContext}` : ''}
 
 REGRAS DE TENTATIVA:
 - Tentativa 1: Deve ser muito leve, natural, apenas um lembrete ou check-in casual.
