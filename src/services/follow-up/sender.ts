@@ -1,4 +1,5 @@
 import { getSupabaseAdmin } from '@/lib/supabase-admin';
+import { tagAllowedForFollowUp } from './schedule';
 import { evolutionApi } from '@/lib/evolution';
 import { MessageService } from '@/services/whatsapp/messages';
 import { followUpChannelSkip } from './channel';
@@ -158,7 +159,7 @@ export class FollowUpSender {
                         }
 
                         // Tags/status permitidos
-                        if (settings.allowed_statuses.length > 0 && !settings.allowed_statuses.includes(aiTag)) {
+                        if (!tagAllowedForFollowUp(settings.allowed_statuses, aiTag)) {
                             skipReason = `Tag atual "${aiTag}" não está na lista de tags permitidas.`;
                         }
 

@@ -1,4 +1,5 @@
 import { getSupabaseAdmin } from '@/lib/supabase-admin';
+import { tagAllowedForFollowUp } from './schedule';
 import { touchWaitReason } from './schedule';
 import { deliveryFollowUpBlock } from '@/services/delivery/guards';
 
@@ -190,7 +191,7 @@ export class FollowUpEngine {
 
                     if (settings.allowed_statuses.length > 0) {
                         // Se houver lista de permitidos, a tag do contato DEVE estar nela
-                        if (!settings.allowed_statuses.includes(aiTag)) {
+                        if (!tagAllowedForFollowUp(settings.allowed_statuses, aiTag)) {
                             console.log(`[FOLLOWUP_ENGINE_SKIPPED] Conversa ${conv.id} ignorada. Tag "${aiTag}" não está na lista de permitidos.`);
                             continue;
                         }

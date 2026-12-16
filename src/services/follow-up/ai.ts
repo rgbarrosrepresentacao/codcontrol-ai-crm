@@ -101,7 +101,7 @@ DIRETRIZES DE ESCRITA DA MENSAGEM:
 1. CURTA: Deve ter entre 1 e 3 frases curtas. Máximo de 500 caracteres.
 2. NATURAL E HUMANA: Evite jargões robóticos, formatações excessivas de locais ou listas, ou textos formais demais. Escreva como se fosse um atendente humano digitando no WhatsApp.
 3. NÃO COBRE O CLIENTE: Nunca soe como cobrança ou reclamação de que ele não respondeu.
-4. NUNCA INVENTE informações falsas, descontos que não foram mencionados na conversa, prazos falsos de escassez ou links que não existem. Se precisar propor algo, seja sutil.
+4. NUNCA INVENTE informações falsas, descontos que não estejam na conversa nem nos DADOS DO PRODUTO DA CONVERSA, prazos falsos de escassez ou links que não existem. Se precisar propor algo, seja sutil.
 5. SEM REPETIÇÕES: Não repita as mesmas palavras das mensagens anteriores.
 
 ANÁLISE DO SILÊNCIO (silence_reason):

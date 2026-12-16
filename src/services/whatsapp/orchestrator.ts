@@ -1139,8 +1139,11 @@ async function handleWebhookLogic(body: any, correlationId: string, isRetry: boo
         if (mode !== 'texto' || audioAskedNow) console.log(`[REPLY_MODE] [${correlationId}] resposta=${mode} | preferência=${audioPreference || 'nenhuma'} | mandou_áudio=${isAudioMessage}`);
         const sendStatus = (r: { success: boolean } | null | undefined) => (r?.success ? 'sent' : 'failed');
 
-        /** Manda a resposta em áudio. Devolve false se não saiu (aí vai por escrito). */
-        const sendAsAudio = async (): Promise<boolean> => {
+        /**
+         * Manda a resposta em áudio. 'falhou' = não saiu (aí vai por escrito); 'cancelado' = a cliente
+         * mandou outra mensagem enquanto o áudio era preparado (a próxima resposta responde tudo junto).
+         */
+        const sendAsAudio = async (checkLatest = true): Promise<'enviado' | 'falhou' | 'cancelado'> => {
             try {
                 const typingTime = Math.min(Math.max(reply.length * 20, 1000), 4000); // Reduzido delay do áudio
                 if (!isMetaProvider) {
@@ -1192,6 +1195,7 @@ async function handleWebhookLogic(body: any, correlationId: string, isRetry: boo
                     console.error('[orchestrator] Storage upload error:', uploadError);
                 }
 
+                if (checkLatest && !(await isStillLatest('antes de mandar o áudio'))) return 'cancelado';
                 // Envia a URL do áudio e o base64 para o provedor (Evolution usará Base64 MP3, Meta usará URL Ogg)
                 const audioResult = await MessageService.sendAudio(instance.id, remoteJid, audioUrl || audioB64, audioB64);
                 // Áudio não saiu: cai no plano B abaixo e manda o mesmo texto escrito.
@@ -1213,15 +1217,15 @@ async function handleWebhookLogic(body: any, correlationId: string, isRetry: boo
                 });
                 
                 if (insertError) console.error('[WEBHOOK] Áudio enviado, mas não foi gravado no histórico:', insertError.message);
-                return true;
+                return 'enviado';
             } catch (err) {
                 console.error('[WEBHOOK] Erro ao enviar áudio:', err);
-                return false;
+                return 'falhou';
             }
         };
 
-        /** Manda a resposta por escrito (em balões). */
-        const sendAsText = async () => {
+        /** Manda a resposta por escrito (em balões). Devolve false se foi cancelada antes do 1º balão. */
+        const sendAsText = async (): Promise<boolean> => {
             // O "Resumo do pedido" e o "Posso confirmar?" vão juntos num balão só.
             const messageBlocks = splitIntoBubbles(reply, ORDER_SUMMARY_MARKER);
             for (const [index, block] of messageBlocks.entries()) {
@@ -1233,6 +1237,8 @@ async function handleWebhookLogic(body: any, correlationId: string, isRetry: boo
                     void MessageService.markMetaReadTyping(instance.id, key.id);
                 }
                 await new Promise(r => setTimeout(r, chunkTypingTime));
+                // Última conferência: a cliente mandou outra mensagem durante o "digitando…"?
+                if (index === 0 && !(await isStillLatest('depois do digitando'))) return false;
                 const txtResult = await MessageService.send(instance.id, remoteJid, block.trim());
                 console.log(`[MESSAGE_PERSIST] Persistindo bloco de texto da IA no DB. MessageID: ${txtResult?.messageId}`);
                 await supabase.from('messages').insert({
@@ -1251,18 +1257,26 @@ async function handleWebhookLogic(body: any, correlationId: string, isRetry: boo
                     await new Promise(r => setTimeout(r, 400)); // P2.3: Reduzido delay entre blocos
                 }
             }
+            return true;
         };
 
+        let sent = true;
         if (mode === 'audio') {
             // Áudio não saiu: manda o mesmo texto escrito.
-            if (!(await sendAsAudio())) await sendAsText();
+            const audio = await sendAsAudio();
+            if (audio === 'cancelado') sent = false;
+            else if (audio === 'falhou') sent = await sendAsText();
         } else if (mode === 'texto_e_audio') {
-            await sendAsText();
-            await new Promise(r => setTimeout(r, 800));
-            await sendAsAudio();
+            sent = await sendAsText();
+            if (sent) {
+                await new Promise(r => setTimeout(r, 800));
+                await sendAsAudio(false); // o texto já saiu: o áudio vai junto
+            }
         } else {
-            await sendAsText();
+            sent = await sendAsText();
         }
+        // Cancelada antes de sair: a resposta da mensagem nova cuida de tudo (foto, avisos, etiquetas).
+        if (!sent) return;
 
         // Venda por link: a cliente recebeu o link de pagamento → "Proposta enviada" no CRM.
         // Quando a plataforma avisar que pagou, o pedido vira "Pago" (avisos de pagamento).

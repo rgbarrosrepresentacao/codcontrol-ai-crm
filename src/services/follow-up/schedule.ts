@@ -109,3 +109,14 @@ export function touchWaitReason(i: TouchInput): string | null {
     }
     return null;
 }
+
+/**
+ * A etiqueta da cliente deixa mandar lembrete? Sem etiqueta conta como "NOVO_LEAD"
+ * (cliente nova que a IA ainda não classificou), em vez de ficar sem lembrete.
+ */
+export function tagAllowedForFollowUp(allowed: string[] | null | undefined, tag: string | null | undefined): boolean {
+    const list = allowed || [];
+    if (list.length === 0) return true;
+    const t = (tag || '').trim();
+    return list.includes(t || 'NOVO_LEAD');
+}

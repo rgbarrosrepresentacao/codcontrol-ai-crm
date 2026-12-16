@@ -1,4 +1,5 @@
 import { getSupabaseAdmin } from '@/lib/supabase-admin';
+import { tagAllowedForFollowUp } from './schedule';
 import { followupProductInfo } from './product-info';
 import type { Product } from '@/services/whatsapp/product-sheet';
 import { FollowUpAIService } from './ai';
@@ -190,7 +191,7 @@ export class FollowUpProcessor {
                         }
 
                         // Tags/status permitidos
-                        if (settings.allowed_statuses.length > 0 && !settings.allowed_statuses.includes(aiTag)) {
+                        if (!tagAllowedForFollowUp(settings.allowed_statuses, aiTag)) {
                             skipReason = `Tag atual "${aiTag}" não está na lista de tags permitidas.`;
                         }
 
@@ -281,7 +282,7 @@ export class FollowUpProcessor {
                     // 11. Chamar a IA para gerar a mensagem de follow-up
                     console.log(`[FOLLOWUP_AI_START] [${correlationId}] Gerando mensagem de follow-up via OpenAI...`);
                     
-                    const aiResult = await FollowUpAIService.generateFollowUpMessage({
+                    const genParams = {
                         openaiKey: profile!.openai_api_key!,
                         contactName: contact!.name || 'Cliente',
                         contactTag: contact!.ai_tag || 'Sem Tag',
@@ -297,7 +298,13 @@ export class FollowUpProcessor {
                         customPrompt: settings!.custom_prompt || undefined,
                         productInfo: productInfo || undefined,
                         learningProfile
-                    });
+                    };
+                    let aiResult = await FollowUpAIService.generateFollowUpMessage(genParams);
+                    // A IA às vezes volta sem texto: tenta mais uma vez antes de dar o lembrete como falho.
+                    if (!aiResult) {
+                        console.warn(`[FOLLOWUP_AI_RETRY] [${correlationId}] A IA voltou sem texto. Tentando de novo...`);
+                        aiResult = await FollowUpAIService.generateFollowUpMessage(genParams);
+                    }
 
                     if (!aiResult) {
                         throw new Error('A OpenAI retornou uma resposta nula ou inválida.');
