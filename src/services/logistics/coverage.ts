@@ -123,7 +123,7 @@ export function buildCepContext(lookup: CepLookup, covered: boolean | null, cove
     const generic = !a.street;
     const lines = [`[CONSULTA DE CEP — DADOS OFICIAIS DOS CORREIOS] CEP ${a.cep} = ${parts}.`];
     if (covered === false) {
-        lines.push(`❌ NÃO entregamos em ${place} para este produto. Diga com gentileza que infelizmente ainda não entregamos nesse endereço e que em breve pode ser que a entrega chegue aí. Pergunte se ela tem outro endereço para receber (trabalho, parente) em outra cidade. NÃO faça o resumo e NÃO confirme pedido para este endereço.`);
+        lines.push(`❌ NÃO entregamos em ${place} para este produto. Diga com gentileza que infelizmente ainda não entregamos nesse endereço e que em breve pode ser que a entrega chegue aí. Se a ficha tiver uma opção para quem está fora da área (por exemplo, envio pelos Correios com pagamento antecipado e um link), ofereça essa opção exatamente como está na ficha. Se não tiver, pergunte se ela tem outro endereço para receber (trabalho, parente) em outra cidade. NÃO faça o resumo e NÃO confirme pedido para este endereço.`);
         const served = coverageLabel(coverage);
         lines.push(served
             ? `As ÚNICAS cidades atendidas são: ${served}. Se for citar cidades, cite só estas. NUNCA diga que entregamos em outra cidade (nem em cidades vizinhas à dela).`
