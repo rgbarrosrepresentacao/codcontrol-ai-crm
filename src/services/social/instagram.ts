@@ -8,7 +8,7 @@ const GRAPH = `https://graph.instagram.com/${GRAPH_API_VERSION}`;
 const SCOPES = ['instagram_business_basic', 'instagram_business_content_publish'];
 
 /** Só o domínio do site (APP_URL às vezes vem com um caminho, ex.: o do webhook). */
-function siteOrigin(env: Record<string, string | undefined>): string {
+export function siteOrigin(env: Record<string, string | undefined> = process.env): string {
     for (const v of [env.NEXT_PUBLIC_APP_URL, env.APP_URL]) {
         try { if (v && v.trim()) return new URL(v.trim()).origin; } catch { /* valor inválido: tenta o próximo */ }
     }

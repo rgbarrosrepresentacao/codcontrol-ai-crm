@@ -2,12 +2,12 @@ import { NextRequest, NextResponse } from 'next/server'
 import { currentUser } from '../../_auth'
 import { getSupabaseAdmin } from '@/lib/supabase-admin'
 import { encrypt } from '@/lib/crypto'
-import { exchangeCode } from '@/services/social/instagram'
+import { exchangeCode, siteOrigin } from '@/services/social/instagram'
 
 export const dynamic = 'force-dynamic'
 
 const back = (req: NextRequest, q: string) => {
-    const res = NextResponse.redirect(new URL(`/dashboard/redes-sociais?${q}`, req.url))
+    const res = NextResponse.redirect(new URL(`/dashboard/redes-sociais?${q}`, siteOrigin()))
     res.cookies.set('ig_oauth_state', '', { maxAge: 0, path: '/api/social/instagram' })
     return res
 }
@@ -15,7 +15,7 @@ const back = (req: NextRequest, q: string) => {
 /** Volta do login do Instagram: guarda a conta com o token criptografado. */
 export async function GET(req: NextRequest) {
     const user = await currentUser()
-    if (!user) return NextResponse.redirect(new URL('/login', req.url))
+    if (!user) return NextResponse.redirect(new URL('/login', siteOrigin()))
     const url = req.nextUrl
     if (url.searchParams.get('error')) return back(req, 'erro=cancelado')
 
