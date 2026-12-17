@@ -124,7 +124,7 @@ describe('protocolo MCP', () => {
             expect(t.inputSchema.additionalProperties).toBe(false);
         }
         const writers = tools.filter(t => !t.annotations.readOnlyHint).map(t => t.name).sort();
-        expect(writers).toEqual(['atualizar_pedido', 'enviar_mensagem', 'ligar_ia', 'pausar_ia_conversa', 'salvar_campanha', 'salvar_config_ia', 'salvar_conhecimento', 'salvar_followup', 'salvar_produto']);
+        expect(writers).toEqual(['agendar_post_instagram', 'atualizar_pedido', 'cancelar_post_instagram', 'enviar_mensagem', 'importar_foto_instagram', 'ligar_ia', 'pausar_ia_conversa', 'salvar_campanha', 'salvar_config_ia', 'salvar_conhecimento', 'salvar_followup', 'salvar_produto']);
     });
 
     it('ferramenta desconhecida é erro do protocolo', async () => {
@@ -480,6 +480,8 @@ describe('níveis de permissão do link', () => {
         expect(names).toContain('atualizar_pedido');
         expect(names).not.toContain('enviar_mensagem');
         expect(names).not.toContain('ligar_ia');
+        expect(names).not.toContain('agendar_post_instagram');
+        expect(names).toContain('cancelar_post_instagram');
     });
 
     it('"Acesso total" vê tudo', async () => {

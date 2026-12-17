@@ -85,3 +85,26 @@ describe('instagram config', () => {
         expect(instagramConfig({}).redirectUri).toBe('https://codcontrolpro.bond/api/social/instagram/callback')
     })
 })
+
+import { isPrivateAddress, looksLikeJpeg } from './rules'
+import { parseBrasilia } from '../mcp/tools-social'
+
+describe('importar foto com segurança', () => {
+    it('isPrivateAddress', () => {
+        for (const ip of ['127.0.0.1', '10.1.2.3', '172.16.0.1', '172.31.9.9', '192.168.0.10', '169.254.169.254', '100.64.0.1', '0.0.0.0', '::1', 'fd00::1', 'fe80::1', '::ffff:127.0.0.1'])
+            expect(isPrivateAddress(ip), ip).toBe(true)
+        for (const ip of ['8.8.8.8', '172.32.0.1', '187.53.110.246', '2606:4700::1'])
+            expect(isPrivateAddress(ip), ip).toBe(false)
+    })
+    it('looksLikeJpeg', () => {
+        expect(looksLikeJpeg(new Uint8Array([0xff, 0xd8, 0xff, 0xe0]))).toBe(true)
+        expect(looksLikeJpeg(new Uint8Array([0x89, 0x50, 0x4e, 0x47]))).toBe(false)
+    })
+    it('parseBrasilia', () => {
+        expect(parseBrasilia('')).toBe('')
+        expect(parseBrasilia('2026-12-20T19:30')).toBe('2026-12-20T19:30:00-03:00')
+        expect(new Date(parseBrasilia('2026-12-20 19:30')).toISOString()).toBe('2026-12-20T22:30:00.000Z')
+        expect(parseBrasilia('2026-12-20T19:30:00Z')).toBe('2026-12-20T19:30:00Z')
+        expect(() => parseBrasilia('amanhã às 7')).toThrow()
+    })
+})

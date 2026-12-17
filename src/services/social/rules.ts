@@ -127,3 +127,21 @@ export function friendlyError(raw: string | null | undefined): string {
 export function isTemporaryError(raw: string | null | undefined): boolean {
     return /timeout|temporar|try again|unexpected|code 1\b|code 2\b|5\d\d|ECONNRESET|fetch failed/i.test(raw || '');
 }
+
+/** Endereço de rede interno/privado? (não deixa o Claude mandar o servidor baixar coisa de dentro da rede) */
+export function isPrivateAddress(ip: string): boolean {
+    const v = ip.toLowerCase().replace(/^::ffff:/, '');
+    if (/^\d+\.\d+\.\d+\.\d+$/.test(v)) {
+        const [a, b] = v.split('.').map(Number);
+        return a === 0 || a === 10 || a === 127 || a >= 224 || (a === 100 && b >= 64 && b <= 127) || (a === 169 && b === 254)
+            || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168) || (a === 198 && (b === 18 || b === 19));
+    }
+    return v === '::' || v === '::1' || v.startsWith('fc') || v.startsWith('fd') || v.startsWith('fe80');
+}
+
+/** É JPG de verdade? (olha os primeiros bytes) */
+export function looksLikeJpeg(bytes: Uint8Array): boolean {
+    return bytes.length > 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff;
+}
+
+export const IMPORT_MAX_BYTES = 8 * 1024 * 1024;
