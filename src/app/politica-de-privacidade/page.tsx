@@ -10,7 +10,7 @@ export default function PoliticaDePrivacidade() {
   return (
     <LegalLayout 
       title="Política de Privacidade" 
-      lastUpdated="11 de Maio de 2026"
+      lastUpdated="17 de Dezembro de 2026"
     >
       <section>
         <p>
@@ -24,6 +24,17 @@ export default function PoliticaDePrivacidade() {
           <li><strong>Contato:</strong> E-mail e número de telefone/WhatsApp.</li>
           <li><strong>Pagamento:</strong> Informações de faturamento necessárias para processar transações.</li>
           <li><strong>Operacionais:</strong> Dados técnicos e históricos de integrações com a API do WhatsApp para execução das automações.</li>
+        </ul>
+
+        <h2 id="instagram">1.1 INSTAGRAM (POSTAGENS)</h2>
+        <p>
+          Quando o usuário conecta a conta profissional do Instagram em <strong>Redes sociais</strong>, recebemos da Meta, com a autorização dele: o identificador e o nome de usuário da conta, a foto de perfil e um token de acesso. Usamos as permissões <em>instagram_business_basic</em> e <em>instagram_business_content_publish</em> somente para mostrar qual conta está conectada e publicar as fotos, carrosséis e Reels que o próprio usuário criou ou agendou no CRM.
+        </p>
+        <ul>
+          <li>O token fica guardado criptografado e nunca é mostrado na tela nem compartilhado;</li>
+          <li>Não lemos mensagens, seguidores, comentários ou dados de outras pessoas pelo Instagram;</li>
+          <li>As fotos e vídeos enviados para posts ficam guardados apenas para serem publicados;</li>
+          <li>O usuário pode desconectar a conta a qualquer momento no botão <strong>Desconectar</strong>: o token é apagado na hora e os posts agendados são cancelados. Também é possível remover o acesso pelo próprio Instagram em Configurações → Apps e sites.</li>
         </ul>
 
         <h2>2. FINALIDADE</h2>
@@ -43,7 +54,7 @@ export default function PoliticaDePrivacidade() {
           Seus dados poderão ser compartilhados com terceiros apenas quando estritamente necessário, incluindo:
         </p>
         <ul>
-          <li><strong>Meta/WhatsApp:</strong> Para a viabilização das integrações de chat.</li>
+          <li><strong>Meta (WhatsApp e Instagram):</strong> Para a viabilização das integrações de chat e das postagens que o usuário pedir.</li>
           <li><strong>Gateways de Pagamento:</strong> Para o processamento seguro de assinaturas.</li>
           <li><strong>Parceiros Tecnológicos:</strong> Provedores de infraestrutura e serviços em nuvem essenciais para o sistema.</li>
         </ul>
@@ -66,6 +77,11 @@ export default function PoliticaDePrivacidade() {
           <li>Exclusão de seus dados de nossa base;</li>
           <li>Informações sobre o compartilhamento de dados.</li>
         </ul>
+
+        <h2 id="exclusao-de-dados">5.1 COMO PEDIR A EXCLUSÃO DOS DADOS</h2>
+        <p>
+          Para apagar os dados da sua conta, incluindo os dados recebidos do Instagram e da Meta, envie um e-mail para <strong>contato@codcontrolpro.bond</strong> com o assunto <strong>&quot;Exclusão de dados&quot;</strong> e o e-mail da sua conta no CodControl. Confirmamos o pedido e apagamos os dados em até 30 dias, guardando somente o que a lei obriga. Para apagar só os dados do Instagram, basta clicar em <strong>Desconectar</strong> em Redes sociais: o acesso é removido na hora.
+        </p>
 
         <h2>6. RETENÇÃO</h2>
         <p>
