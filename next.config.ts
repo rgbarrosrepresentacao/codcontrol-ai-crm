@@ -1,6 +1,19 @@
 import type { NextConfig } from 'next'
 
+// Páginas de venda dos clientes: tudo que chega pelo compramix.online vai para /p/... (o CRM nunca abre lá).
+const PAGES_HOSTS = ['compramix.online', 'www.compramix.online']
+
 const nextConfig: NextConfig = {
+  async rewrites() {
+    return {
+      beforeFiles: PAGES_HOSTS.flatMap(host => [
+        { source: '/', has: [{ type: 'host' as const, value: host }], destination: '/p/inicio' },
+        { source: '/:path*', has: [{ type: 'host' as const, value: host }], destination: '/p/:path*' },
+      ]),
+      afterFiles: [],
+      fallback: [],
+    }
+  },
   images: {
     remotePatterns: [
       { protocol: 'https', hostname: '*.supabase.co' },

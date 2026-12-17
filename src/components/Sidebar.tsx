@@ -8,7 +8,7 @@ import {
     Bot, LayoutDashboard, Smartphone, Brain, Users, Settings, LogOut, Shield, X, Menu,
     CreditCard, LifeBuoy, MessageSquare, Filter, PlayCircle, BookOpen, Megaphone, Phone,
     Rocket, MessageCircleCode, Building2, Clock, Package, ShoppingBag,
-    PanelLeftClose, PanelLeftOpen, Download, TrendingUp, type LucideIcon, Coins, ShieldCheck, History } from 'lucide-react'
+    PanelLeftClose, PanelLeftOpen, Download, TrendingUp, type LucideIcon, Coins, ShieldCheck, History, FileText } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { canUseMetaAPI } from '@/lib/plan-features'
 import { AnnouncementBanner } from '@/components/AnnouncementBanner'
@@ -53,6 +53,7 @@ function buildGroups(isAdmin: boolean, metaAllowed: boolean): NavGroup[] {
             title: 'Marketing',
             items: [
                 { href: '/dashboard/lucro', label: 'Lucro por anúncio', icon: TrendingUp },
+                { href: '/dashboard/paginas', label: 'Páginas de venda', icon: FileText },
                 // "Pixel & Conversões" saiu do menu: o aviso de vendas à Meta agora fica em Lucro por anúncio.
                 { href: '/dashboard/funis', label: 'Funis de Venda', icon: Filter },
                 { href: '/dashboard/follow-up', label: 'Follow-up', icon: Clock },
@@ -78,6 +79,7 @@ function buildGroups(isAdmin: boolean, metaAllowed: boolean): NavGroup[] {
             items: [
                 { href: '/dashboard/admin', label: 'Painel Admin', icon: Shield },
                 { href: '/dashboard/admin/creditos', label: 'Créditos dos clientes', icon: Coins },
+                { href: '/dashboard/admin/paginas', label: 'Pedidos de página', icon: FileText },
                 { href: '/dashboard/admin/ligacao-ia', label: 'Ligação Automática IA', icon: Phone },
                 { href: '/dashboard/blast', label: 'Disparo Inteligente', icon: Rocket },
             ],

@@ -21,7 +21,7 @@ interface Overview {
 
 const brl = (reais: number) => reais.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
 const fromMicros = (m: number) => brl(m / 1_000_000)
-const TX_LABEL: Record<string, string> = { recarga: 'Recarga', bonus_teste: 'Presente do teste grátis', estorno: 'Estorno', ajuste: 'Ajuste' }
+const TX_LABEL: Record<string, string> = { recarga: 'Recarga', bonus_teste: 'Presente do teste grátis', estorno: 'Estorno', ajuste: 'Ajuste', pagina_venda: 'Página de venda', ajuste_pagina: 'Ajuste de página' }
 
 export default function CreditosPage() {
     const [data, setData] = useState<Overview | null>(null)

@@ -1,8 +1,11 @@
 import { NextResponse, type NextRequest } from 'next/server'
 import { createServerClient } from '@supabase/ssr'
+import { isPagesHost } from '@/services/sales-pages/rules'
 
 export async function middleware(request: NextRequest) {
     const pathname = request.nextUrl.pathname
+    // Domínio das páginas de venda dos clientes: sem login nem sessão do CRM.
+    if (isPagesHost(request.headers.get('host'))) return NextResponse.next()
     const response = NextResponse.next()
 
     try {
