@@ -135,6 +135,25 @@ cron.schedule('*/5 * * * *', async () => {
     }
 });
 
+// ── Redes sociais: publica os posts agendados no Instagram — a cada minuto ──
+cron.schedule('*/1 * * * *', async () => {
+    try {
+        const port = process.env.PORT || 3000;
+        const res = await fetch(`http://127.0.0.1:${port}/api/cron/social-posts`, {
+            headers: {
+                'Content-Type': 'application/json',
+                'Authorization': `Bearer ${process.env.CRON_SECRET}`
+            }
+        });
+        const data = await res.text();
+        if (res.status !== 200 || !/"publicados":0,"aguardando":0,"erros":0,"tokensRenovados":0/.test(data)) {
+            console.log(`[CRON-SOCIAL] Response (${res.status}):`, data);
+        }
+    } catch (error) {
+        console.error('[CRON-SOCIAL] Error:', error.message);
+    }
+});
+
 // ── Vigia e Resumo diário — a cada 5 minutos ─────────────────────────────────
 // Confere se algo quebrou e avisa o dono (uma vez por problema); manda o resumo de
 // ontem na hora escolhida. Só age nas contas que ligaram as chaves no Dashboard.
