@@ -48,3 +48,20 @@ export function chatMediaOwnedBy(path: string, owner: ChatMediaOwner): boolean {
     if (first === 'sent-audios') return owner.instanceIds.includes(second)
     return first === owner.userId
 }
+
+const KNOWLEDGE_MARK_RE = /^\[MÍDIA ENVIADA:\s*([0-9a-fA-F-]{36})\s*(?:\|[^\]]*)?\]$/
+
+/** Foto/vídeo que a IA mandou da base de conhecimento: a mensagem guarda "[MÍDIA ENVIADA: <id> | <nome>]". */
+export function knowledgeMediaId(content: string | null | undefined): string | null {
+    if (!content || typeof content !== 'string') return null
+    const m = content.trim().match(KNOWLEDGE_MARK_RE)
+    return m ? m[1].toLowerCase() : null
+}
+
+/** Endereço para mostrar a mídia da IA na tela: o arquivo guardado na mensagem ou, nas antigas, pelo id. */
+export function knowledgeMediaViewUrl(content: string | null | undefined, mediaUrl?: string | null): string | null {
+    const id = knowledgeMediaId(content)
+    if (!id) return null
+    if (mediaUrl && typeof mediaUrl === 'string' && /^https?:\/\//.test(mediaUrl)) return mediaViewUrl(mediaUrl)
+    return '/api/knowledge-media/' + id
+}

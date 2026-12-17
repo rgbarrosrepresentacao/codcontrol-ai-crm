@@ -104,7 +104,63 @@ export function buildDateTimeContext(now: Date = new Date()): string {
     const date = now.toLocaleDateString('pt-BR', { timeZone: TIMEZONE_BR });
     const time = now.toLocaleTimeString('pt-BR', { timeZone: TIMEZONE_BR, hour: '2-digit', minute: '2-digit' });
     const weekday = now.toLocaleDateString('pt-BR', { timeZone: TIMEZONE_BR, weekday: 'long' });
-    return `\n[CONTEXTO TEMPORAL]\nData/Hora Atual: ${date} ${time}\nDia da Semana: ${weekday}\n`;
+    const tomorrow = brDayLabel(addDays(brToday(now), 1));
+    const next = brDayLabel(nextBusinessDay(now));
+    return `\n[CONTEXTO TEMPORAL]\nData/Hora Atual: ${date} ${time}\nDia da Semana: ${weekday}\nAmanhã: ${tomorrow}\nPróximo dia útil (sem sábado, domingo e feriado nacional): ${next}. Use estes dias prontos; nunca calcule dia da semana por conta própria.\n`;
+}
+
+// ── Dias úteis (calendário de Brasília) ─────────────────────────────────────
+/** Data de hoje em Brasília, como dia UTC à meia-noite (só para contar dias). */
+function brToday(now: Date): Date {
+    const [d, m, y] = now.toLocaleDateString('pt-BR', { timeZone: TIMEZONE_BR, day: '2-digit', month: '2-digit', year: 'numeric' }).split('/').map(Number);
+    return new Date(Date.UTC(y, m - 1, d));
+}
+
+function addDays(day: Date, n: number): Date {
+    return new Date(day.getTime() + n * 86_400_000);
+}
+
+/** Domingo de Páscoa (algoritmo de Meeus/Jones/Butcher). */
+function easterSunday(year: number): Date {
+    const a = year % 19, b = Math.floor(year / 100), c = year % 100;
+    const d = Math.floor(b / 4), e = b % 4, f = Math.floor((b + 8) / 25), g = Math.floor((b - f + 1) / 3);
+    const h = (19 * a + b - d - g + 15) % 30, i = Math.floor(c / 4), k = c % 4;
+    const l = (32 + 2 * e + 2 * i - h - k) % 7, m = Math.floor((a + 11 * h + 22 * l) / 451);
+    const month = Math.floor((h + l - 7 * m + 114) / 31), dayOfMonth = ((h + l - 7 * m + 114) % 31) + 1;
+    return new Date(Date.UTC(year, month - 1, dayOfMonth));
+}
+
+/** Feriado nacional (fixos + Sexta-feira Santa). */
+export function isBrazilHoliday(day: Date): boolean {
+    const md = `${String(day.getUTCMonth() + 1).padStart(2, '0')}-${String(day.getUTCDate()).padStart(2, '0')}`;
+    if (['01-01', '04-21', '05-01', '09-07', '10-12', '11-02', '11-15', '11-20', '12-25'].includes(md)) return true;
+    const goodFriday = addDays(easterSunday(day.getUTCFullYear()), -2);
+    return goodFriday.getTime() === day.getTime();
+}
+
+/** Próximo dia útil depois de hoje (Brasília): pula sábado, domingo e feriado nacional. */
+export function nextBusinessDay(now: Date = new Date()): Date {
+    let day = addDays(brToday(now), 1);
+    while (day.getUTCDay() === 0 || day.getUTCDay() === 6 || isBrazilHoliday(day)) day = addDays(day, 1);
+    return day;
+}
+
+const WEEKDAYS_PT = ['domingo', 'segunda-feira', 'terça-feira', 'quarta-feira', 'quinta-feira', 'sexta-feira', 'sábado'];
+/** Ex.: "quinta-feira, 17/12". */
+export function brDayLabel(day: Date): string {
+    return `${WEEKDAYS_PT[day.getUTCDay()]}, ${String(day.getUTCDate()).padStart(2, '0')}/${String(day.getUTCMonth() + 1).padStart(2, '0')}`;
+}
+
+/**
+ * Tira da resposta qualquer marcador interno que escapou ("[SEND_MEDIA:…]", "[MÍDIA ENVIADA: …]",
+ * "[AVISAR_DONO]", "[PEDIDO REGISTRADO]"...). A cliente nunca pode ver esses textos.
+ */
+export function stripBotMarkers(text: string): string {
+    return text
+        .replace(/\[\s*[A-ZÁÉÍÓÚÂÊÔÃÕÇ][A-ZÁÉÍÓÚÂÊÔÃÕÇ_ ]{3,}(?::[^\]\n]*)?\]/g, '')
+        .replace(/[ \t]{2,}/g, ' ')
+        .replace(/[ \t]+\n/g, '\n')
+        .trim();
 }
 
 export interface AdContext {

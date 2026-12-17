@@ -2,7 +2,7 @@
 import { useRef, useState, useEffect } from 'react'
 import { Bot, Mic, AlertCircle, Play, Pause, Download, FileText, Film } from 'lucide-react'
 import { cn } from '@/lib/utils'
-import { mediaViewUrl } from '@/lib/chat-media-url'
+import { mediaViewUrl, knowledgeMediaViewUrl } from '@/lib/chat-media-url'
 
 interface Message {
     id: string
@@ -95,8 +95,9 @@ function DateDivider({ date }: { date: string }) {
 }
 
 // Arquivos do chat (pasta chat-media) abrem pelo /api/media, que confere o dono.
+// Foto/vídeo da IA ("[MÍDIA ENVIADA: id | nome]") abre pelo arquivo guardado ou pelo /api/knowledge-media.
 function viewMsg(msg: Message): Message {
-    const content = mediaViewUrl(msg.content)
+    const content = knowledgeMediaViewUrl(msg.content, msg.payload?.mediaUrl) ?? mediaViewUrl(msg.content)
     const audioUrl = mediaViewUrl(msg.payload?.audioUrl) ?? undefined
     if (content === msg.content && audioUrl === msg.payload?.audioUrl) return msg
     return { ...msg, content, payload: msg.payload ? { ...msg.payload, audioUrl } : msg.payload }

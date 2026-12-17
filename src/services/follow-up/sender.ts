@@ -1,4 +1,5 @@
 import { getSupabaseAdmin } from '@/lib/supabase-admin';
+import { ownerFollowUpSkip } from '@/services/follow-up/owner';
 import { tagAllowedForFollowUp } from './schedule';
 import { evolutionApi } from '@/lib/evolution';
 import { MessageService } from '@/services/whatsapp/messages';
@@ -132,6 +133,12 @@ export class FollowUpSender {
                         if (!lastMsg.from_me) {
                             skipReason = 'A cliente respondeu antes do envio: o lembrete não é mais necessário.';
                         }
+                    }
+
+                    // O dono escreveu na conversa nas últimas 24 h: ele está cuidando, o lembrete não sai.
+                    if (!skipReason) {
+                        const ownerSkip = await ownerFollowUpSkip(supabase, attempt.conversation_id);
+                        if (ownerSkip) skipReason = ownerSkip;
                     }
 
                     // 7. Revalidar regras de negócio adicionais

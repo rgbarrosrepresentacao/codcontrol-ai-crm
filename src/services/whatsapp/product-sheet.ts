@@ -195,7 +195,7 @@ export function formatProductSheet(p: Product, now: Date = new Date()): string {
         } else {
             lines.push(`- Preço promocional disponível${until}: ${promo}.`);
             lines.push('  COMO USAR: apresente SEMPRE o preço normal primeiro e não mencione a promoção de início.');
-            lines.push('  Na PRIMEIRA reclamação de preço ou PRIMEIRO pedido de desconto ("tá caro", "achei caro", "faz mais barato?", "tem desconto?"), NÃO baixe ainda:');
+            lines.push('  Na PRIMEIRA reclamação de preço ou PRIMEIRO pedido de desconto ("tá caro", "achei caro", "faz mais barato?", "tem desconto?", "vi por R$ X em outro lugar", "só tenho R$ X"), NÃO baixe ainda:');
             lines.push(`  acolha, mostre o valor com 1 ou 2 benefícios desta ficha ligados ao que ela contou, ${byLink ? 'lembre que o pagamento é seguro, pelo link' : 'lembre que ela só paga quando receber'}`);
             lines.push('  e pergunte se, conseguindo uma condição especial, ela já fecha o pedido.');
             lines.push(`  Libere o ${promo} se ela insistir no preço ou pedir desconto de novo, se disser que fecha com a condição especial,`);

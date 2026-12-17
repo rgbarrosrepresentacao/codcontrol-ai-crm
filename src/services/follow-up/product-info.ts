@@ -19,8 +19,7 @@ export function followupProductInfo(p: Product | null | undefined, now: Date = n
         const total = Number(o?.price);
         if (!label || !Number.isFinite(total) || total <= 0) continue;
         const qty = Number(label.match(/\d+/)?.[0]);
-        const each = qty > 1 ? ` (fica ${formatBRL(Math.round((total / qty) * 100) / 100)} cada)` : '';
-        lines.push(`Oferta: ${label} — ${formatBRL(total)}${each}`);
+        lines.push(`Oferta: ${label} — total ${formatBRL(total)}${qty > 1 ? kitEachNote(total, qty) : ''}`);
     }
 
     if (p.delivery_time?.trim()) lines.push(`Prazo de entrega: ${p.delivery_time.trim()}`);
@@ -38,4 +37,16 @@ export function followupProductInfo(p: Product | null | undefined, now: Date = n
         lines.push('Desconto: não existe. Não ofereça desconto.');
     }
     return lines.join('\n');
+}
+
+/**
+ * Valor de cada peça no kit, sempre junto do total: "menos de R$ 90 cada".
+ * Sozinho, "R$ 90 cada" fez cliente achar que o kit custava R$ 90.
+ */
+export function kitEachNote(total: number, qty: number): string {
+    const cents = Math.round(total * 100);
+    const text = cents % (qty * 100) === 0
+        ? `R$ ${cents / qty / 100} cada`
+        : `menos de R$ ${Math.ceil(cents / qty / 100)} cada`;
+    return ` (sai ${text}; diga sempre o total do kit antes, nunca só o valor de cada)`;
 }

@@ -1,4 +1,6 @@
 import { getSupabaseAdmin } from '@/lib/supabase-admin';
+import { historyForAI } from '@/services/whatsapp/sales-flow';
+import { ownerFollowUpSkip } from '@/services/follow-up/owner';
 import { tagAllowedForFollowUp } from './schedule';
 import { followupProductInfo } from './product-info';
 import type { Product } from '@/services/whatsapp/product-sheet';
@@ -166,6 +168,12 @@ export class FollowUpProcessor {
                         if (deliveryBlock) skipReason = deliveryBlock;
                     }
 
+                    // O dono escreveu na conversa nas últimas 24 h: ele está cuidando, o lembrete não sai.
+                    if (!skipReason) {
+                        const ownerSkip = await ownerFollowUpSkip(supabase, attempt.conversation_id);
+                        if (ownerSkip) skipReason = ownerSkip;
+                    }
+
                     // 8. Validar regras de negócio adicionais com base nos dados carregados
                     if (!skipReason && contact && settings) {
                         const aiTag = contact.ai_tag || '';
@@ -235,7 +243,7 @@ export class FollowUpProcessor {
                     // 9. Buscar as últimas 20 mensagens da conversa para dar contexto à IA
                     const { data: historyMsgs, error: histErr } = await supabase
                         .from('messages')
-                        .select('from_me, content, created_at')
+                        .select('from_me, ai_generated, content, created_at')
                         .eq('conversation_id', attempt.conversation_id)
                         .order('created_at', { ascending: false }) // As 30 mais recentes...
                         .limit(30);
@@ -244,10 +252,8 @@ export class FollowUpProcessor {
                         throw new Error(`Erro ao buscar histórico de mensagens: ${histErr.message}`);
                     }
 
-                    const formattedHistory = (historyMsgs || []).reverse().map(m => ({ // ...em ordem de conversa
-                        role: m.from_me ? 'assistant' as const : 'user' as const,
-                        content: m.content || ''
-                    }));
+                    // ...em ordem de conversa; as mensagens do dono vão marcadas para o lembrete seguir o que ele combinou.
+                    const formattedHistory = historyForAI((historyMsgs || []).reverse());
 
                     // 10. Carregar configuração de IA do usuário (para obter bot_name, system_prompt, tone)
                     const { data: aiConfig } = await supabase

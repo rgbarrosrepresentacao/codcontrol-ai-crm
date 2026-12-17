@@ -11,7 +11,8 @@ import { KnowledgeService } from '@/services/whatsapp/knowledge';
 import { NotificationService } from '@/services/whatsapp/notifications';
 import { evolutionApi } from '@/lib/evolution';
 import { generateSpeech } from '@/lib/openai-tts';
-import { buildDedupKeys, getRawText, PROTECTED_TAGS, PAUSE_TAGS, buildDateTimeContext, isOptOut, isHumanRequest, extractAdContext, findRawAdPayload, formatOriginSource, toWhatsAppFormat, splitIntoBubbles, NO_COVERAGE_TAG } from '@/services/whatsapp/rules';
+import { historyForAI, isOwnerMessage, ownerActiveRecently, OWNER_PAUSE_MINUTES, OWNER_MESSAGES_RULE, isReturningAdClick, RETURNING_CLIENT_RULE, salesStageHint, skipRepeatedEmoji, type HistoryRow } from '@/services/whatsapp/sales-flow';
+import { buildDedupKeys, getRawText, PROTECTED_TAGS, PAUSE_TAGS, buildDateTimeContext, isOptOut, isHumanRequest, extractAdContext, findRawAdPayload, formatOriginSource, toWhatsAppFormat, splitIntoBubbles, NO_COVERAGE_TAG, stripBotMarkers } from '@/services/whatsapp/rules';
 import { HANDOFF_MESSAGES } from '@/lib/constants';
 import { ProductService } from '@/services/whatsapp/products';
 import { parseOptionList, formatBRL } from '@/services/whatsapp/product-sheet';
@@ -744,13 +745,31 @@ async function handleWebhookLogic(body: any, correlationId: string, isRetry: boo
         }
 
         const { context: knowledgeContext, items: knowledgeItems } = await KnowledgeService.buildContext(profile.id, campaignId);
-        const { data: history } = await supabase.from('messages').select('content, from_me').eq('conversation_id', conversationId).order('created_at', { ascending: false }).limit(50);
-        const formattedHistory = (history || []).reverse().map(m => ({ role: m.from_me ? 'assistant' : 'user', content: m.content }));
+        const { data: history } = await supabase.from('messages').select('content, from_me, ai_generated, created_at').eq('conversation_id', conversationId).order('created_at', { ascending: false }).limit(50);
+        const historyRows = ((history || []) as HistoryRow[]).reverse();
+        // Mensagens do dono vão marcadas: a IA segue o que ele combinou em vez de achar que foi ela.
+        const formattedHistory = historyForAI(historyRows);
+
+        // O dono acabou de escrever nesta conversa: a IA não fala por cima dele.
+        if (ownerActiveRecently(historyRows)) {
+            console.log(`[CLIENT_WITHOUT_REPLY] [${correlationId}] O dono escreveu nesta conversa há menos de ${OWNER_PAUSE_MINUTES} min; a IA espera.`);
+            return;
+        }
+        // Emoji atrás de emoji: a IA já respondeu um há pouco; não repete a mesma pergunta.
+        if (skipRepeatedEmoji(historyRows)) {
+            console.log(`[CLIENT_WITHOUT_REPLY] [${correlationId}] Só emoji de novo logo depois de uma resposta; a IA não repete.`);
+            return;
+        }
 
         // B8: sempre no horário de Brasília, independentemente do fuso do servidor.
         const dateTimeContext = buildDateTimeContext();
 
         let customLeadContext = dateTimeContext;
+        if (historyRows.some(isOwnerMessage)) customLeadContext += `\n${OWNER_MESSAGES_RULE}`;
+        if (isReturningAdClick(textMessage, historyRows)) {
+            customLeadContext += `\n${RETURNING_CLIENT_RULE}`;
+            console.log(`[RETURNING_CLIENT] [${correlationId}] Cliente clicou de novo no anúncio; sem nova apresentação.`);
+        }
         // A IA fica sabendo se a resposta dela vai virar áudio (senão ela diz "não consigo mandar áudio").
         const willBeAudio = willReplyWithAudio({ audioEnabled: aiConfig.audio_enabled, customerSentAudio: isAudioMessage, preference: audioPreference });
         const audioNote = audioContext({ audioEnabled: aiConfig.audio_enabled, willBeAudio, preference: audioPreference, askedNow: audioAskedNow });
@@ -878,6 +897,10 @@ async function handleWebhookLogic(body: any, correlationId: string, isRetry: boo
             ].filter(Boolean).join(' e ');
             customLeadContext += `\n[ANTES DO RESUMO] Confira no histórico se a cliente já escolheu ${choices}. Se ainda não escolheu, pergunte isso agora: é o próximo passo, antes do nome e do número da casa.`;
         }
+
+        // Etapa da venda: viu o preço e ainda não mandou o CEP → o próximo passo é o CEP.
+        const stageHint = salesStageHint({ rows: historyRows, hasCep: !!cepToCheck, saleMode, isBuyer: wasBuyerAtStart || !!deliveryOrder || !!recentOrder });
+        if (stageHint) customLeadContext += `\n${stageHint}`;
 
         // ── TRAVA DO PEDIDO (roda ANTES da resposta) ──
         // O "sim" da cliente ao resumo é conferido por regra fixa. Se ela confirmou, o
@@ -1159,7 +1182,7 @@ async function handleWebhookLogic(body: any, correlationId: string, isRetry: boo
         reply = deliveryMarks.text;
 
         const { item: mediaItem, cleanReply } = KnowledgeService.detectMediaTrigger(reply, knowledgeItems);
-        reply = toWhatsAppFormat(cleanReply);
+        reply = stripBotMarkers(toWhatsAppFormat(cleanReply));
 
         // Texto, áudio, ou os dois (resumo, pedido confirmado e link vão sempre por escrito).
         const mode = replyMode({

@@ -52,11 +52,12 @@ ${items.map(k => `- ID:${k.id} | Tipo:${k.media_type} | Nome:"${k.name}" | Descr
      * Detecta se a IA enviou um gatilho de mídia e limpa a resposta
      */
     static detectMediaTrigger(reply: string, items: any[]): { item: any | null; cleanReply: string } {
-        const mediaTagMatch = reply.match(/\[SEND_MEDIA:([a-zA-Z0-9\-]+)\]/);
+        // Aceita o marcador com espaços ou letras minúsculas ("[ SEND_MEDIA: id ]"): a cliente nunca pode vê-lo.
+        const mediaTagMatch = reply.match(/\[\s*SEND_MEDIA\s*:\s*([a-zA-Z0-9\-]+)\s*\]/i);
         if (mediaTagMatch) {
-            const mediaId = mediaTagMatch[1];
-            const item = items.find(k => k.id === mediaId) || null;
-            const cleanReply = reply.replace(/\s*\[SEND_MEDIA:[a-zA-Z0-9\-]+\]/g, '').trim();
+            const mediaId = mediaTagMatch[1].toLowerCase();
+            const item = items.find(k => String(k.id).toLowerCase() === mediaId) || null;
+            const cleanReply = reply.replace(/\s*\[\s*SEND_MEDIA\s*:\s*[a-zA-Z0-9\-]*\s*\]/gi, '').trim();
             return { item, cleanReply };
         }
         return { item: null, cleanReply: reply };
@@ -93,6 +94,7 @@ ${items.map(k => `- ID:${k.id} | Tipo:${k.media_type} | Nome:"${k.name}" | Descr
                     from_me: true,
                     content: `[MÍDIA ENVIADA: ${item.id} | ${item.name}]`,
                     type: mType,
+                    payload: { mediaUrl: item.media_url, knowledgeId: item.id, mediaName: item.name },
                     ai_generated: true,
                     status: 'sent'
                 });
@@ -111,6 +113,7 @@ ${items.map(k => `- ID:${k.id} | Tipo:${k.media_type} | Nome:"${k.name}" | Descr
                     from_me: true,
                     content: `[MÍDIA ENVIADA: ${item.id} | ${item.name}]`,
                     type: mType,
+                    payload: { mediaUrl: item.media_url, knowledgeId: item.id, mediaName: item.name },
                     ai_generated: true,
                     status: 'failed',
                     error_message: errMsg
