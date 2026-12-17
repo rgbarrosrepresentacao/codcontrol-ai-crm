@@ -49,9 +49,10 @@ create table if not exists public.social_posts (
 );
 create index if not exists social_posts_due_idx on public.social_posts (status, scheduled_at);
 create index if not exists social_posts_user_idx on public.social_posts (user_id, scheduled_at desc);
+create index if not exists social_posts_account_idx on public.social_posts (account_id);
 alter table public.social_posts enable row level security;
 drop policy if exists "social_posts: dono lê o seu" on public.social_posts;
-create policy "social_posts: dono lê o seu" on public.social_posts for select to authenticated using (auth.uid() = user_id);
+create policy "social_posts: dono lê o seu" on public.social_posts for select to authenticated using ((select auth.uid()) = user_id);
 
 -- Fotos e vídeos dos posts: o Instagram baixa por um link público.
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
