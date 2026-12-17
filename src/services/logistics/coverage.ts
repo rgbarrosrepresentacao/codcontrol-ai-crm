@@ -88,8 +88,13 @@ export function isCovered(list: CoverageList, city: string | null | undefined, u
 
 /** Acha um CEP no texto (8 dígitos, com ou sem traço/ponto), sem pegar pedaço de telefone. */
 export function extractCep(text: string | null | undefined): string | null {
-    const m = (text || '').match(/(?<![\d])(\d{2})\.?(\d{3})[-\s.]?(\d{3})(?![\d])/);
-    return m ? `${m[1]}${m[2]}${m[3]}` : null;
+    const t = text || '';
+    const m = t.match(/(?<![\d])(\d{2})\.?(\d{3})[-\s.]?(\d{3})(?![\d])/);
+    if (m) return `${m[1]}${m[2]}${m[3]}`;
+    // Zero a mais no CEP geral da cidade ("55380.0000", "55380-0000"): vira 55380-000.
+    // Só com o final todo zero, para não adivinhar outros números.
+    const z = t.match(/(?<![\d])(\d{2})\.?(\d{3})[-\s.]?0000(?![\d])/);
+    return z ? `${z[1]}${z[2]}000` : null;
 }
 
 export function formatCep(digits: string): string {

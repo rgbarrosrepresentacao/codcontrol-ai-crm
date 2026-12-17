@@ -55,6 +55,10 @@ describe('achar o CEP na mensagem', () => {
     it('pega CEP com e sem traço e ignora telefone', () => {
         expect(extractCep('meu cep é 65550-000')).toBe('65550000');
         expect(extractCep('65550000')).toBe('65550000');
+        expect(extractCep('Cep 55380.0000')).toBe('55380000');
+        expect(extractCep('55380-0000')).toBe('55380000');
+        expect(extractCep('553800001')).toBeNull();
+        expect(extractCep('55380-1234')).toBeNull();
         expect(extractCep('CEP 01.310-100')).toBe('01310100');
         expect(extractCep('meu zap 98988887777')).toBeNull();
         expect(extractCep('número 265')).toBeNull();
