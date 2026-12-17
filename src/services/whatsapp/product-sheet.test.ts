@@ -76,6 +76,16 @@ describe('regra da promoção', () => {
         expect(sheet).toMatch(/Nunca ofereça menos que R\$\s?147,00/);
     });
 
+    it('aceita o valor que a cliente oferece entre a promoção e o preço normal', () => {
+        const sheet = formatProductSheet(base, now);
+        expect(sheet).toMatch(/OFERTA DA CLIENTE: .* de R\$\s?147,00 até R\$\s?197,00, aceite o valor DELA/);
+        expect(sheet).toMatch(/abaixo de R\$\s?147,00, ofereça R\$\s?147,00/);
+    });
+
+    it('promoção anunciada não ganha a regra de oferta da cliente', () => {
+        expect(formatProductSheet({ ...base, promo_rule: 'anunciada' }, now)).not.toContain('OFERTA DA CLIENTE');
+    });
+
     it('anunciada: pode falar o de/por desde o início, com a data real', () => {
         const sheet = formatProductSheet({ ...base, promo_rule: 'anunciada', promo_ends_at: '2026-12-10' }, now);
         expect(sheet).toMatch(/PROMOÇÃO EM VIGOR \(válida até 10\/12\/2026\): R\$\s?147,00/);

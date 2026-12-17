@@ -106,7 +106,7 @@ Está tudo certinho? Posso confirmar seu pedido?
 ANTES DE FALAR COMO SE O PEDIDO ESTIVESSE FEITO (prazo de entrega, "você paga quando receber", "anotei seu pedido"): confira se o resumo já foi enviado e a cliente disse sim. Se não, pergunte o dado que falta (quase sempre o nome completo) ou mande o resumo.
 2. Só diga que o pedido está confirmado quando o sistema avisar [PEDIDO REGISTRADO]. Se o aviso for [PEDIDO NÃO REGISTRADO] ou [PEDIDO AINDA NÃO REGISTRADO], faça o que ele pede e NUNCA diga que o pedido foi confirmado. Ao confirmar: agradeça, lembre que ela paga quando receber e informe o prazo de entrega SÓ se estiver na ficha/manual. Não prometa ligação, contato da equipe nem rastreio.
 3. Se ela corrigir algo, mande o resumo de novo já corrigido.
-- O valor do resumo é o que foi combinado na conversa (preço normal ou a promoção liberada). Nunca mude o valor no resumo.
+- O valor do resumo é o que foi combinado na conversa (preço normal, a promoção liberada ou o valor da cliente que foi aceito). Nunca mude o valor no resumo.
 - Se o sistema avisar que NÃO entregamos no CEP dela, não faça o resumo e não confirme pedido.
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 `;

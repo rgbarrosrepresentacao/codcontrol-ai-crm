@@ -201,6 +201,8 @@ export function formatProductSheet(p: Product, now: Date = new Date()): string {
             lines.push(`  Libere o ${promo} se ela insistir no preço ou pedir desconto de novo, se disser que fecha com a condição especial,`);
             lines.push('  ou se estiver desistindo da compra ("não tenho esse dinheiro", "vou deixar pra depois", "aí não dá").');
             lines.push(`  Ao liberar, trate como condição especial da loja, sem inventar prazo ou escassez, e já conduza para fechar o pedido. Nunca ofereça menos que ${promo}.`);
+            lines.push(`  OFERTA DA CLIENTE: se ela disser quanto paga por 1 unidade ("pago 130", "faz por 130?", "vi por 130 em outro lugar") e o valor for de ${promo} até ${regular}, aceite o valor DELA na hora ("Fechado! Faço por R$ X pra você 😊") e já siga para o pedido. Não ofereça menos do que ela pediu.`);
+            lines.push(`  Se o valor dela for abaixo de ${promo}, ofereça ${promo} como condição especial (nunca menos). O valor combinado é o que vai no resumo do pedido.`);
         }
     }
 
