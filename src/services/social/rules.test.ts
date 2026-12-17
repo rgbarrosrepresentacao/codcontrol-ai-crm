@@ -79,4 +79,9 @@ describe('instagram config', () => {
         expect(u.searchParams.get('state')).toBe('abc')
         expect(u.toString()).not.toContain('s&')
     })
+    it('endereço de volta usa só o domínio, mesmo com caminho na APP_URL', () => {
+        const c = instagramConfig({ APP_URL: 'https://codcontrolpro.bond/api/whatsapp/webhook' })
+        expect(c.redirectUri).toBe('https://codcontrolpro.bond/api/social/instagram/callback')
+        expect(instagramConfig({}).redirectUri).toBe('https://codcontrolpro.bond/api/social/instagram/callback')
+    })
 })
