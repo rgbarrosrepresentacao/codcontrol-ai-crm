@@ -31,7 +31,7 @@ const courses = [
                 id: 'ERQwE4KRW6U',
                 title: 'Aula 3 – Configurar a IA + Conectar API do GPT',
                 duration: '08:30',
-                description: 'Automatize seu atendimento no WhatsApp configurando a IA e conectando a API do GPT.'
+                description: 'Configure a IA para atender no WhatsApp. Atenção: hoje a IA já vem pronta com os Créditos CodControl (menu Créditos de IA). Conectar a sua própria chave da OpenAI, como no vídeo, é opcional.'
             },
             {
                 id: 'R0CWtRnskGE',

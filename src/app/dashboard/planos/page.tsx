@@ -78,6 +78,8 @@ export default async function PlanosPage() {
                             kiwifyUrl={COMPLETE_PLAN.checkoutUrl || null}
                             isPopular
                             affiliateId={profile?.affiliate_id}
+                            buyerEmail={user.email}
+                            buyerName={profile?.name}
                             label="Assinar agora"
                         />
                     )}

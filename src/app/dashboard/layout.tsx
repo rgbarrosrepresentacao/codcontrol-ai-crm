@@ -40,6 +40,8 @@ export default async function DashboardLayout({ children }: { children: React.Re
                     planName={planName}
                     isAdmin={profile?.is_admin}
                     affiliateId={affiliateId}
+                    buyerEmail={user.email}
+                    buyerName={profile?.name}
                 />
                 {/* Alerta de status da chave OpenAI */}
                 <OpenAiKeyAlert
@@ -52,6 +54,8 @@ export default async function DashboardLayout({ children }: { children: React.Re
                     subscriptionStatus={profile?.stripe_subscription_status}
                     isActiveAccount={profile?.is_active}
                     affiliateId={affiliateId}
+                    buyerEmail={user.email}
+                    buyerName={profile?.name}
                 >
                     {children}
                 </TrialWall>

@@ -58,8 +58,27 @@ export const AI_CREDIT_PACKS: ReadonlyArray<{ reais: number; checkoutUrl: string
 /** Presente de crédito de IA no teste grátis (uma vez por número de WhatsApp). */
 export const AI_TRIAL_BONUS_REAIS = 5
 
-/** Junta o código de afiliado ao link, quando houver. */
-export function withAffiliate(url: string, affiliateId?: string | null): string {
-    if (!url || !affiliateId) return url
-    return `${url}${url.includes('?') ? '&' : '?'}afid=${encodeURIComponent(affiliateId)}`
+export interface CheckoutBuyer { email?: string | null; name?: string | null }
+
+/**
+ * Monta o link de pagamento da Kiwify: junta o afiliado e já deixa preenchidos
+ * o e-mail e o nome da conta. Assim a pessoa paga com o MESMO e-mail do cadastro
+ * e o acesso é liberado sozinho.
+ */
+export function checkoutLink(url: string, opts: { affiliateId?: string | null } & CheckoutBuyer = {}): string {
+    if (!url || !/^https?:\/\//.test(url)) return url
+    const params: Array<[string, string]> = []
+    if (opts.affiliateId) params.push(['afid', opts.affiliateId])
+    const email = (opts.email || '').trim()
+    if (email.includes('@')) params.push(['email', email])
+    const name = (opts.name || '').trim()
+    if (name && !name.includes('@')) params.push(['name', name])
+    if (!params.length) return url
+    const query = params.map(([k, v]) => `${k}=${encodeURIComponent(v)}`).join('&')
+    return `${url}${url.includes('?') ? '&' : '?'}${query}`
+}
+
+/** Junta o código de afiliado ao link, quando houver (e os dados da conta, se vierem). */
+export function withAffiliate(url: string, affiliateId?: string | null, buyer: CheckoutBuyer = {}): string {
+    return checkoutLink(url, { affiliateId, ...buyer })
 }

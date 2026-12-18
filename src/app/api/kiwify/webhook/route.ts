@@ -5,6 +5,7 @@ import { SUBSCRIPTION_CONSTANTS } from '@/lib/constants'
 import { classifyKiwifyPurchase, hasSubscription, amountInReais } from '@/lib/kiwify-plan'
 import { creditFromPurchase } from '@/services/ai-credits/wallet'
 import { alertSourceCodeSale, sendToAdmin } from '@/services/signup/source-code-sale'
+import { welcomePaidBuyer } from '@/services/signup/paid-signup'
 
 export const dynamic = 'force-dynamic'
 
@@ -265,6 +266,10 @@ export async function POST(req: NextRequest) {
             })
 
             console.log(`[KIWIFY_WEBHOOK] ✅ New user provisioned: ${email}`)
+
+            // A conta nasceu com senha aleatória: avisa a pessoa como entrar e avisa o dono.
+            const welcome = await welcomePaidBuyer(supabase, { email, name: fullName, phone: customer.mobile || customer.phone || '' })
+            console.log(`[KIWIFY_WEBHOOK] Acesso da conta nova: e-mail ${welcome.emailSent ? 'ok' : 'falhou'}, WhatsApp ${welcome.whatsappSent ? 'ok' : 'não'}, dono ${welcome.ownerAlerted ? 'avisado' : 'NÃO avisado'}${welcome.otherAccountEmail ? ', já tinha conta com outro e-mail' : ''}.`)
         }
 
         return NextResponse.json({ received: true })

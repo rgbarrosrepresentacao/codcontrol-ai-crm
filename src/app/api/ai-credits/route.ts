@@ -3,6 +3,7 @@ import { z } from 'zod'
 import { createSupabaseServerClient } from '@/lib/supabase-server'
 import { getSupabaseAdmin } from '@/lib/supabase-admin'
 import { creditsOverview, setAiMode } from '@/services/ai-credits/wallet'
+import { checkoutLink } from '@/lib/offers'
 
 export const dynamic = 'force-dynamic'
 
@@ -12,7 +13,10 @@ export async function GET() {
     const { data: { user } } = await supabase.auth.getUser()
     if (!user) return NextResponse.json({ error: 'Não autorizado' }, { status: 401 })
     try {
-        return NextResponse.json(await creditsOverview(getSupabaseAdmin(), user.id))
+        const overview = await creditsOverview(getSupabaseAdmin(), user.id)
+        // Recarga já com o e-mail da conta preenchido: o crédito cai na conta certa.
+        const packs = overview.packs.map(p => ({ ...p, checkoutUrl: checkoutLink(p.checkoutUrl, { email: user.email }) }))
+        return NextResponse.json({ ...overview, packs })
     } catch (err) {
         console.error('[AI_CREDITS_API] Falha ao montar a tela:', err instanceof Error ? err.message : err)
         return NextResponse.json({ error: 'Não consegui carregar seus créditos agora.' }, { status: 500 })

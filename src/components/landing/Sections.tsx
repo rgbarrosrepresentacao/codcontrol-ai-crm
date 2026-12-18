@@ -5,7 +5,9 @@ import {
     ArrowRight, Bot, Check, CheckCircle2, Code2, Megaphone, MessageCircle, Mic, Smartphone, BellRing, BookOpen,
     Workflow, Truck, TrendingUp, Clock, Sparkles, Users, MapPin, ShieldCheck, Plus, Info, QrCode,
 } from 'lucide-react'
-import { COMPLETE_PLAN, SOURCE_CODE_OFFER } from '@/lib/offers'
+import { COMPLETE_PLAN, SOURCE_CODE_OFFER, AI_CREDIT_PACKS, AI_TRIAL_BONUS_REAIS } from '@/lib/offers'
+
+const MENOR_RECARGA = Math.min(...AI_CREDIT_PACKS.map(p => p.reais))
 import { Reveal } from './motion'
 
 const SIGNUP = '/register?plan=completo'
@@ -165,7 +167,7 @@ export function ValueStack() {
                                 </p>
                                 <p className="mt-6 flex items-start gap-2 rounded-2xl border border-[var(--lp-line)] bg-white/[0.04] p-4 text-sm leading-relaxed text-[var(--lp-on-dark-soft)]">
                                     <Info className="mt-0.5 h-4 w-4 shrink-0 text-[var(--lp-mint)]" />
-                                    A IA usa a sua própria chave da OpenAI: você paga direto a eles, só pelo que usar. A gente não cobra nada em cima.
+                                    A IA gasta créditos conforme conversa. No teste você ganha R$ {AI_TRIAL_BONUS_REAIS} de presente; depois recarrega dentro do CodControl, a partir de R$ {MENOR_RECARGA}, e paga só pelo que usar. Se preferir, use a sua própria chave da OpenAI.
                                 </p>
                             </div>
                             <ul className="grid content-start gap-x-6 gap-y-3 sm:grid-cols-2">
@@ -276,7 +278,7 @@ export function Founder() {
 const FAQ = [
     { q: 'Preciso de cartão para testar?', a: 'Não. Você cria a conta, recebe um código no WhatsApp e usa tudo por 7 dias. Só paga se quiser continuar.' },
     { q: 'Funciona com o meu número de WhatsApp?', a: 'Sim. Você pode conectar pela API Oficial da Meta ou pelo QR Code, e ter até 3 números na mesma conta.' },
-    { q: 'Preciso pagar a OpenAI à parte?', a: 'Sim. A Camila usa a sua própria chave da OpenAI, e você paga direto a eles só pelo que usar. A gente não cobra nada em cima disso.' },
+    { q: 'Como pago a inteligência artificial?', a: `A Camila gasta créditos de IA conforme conversa com as clientes. No teste você ganha R$ ${AI_TRIAL_BONUS_REAIS} de presente. Depois é só recarregar dentro do CodControl, a partir de R$ ${MENOR_RECARGA}, sem configurar nada, e você vê o saldo e quanto já gastou. Se preferir, pode colar a sua própria chave da OpenAI e pagar direto a eles.` },
     { q: 'A Meta cobra alguma coisa?', a: 'Na API Oficial, responder a cliente nas 24 horas depois que ela falou com você é grátis. Mensagens fora desse prazo usam modelos aprovados pela Meta, que ela cobra à parte, direto de você.' },
     { q: 'Como funciona a conexão com o Claude?', a: 'Você cria um link em “Conectar Claude” e cola no Claude, em Configurações → Conectores. Aí é só pedir em português. Você escolhe se ele só vê, se também edita ou se tem acesso total. É preciso ter uma conta no Claude.' },
     { q: 'Funciona com a Logzz?', a: 'Sim. Com a Logzz conectada, o status de cada pedido se atualiza sozinho e a cliente recebe os avisos de entrega automaticamente.' },

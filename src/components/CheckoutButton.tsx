@@ -1,19 +1,24 @@
 'use client'
 import { useState } from 'react'
 import { ArrowRight, Loader2 } from 'lucide-react'
+import { checkoutLink } from '@/lib/offers'
 
 export function CheckoutButton({
     priceId,
     kiwifyUrl,
     isPopular,
     label,
-    affiliateId
+    affiliateId,
+    buyerEmail,
+    buyerName,
 }: {
     priceId: string | null;
     kiwifyUrl?: string | null;
     isPopular: boolean;
     label: string;
     affiliateId?: string | null;
+    buyerEmail?: string | null;
+    buyerName?: string | null;
 }) {
     const [loading, setLoading] = useState(false)
 
@@ -21,14 +26,8 @@ export function CheckoutButton({
         if (kiwifyUrl) {
             setLoading(true)
             
-            // Injeta o affiliate_id se existir
-            let finalUrl = kiwifyUrl
-            if (affiliateId) {
-                const separator = finalUrl.includes('?') ? '&' : '?'
-                finalUrl = `${finalUrl}${separator}afid=${encodeURIComponent(affiliateId)}`
-            }
-
-            window.location.href = finalUrl
+            // Afiliado + e-mail e nome da conta já preenchidos na Kiwify
+            window.location.href = checkoutLink(kiwifyUrl, { affiliateId, email: buyerEmail, name: buyerName })
             return
         }
 

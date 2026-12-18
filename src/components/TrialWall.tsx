@@ -19,7 +19,9 @@ export function TrialWall({
     trialEndsAt,
     subscriptionStatus,
     isActiveAccount,
-    affiliateId
+    affiliateId,
+    buyerEmail,
+    buyerName,
 }: {
     children: React.ReactNode,
     isAdmin: boolean,
@@ -27,6 +29,8 @@ export function TrialWall({
     subscriptionStatus?: string | null,
     isActiveAccount?: boolean,
     affiliateId?: string | null
+    buyerEmail?: string | null
+    buyerName?: string | null
 }) {
     const pathname = usePathname()
     const router = useRouter()
@@ -99,7 +103,7 @@ export function TrialWall({
             name: COMPLETE_PLAN.name,
             price: `${COMPLETE_PLAN.price}${COMPLETE_PLAN.period}`,
             description: `Tudo liberado · até ${COMPLETE_PLAN.maxWhatsapp} WhatsApps · API Oficial da Meta · IA vendedora`,
-            link: COMPLETE_PLAN.checkoutUrl ? withAffiliate(COMPLETE_PLAN.checkoutUrl, affiliateId) : '/dashboard/planos',
+            link: COMPLETE_PLAN.checkoutUrl ? withAffiliate(COMPLETE_PLAN.checkoutUrl, affiliateId, { email: buyerEmail, name: buyerName }) : '/dashboard/planos',
             icon: Sparkles,
             highlighted: true,
         },

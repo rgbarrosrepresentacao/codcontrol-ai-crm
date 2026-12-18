@@ -1,12 +1,12 @@
 'use client'
 import { useState } from 'react'
 import { Clock, RefreshCw, X } from 'lucide-react'
-import { COMPLETE_PLAN, withAffiliate } from '@/lib/offers'
+import { COMPLETE_PLAN, withAffiliate, type CheckoutBuyer } from '@/lib/offers'
 
 // ─── Link de renovação (plano único) ─────────────────────────────────────────
-function getRenewalLink(_planName: string, affiliateId?: string | null): string {
+function getRenewalLink(_planName: string, affiliateId?: string | null, buyer: CheckoutBuyer = {}): string {
     if (!COMPLETE_PLAN.checkoutUrl) return '/dashboard/planos'
-    return withAffiliate(COMPLETE_PLAN.checkoutUrl, affiliateId)
+    return withAffiliate(COMPLETE_PLAN.checkoutUrl, affiliateId, buyer)
 }
 
 interface SubscriptionAlertProps {
@@ -15,6 +15,8 @@ interface SubscriptionAlertProps {
     planName:           string
     isAdmin?:           boolean
     affiliateId?:       string | null
+    buyerEmail?:        string | null
+    buyerName?:         string | null
 }
 
 export function SubscriptionAlert({
@@ -23,6 +25,8 @@ export function SubscriptionAlert({
     planName,
     isAdmin,
     affiliateId,
+    buyerEmail,
+    buyerName,
 }: SubscriptionAlertProps) {
     const [dismissed, setDismissed] = useState(false)
 
@@ -80,7 +84,7 @@ export function SubscriptionAlert({
         daysLeft === 1 ? 'Sua mensalidade vence hoje!' :
                          `Sua mensalidade vence em ${daysLeft} dias.`
 
-    const renewalLink = getRenewalLink(planName, affiliateId)
+    const renewalLink = getRenewalLink(planName, affiliateId, { email: buyerEmail, name: buyerName })
 
     // ─── Render ───────────────────────────────────────────────────────────────
     return (
