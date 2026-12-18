@@ -6,6 +6,16 @@ export async function middleware(request: NextRequest) {
     const pathname = request.nextUrl.pathname
     // Domínio das páginas de venda dos clientes: sem login nem sessão do CRM.
     if (isPagesHost(request.headers.get('host'))) return NextResponse.next()
+    // Link de troca de senha que caiu na página inicial (?code=...): leva para a tela de nova senha.
+    if (pathname === '/') {
+        const code = request.nextUrl.searchParams.get('code')
+        if (!code) return NextResponse.next()
+        // Endereço relativo: atrás do proxy o request.url aponta para localhost.
+        return new NextResponse(null, {
+            status: 307,
+            headers: { Location: `/reset-password?code=${encodeURIComponent(code)}` },
+        })
+    }
     const response = NextResponse.next()
 
     try {
@@ -71,6 +81,7 @@ export async function middleware(request: NextRequest) {
 
 export const config = {
     matcher: [
+        '/',
         '/dashboard/:path*',
         '/login',
         '/register',
