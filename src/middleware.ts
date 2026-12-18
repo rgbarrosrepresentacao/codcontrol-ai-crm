@@ -10,11 +10,8 @@ export async function middleware(request: NextRequest) {
     if (pathname === '/') {
         const code = request.nextUrl.searchParams.get('code')
         if (!code) return NextResponse.next()
-        // Endereço relativo: atrás do proxy o request.url aponta para localhost.
-        return new NextResponse(null, {
-            status: 307,
-            headers: { Location: `/reset-password?code=${encodeURIComponent(code)}` },
-        })
+        // Endereço do site público: atrás do proxy o request.url aponta para localhost.
+        return NextResponse.redirect(new URL(`/reset-password?code=${encodeURIComponent(code)}`, publicOrigin()))
     }
     const response = NextResponse.next()
 
@@ -77,6 +74,10 @@ export async function middleware(request: NextRequest) {
     }
 
     return response
+}
+
+function publicOrigin(): string {
+    try { return new URL(process.env.NEXT_PUBLIC_APP_URL || '').origin } catch { return 'https://codcontrolpro.bond' }
 }
 
 export const config = {
