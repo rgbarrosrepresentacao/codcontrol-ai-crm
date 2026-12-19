@@ -16,7 +16,7 @@ import { AnnouncementBanner } from '@/components/AnnouncementBanner'
 interface NavItem { href: string; label: string; icon: LucideIcon; external?: boolean }
 interface NavGroup { title?: string; items: NavItem[] }
 
-const SUPPORT_URL = 'https://wa.me/5598985086010?text=Ol%C3%A1!%20Preciso%20de%20suporte%20com%20o%20CodControl%20AI%20CRM.'
+const SUPPORT_URL = 'https://wa.me/5598984426359?text=Ol%C3%A1!%20Preciso%20de%20suporte%20com%20o%20CodControl%20AI%20CRM.'
 
 function buildGroups(isAdmin: boolean, metaAllowed: boolean): NavGroup[] {
     const groups: NavGroup[] = [
