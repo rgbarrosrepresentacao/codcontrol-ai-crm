@@ -2,7 +2,7 @@
 import Link from 'next/link'
 import Image from 'next/image'
 import { useEffect, useState } from 'react'
-import { ArrowRight, Play, ShieldCheck, Sparkles, Truck, Mic, CheckCheck, BellRing } from 'lucide-react'
+import { ArrowRight, Play, ShieldCheck, Sparkles, Truck, Mic, CheckCheck, BellRing, MessageCircle } from 'lucide-react'
 import { COMPLETE_PLAN } from '@/lib/offers'
 import { useInView, useReducedMotion, useTimeline } from './motion'
 
@@ -152,14 +152,15 @@ export function Hero() {
             <div className="relative mx-auto grid max-w-7xl items-center gap-14 px-4 sm:px-6 lg:grid-cols-[1.05fr_1fr]">
                 <div className="text-left">
                     <p className="inline-flex items-center gap-2 rounded-full border border-[var(--lp-line-strong)] bg-white/5 px-3.5 py-1.5 text-xs font-semibold text-[var(--lp-mint)]">
-                        <Truck className="h-3.5 w-3.5" /> Para quem vende com pagamento na entrega
+                        <MessageCircle className="h-3.5 w-3.5" /> Para qualquer negócio que vende pelo WhatsApp
                     </p>
                     <h1 className="lp-display mt-6 text-[2.75rem] font-extrabold leading-[0.98] text-white sm:text-6xl lg:text-[4.4rem]">
-                        Do “oi” no WhatsApp ao dinheiro na mão.{' '}
+                        Do “oi” no WhatsApp à venda fechada.{' '}
                         <span className="bg-gradient-to-r from-[var(--lp-mint)] via-[var(--lp-emerald)] to-[var(--lp-gold)] bg-clip-text text-transparent">No automático.</span>
                     </h1>
                     <p className="mt-6 max-w-xl text-lg leading-relaxed text-[var(--lp-on-dark-soft)]">
-                        A Camila, sua vendedora com IA, responde na hora, fecha o pedido e acompanha a entrega com a Logzz.
+                        A Camila, sua atendente com IA, responde na hora, 24 horas por dia. Ela fecha o pedido, manda o link de pagamento ou junta tudo para o seu orçamento:
+                        serve para loja, serviço, gráfica, clínica, produto digital e quem vende com pagamento na entrega (com a Logzz).
                         Você vê o lucro de cada anúncio — e ainda conversa com o seu negócio pelo <a href="#claude" className="font-semibold text-white underline decoration-[var(--lp-gold)] decoration-2 underline-offset-4">Claude</a>.
                     </p>
                     <div className="mt-9 flex flex-col gap-3 sm:flex-row sm:items-center">
@@ -178,7 +179,7 @@ export function Hero() {
                         {[
                             { icon: ShieldCheck, t: 'API Oficial da Meta' },
                             { icon: Sparkles, t: 'Conecta com o Claude' },
-                            { icon: Truck, t: 'Integração com a Logzz' },
+                            { icon: Truck, t: 'Logzz, link ou orçamento' },
                             { icon: Mic, t: 'Responde por áudio' },
                         ].map(({ icon: I, t }) => (
                             <li key={t} className="inline-flex items-center gap-1.5 rounded-full border border-[var(--lp-line)] bg-white/[0.04] px-3 py-1.5"><I className="h-3.5 w-3.5 text-[var(--lp-mint)]" />{t}</li>

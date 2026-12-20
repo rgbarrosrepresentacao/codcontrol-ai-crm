@@ -1,4 +1,4 @@
-import { LANGUAGE_GUARD, CONDUCT_GUARD, HUMAN_SALES_GUARD, ORDER_CLOSING_GUARD, LINK_CLOSING_GUARD } from '@/lib/constants';
+import { LANGUAGE_GUARD, CONDUCT_GUARD, ORDER_CLOSING_GUARD, LINK_CLOSING_GUARD, QUOTE_CLOSING_GUARD, humanSalesGuardFor } from '@/lib/constants';
 import { sanitizeClassifierTag } from '@/services/whatsapp/rules';
 import { chatCompletion } from '@/lib/openai-chat';
 
@@ -173,7 +173,7 @@ Retorne APENAS um JSON com: rua, numero, bairro, cidade, uf.
         funnelContext: string = '',
         catalogueContext: string = '',
         leadIntelligence: any = null,
-        options: { saleMode?: 'entrega' | 'link' } = {}
+        options: { saleMode?: 'entrega' | 'link' | 'orcamento' } = {}
     ): Promise<string | null> {
         try {
             // Prepara o contexto do funil se existir
@@ -207,9 +207,9 @@ ${LANGUAGE_GUARD}
 
 ${CONDUCT_GUARD}
 
-${HUMAN_SALES_GUARD}
+${humanSalesGuardFor(options.saleMode)}
 
-${options.saleMode === 'link' ? LINK_CLOSING_GUARD : ORDER_CLOSING_GUARD}
+${options.saleMode === 'link' ? LINK_CLOSING_GUARD : options.saleMode === 'orcamento' ? QUOTE_CLOSING_GUARD : ORDER_CLOSING_GUARD}
 
 - Mantenha o tom de voz e a personalidade definidos abaixo.
 

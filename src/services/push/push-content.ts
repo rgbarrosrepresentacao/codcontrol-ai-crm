@@ -42,3 +42,8 @@ export function salePush(orderId: string, customerName: string | null, product: 
     const parts = [customerName?.trim() || 'Cliente', product?.trim() || null, valueText || null].filter(Boolean);
     return { title: '🎉 Nova venda!', body: parts.join(' · '), url: '/dashboard/pedidos', tag: `sale-${orderId}` };
 }
+
+/** A IA juntou os dados de um pedido de orçamento (modo orçamento/atendimento). */
+export function quotePush(contactId: string, contactName: string | null, phone: string): PushPayload {
+    return { title: '📝 Novo pedido de orçamento', body: `${contactName?.trim() || phone} — a IA juntou os dados. Mande o preço pela conversa.`.slice(0, 160), url: chatPath(contactId), tag: `chat-${contactId}` };
+}

@@ -23,9 +23,12 @@ export function followupProductInfo(p: Product | null | undefined, now: Date = n
     }
 
     if (p.delivery_time?.trim()) lines.push(`Prazo de entrega: ${p.delivery_time.trim()}`);
-    lines.push(saleModeOf(p) === 'link'
+    const mode = saleModeOf(p);
+    lines.push(mode === 'link'
         ? 'Pagamento: pelo link de pagamento.'
-        : 'Pagamento: só quando receber, direto ao entregador. Frete grátis.');
+        : mode === 'orcamento'
+            ? 'Atendimento por orçamento: a equipe passa o preço certinho. Não fale de pagamento na entrega.'
+            : 'Pagamento: só quando receber, direto ao entregador. Frete grátis.');
 
     if (regular && promoOn) {
         if (p.promo_rule === 'anunciada') {

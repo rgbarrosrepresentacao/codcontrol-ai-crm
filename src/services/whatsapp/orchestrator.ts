@@ -17,8 +17,8 @@ import { HANDOFF_MESSAGES } from '@/lib/constants';
 import { ProductService } from '@/services/whatsapp/products';
 import { parseOptionList, formatBRL } from '@/services/whatsapp/product-sheet';
 import { notifyUser } from '@/services/push/push';
-import { messagePush, handoffPush, salePush, questionPush } from '@/services/push/push-content';
-import { ASK_OWNER_CONTEXT, orderMissingText, ownerCallFrom, ownerCallText, priceTalked, recentlyAsked, thinksOrderPlaced } from '@/services/whatsapp/ask-owner';
+import { messagePush, handoffPush, salePush, questionPush, quotePush } from '@/services/push/push-content';
+import { ASK_OWNER_CONTEXT, isQuoteSummary, orderMissingText, ownerCallFrom, ownerCallText, priceTalked, quoteRequestText, quoteSummaryLines, recentlyAsked, thinksOrderPlaced } from '@/services/whatsapp/ask-owner';
 import { parseCoverageList, isCovered, extractCep, buildCepContext, hasCoverageRestriction } from '@/services/logistics/coverage';
 import { lookupCep, searchCepByAddress } from '@/services/logistics/cep';
 import { isSocioMessage, handleSocioMessage } from '@/services/socio/socio';
@@ -508,7 +508,7 @@ async function handleWebhookLogic(body: any, correlationId: string, isRetry: boo
 
         let sheetProductId: string | null = null;
         // Venda por link (Kiwify, Hotmart...): sem CEP, endereço nem resumo; a IA manda o link da ficha.
-        let saleMode: 'entrega' | 'link' = 'entrega';
+        let saleMode: 'entrega' | 'link' | 'orcamento' = 'entrega';
         let productCheckoutLinks: string[] = [];
         if (campaignId) {
             const { data: campData } = await supabase.from('campaigns').select('system_prompt').eq('id', campaignId).maybeSingle();
@@ -818,7 +818,7 @@ async function handleWebhookLogic(body: any, correlationId: string, isRetry: boo
         // procura nos Correios e guarda o CEP achado na cliente. Nunca trava o atendimento.
         let cepToCheck = recentCep;
         let spokenCep: string | null = null;
-        if (!recentCep && !wasBuyerAtStart && saleMode !== 'link') {
+        if (!recentCep && !wasBuyerAtStart && saleMode === 'entrega') {
             const stored = storedLookupValid(contact.address_lookup);
             if (stored && !mentionsAddress(textMessage)) {
                 cepToCheck = stored.cep.replace(/\D/g, '');
@@ -864,7 +864,7 @@ async function handleWebhookLogic(body: any, correlationId: string, isRetry: boo
         }
 
         // Quem já tem pedido registrado não precisa conferir o endereço de novo.
-        if (cepToCheck && !wasBuyerAtStart && saleMode !== 'link') {
+        if (cepToCheck && !wasBuyerAtStart && saleMode === 'entrega') {
             try {
                 const lookup = await lookupCep(cepToCheck);
                 const covered = lookup.status === 'ok' ? isCovered(coverageList, lookup.address.city, lookup.address.uf) : null;
@@ -1033,7 +1033,7 @@ async function handleWebhookLogic(body: any, correlationId: string, isRetry: boo
             customLeadContext += `\n${buyerContext(formattedHistory, changeRequested)}`;
         } else {
             // Venda por link não tem resumo nem "sim" ao resumo: a plataforma de pagamento confirma.
-            if (saleMode !== 'link') {
+            if (saleMode === 'entrega') {
                 confirmState = confirmationState(formattedHistory);
                 if (confirmState === 'confirmed') {
                     gate = await runOrderGate('sim-da-cliente');
@@ -1353,6 +1353,29 @@ async function handleWebhookLogic(body: any, correlationId: string, isRetry: boo
             console.log(`[CHECKOUT_LINK] [${correlationId}] Link de pagamento enviado para a cliente.`);
         }
 
+        // Orçamento/atendimento: a IA mandou o "Pedido de orçamento" → o dono é avisado para mandar o preço
+        // e a conversa vira "Qualificado" no CRM. Sempre avisa (é o fechamento desse tipo de negócio).
+        if (saleMode === 'orcamento' && !deliveryOrder && isQuoteSummary(reply)) {
+            try {
+                const blocked = ['COMPRADOR', 'FECHADO', 'PROPOSTA_ENVIADA', 'LEAD_QUALIFICADO', ...PROTECTED_TAGS].join(',');
+                await supabase.from('contacts').update({ ai_tag: 'LEAD_QUALIFICADO' }).eq('id', contact.id)
+                    .or(`ai_tag.is.null,ai_tag.not.in.(${blocked})`);
+                if (!recentlyAsked(contact.id, 'orcamento')) {
+                    const customerName = contact.name || body.data?.pushName || null;
+                    void notifyUser(profile.id, 'message', quotePush(contact.id, customerName, phone));
+                    let sentWa = false;
+                    if (profile.notification_whatsapp) {
+                        sentWa = await NotificationService.sendSaleNotification(alertChannel, quoteRequestText({
+                            name: customerName, phone, summary: quoteSummaryLines(reply), chatUrl: chatPageUrl(contact.id),
+                        }), profile.notification_whatsapp, 'Pedido de orçamento');
+                    }
+                    console.log(`[QUOTE] [${correlationId}] Pedido de orçamento montado pela IA | aviso no WhatsApp=${sentWa}`);
+                }
+            } catch (quoteErr: unknown) {
+                console.warn(`[QUOTE] [${correlationId}] Falha ao avisar o pedido de orçamento:`, quoteErr instanceof Error ? quoteErr.message : quoteErr);
+            }
+        }
+
         if (mediaItem) {
             await KnowledgeService.sendMedia(instance.id, remoteJid, mediaItem, profile.id, conversationId, contact.id);
         }
@@ -1360,7 +1383,9 @@ async function handleWebhookLogic(body: any, correlationId: string, isRetry: boo
         // Conversa de venda: a IA não soube responder (avisa o dono e continua) ou chamou uma
         // pessoa (avisa o dono e pausa). Nunca trava o atendimento.
         if (!deliveryOrder) {
-            const call = ownerCallFrom(deliveryMarks, reply);
+            const rawCall = ownerCallFrom(deliveryMarks, reply);
+            // O pedido de orçamento já avisou o dono: sem segundo aviso de "a IA não soube".
+            const call = rawCall?.kind === 'perguntar' && saleMode === 'orcamento' && isQuoteSummary(reply) ? null : rawCall;
             // Na crise o dono já recebeu o alerta de crise: sem segundo aviso.
             if (call && !crisis && (call.kind === 'chamar' || askOwnerOn)) {
                 try {
@@ -1389,7 +1414,7 @@ async function handleWebhookLogic(body: any, correlationId: string, isRetry: boo
 
         // A cliente fala como quem já comprou ("tô aguardando", "quando chega?"), mas não tem
         // pedido no CRM (caso Michele, 14/12): o dono é avisado. Mesmo interruptor do aviso acima.
-        if (!deliveryOrder && askOwnerOn && !wasBuyerAtStart && saleMode !== 'link'
+        if (!deliveryOrder && askOwnerOn && !wasBuyerAtStart && saleMode === 'entrega'
             && thinksOrderPlaced(textMessage) && priceTalked(formattedHistory)) {
             try {
                 const { data: anyOrder } = await supabase.from('orders').select('id')

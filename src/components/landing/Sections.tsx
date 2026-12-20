@@ -16,7 +16,7 @@ const SUPPORT_WHATSAPP = 'https://wa.me/5598984426359'
 /* ─── Faixa de funções ───────────────────────────────────────────────────── */
 
 const FEATURES_STRIP = [
-    'Vendedora IA 24h', 'Responde por áudio', 'Entende áudio e foto', 'CRM Kanban', 'Chat ao vivo', 'API Oficial da Meta',
+    'Vendedora IA 24h', 'Orçamentos e serviços', 'Responde por áudio', 'Entende áudio e foto', 'CRM Kanban', 'Chat ao vivo', 'API Oficial da Meta',
     'Conexão por QR Code', 'Follow-up automático', 'Avisos de entrega', 'Integração com a Logzz', 'Confere o CEP',
     'Lucro por anúncio', 'Aviso de venda para a Meta', 'Funis com áudio', 'Base de Conhecimento', 'Fichas de produto',
     'Campanhas por anúncio', 'Alerta de venda no WhatsApp', 'App para Android', 'Conecta com o Claude',
@@ -281,6 +281,7 @@ const FAQ = [
     { q: 'Como pago a inteligência artificial?', a: `A Camila gasta créditos de IA conforme conversa com as clientes. No teste você ganha R$ ${AI_TRIAL_BONUS_REAIS} de presente. Depois é só recarregar dentro do CodControl, a partir de R$ ${MENOR_RECARGA}, sem configurar nada, e você vê o saldo e quanto já gastou. Se preferir, pode colar a sua própria chave da OpenAI e pagar direto a eles.` },
     { q: 'A Meta cobra alguma coisa?', a: 'Na API Oficial, responder a cliente nas 24 horas depois que ela falou com você é grátis. Mensagens fora desse prazo usam modelos aprovados pela Meta, que ela cobra à parte, direto de você.' },
     { q: 'Como funciona a conexão com o Claude?', a: 'Você cria um link em “Conectar Claude” e cola no Claude, em Configurações → Conectores. Aí é só pedir em português. Você escolhe se ele só vê, se também edita ou se tem acesso total. É preciso ter uma conta no Claude.' },
+    { q: 'Serve para o meu negócio?', a: 'Serve para quem atende pelo WhatsApp: loja, gráfica, clínica, salão, prestador de serviço, produto digital e venda com pagamento na entrega. Em cada produto ou serviço você escolhe como a IA trabalha: fecha o pedido na entrega, manda o link de pagamento ou tira as dúvidas e junta o que você precisa para passar o orçamento.' },
     { q: 'Funciona com a Logzz?', a: 'Sim. Com a Logzz conectada, o status de cada pedido se atualiza sozinho e a cliente recebe os avisos de entrega automaticamente.' },
     { q: 'Posso cancelar quando quiser?', a: 'Pode. A assinatura é mensal, pela Kiwify, sem fidelidade.' },
     { q: 'O que é o sistema completo de R$ 1.500?', a: 'É para quem quer ter o próprio CodControl: você recebe o código, a gente instala no seu servidor e você tem 30 dias de suporte. Pode usar e cobrar dos seus clientes, mas não pode revender o código.' },
@@ -343,7 +344,7 @@ export function LandingFooter() {
                         <Image src="/logo.png" alt="" width={30} height={30} className="rounded-lg" />
                         <span className="lp-display text-lg font-bold text-white">CodControl <span className="text-[var(--lp-mint)]">AI</span></span>
                     </Link>
-                    <p className="mt-4 text-sm leading-relaxed">Vendas com pagamento na entrega no automático: atendimento com IA, pedidos, entregas e lucro num lugar só.</p>
+                    <p className="mt-4 text-sm leading-relaxed">Atendimento com IA no WhatsApp para qualquer negócio: vendas, orçamentos, pedidos e lucro num lugar só.</p>
                 </div>
                 <nav className="grid grid-cols-2 gap-x-12 gap-y-3 text-left text-sm sm:grid-cols-3">
                     <a href="#demo" className="hover:text-white">Como funciona</a>

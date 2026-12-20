@@ -8,6 +8,7 @@ import { formatDate } from '@/lib/utils'
 import { MetricCard } from './components/MetricCard'
 import { WhatsAppStatus } from './components/WhatsAppStatus'
 import { VigiaBadge } from './components/VigiaBadge'
+import { BusinessTypeCard } from './components/BusinessTypeCard'
 import { MessageVolumeChart, SalesChart } from './components/DashboardCharts'
 import {
     averageResponseSeconds, formatDuration, percentChange, salesSummary,
@@ -27,7 +28,7 @@ export default async function DashboardPage() {
     const weekStart = new Date(todayStart.getTime() - 6 * 86400000)
 
     // Tudo em paralelo; cada consulta só enxerga os dados deste usuário (RLS).
-    const [dashRes, ordersRes, toLaunchRes, msgsRes, instRes] = await Promise.all([
+    const [dashRes, ordersRes, toLaunchRes, msgsRes, instRes, bizRes] = await Promise.all([
         supabase.rpc('get_dashboard_stats', { p_user_id: user.id }),
         supabase.from('orders').select('created_at, status, total_price')
             .eq('user_id', user.id).gte('created_at', weekStart.toISOString()),
@@ -39,6 +40,7 @@ export default async function DashboardPage() {
         supabase.from('whatsapp_instances')
             .select('id, display_name, instance_name, phone_number, status, provider_type, meta_status')
             .eq('user_id', user.id).order('created_at', { ascending: false }),
+        supabase.from('profiles').select('business_type').eq('id', user.id).maybeSingle(),
     ])
     if (dashRes.error) console.error('[DASHBOARD] RPC Error:', dashRes.error)
 
@@ -46,6 +48,9 @@ export default async function DashboardPage() {
     const profile = dash?.profile || {}
     const stats = dash?.stats || {}
     const isAdmin = profile?.is_admin === true
+    // "Como você vende?": vazio = ainda não respondeu (erro ao ler = não mostra a pergunta).
+    const businessType: string | null = bizRes.error ? 'entrega' : (bizRes.data?.business_type ?? null)
+    const usesDelivery = businessType === null || businessType === 'entrega'
 
     // ─── Vendas ───────────────────────────────────────────────────────────────
     const sales = salesSummary((ordersRes.data || []) as DashOrder[], now)
@@ -131,6 +136,8 @@ export default async function DashboardPage() {
                 </div>
             </div>
 
+            {businessType === null && <BusinessTypeCard userId={user.id} />}
+
             {/* ── Vendas de hoje ────────────────────────────────────────── */}
             <section className="space-y-3">
                 <h2 className="text-[13px] font-medium text-slate-500">Vendas de hoje</h2>
@@ -147,9 +154,13 @@ export default async function DashboardPage() {
                         value={conversion === null ? '—' : `${conversion}%`} icon={Percent}
                         tone="violet"
                         description={`${sales.todayCount} de ${tConvs} conversas · ontem ${yConversion === null ? '—' : `${yConversion}%`}`} />
-                    <MetricCard label="A lançar na Logzz" value={toLaunch} icon={Truck}
-                        tone={toLaunch > 0 ? 'amber' : 'slate'}
-                        description={toLaunch > 0 ? 'Clique para lançar' : 'Tudo lançado'} href="/dashboard/pedidos" />
+                    {usesDelivery
+                        ? <MetricCard label="A lançar na Logzz" value={toLaunch} icon={Truck}
+                            tone={toLaunch > 0 ? 'amber' : 'slate'}
+                            description={toLaunch > 0 ? 'Clique para lançar' : 'Tudo lançado'} href="/dashboard/pedidos" />
+                        : <MetricCard label="Conversas em aberto" value={openConversations} icon={MessageCircle}
+                            tone={openConversations > 0 ? 'amber' : 'slate'}
+                            description="Clique para ver as conversas" href="/dashboard/chat" />}
                 </div>
             </section>
 

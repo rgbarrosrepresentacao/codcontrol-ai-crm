@@ -53,7 +53,7 @@ const REPEAT_MS = 2 * 60 * 60 * 1000;
 const sent = new Map<string, number>();
 
 /** Mesmo cliente e mesmo tipo de aviso nas últimas 2 horas? (chamar uma pessoa sempre avisa) */
-export function recentlyAsked(contactId: string, kind: 'perguntar' | 'chamar' | 'pedido', now: number = Date.now()): boolean {
+export function recentlyAsked(contactId: string, kind: 'perguntar' | 'chamar' | 'pedido' | 'orcamento', now: number = Date.now()): boolean {
     for (const [k, at] of sent) if (now - at > REPEAT_MS) sent.delete(k);
     if (kind === 'chamar') return false;
     const key = `${contactId}|${kind}`;
@@ -131,5 +131,34 @@ export function ownerCallText(o: {
         o.kind === 'chamar'
             ? 'A IA parou de responder nesta conversa. Responda você pelo chat do CRM.'
             : 'A IA continua atendendo. Responda essa dúvida você mesmo pela conversa. Dica: coloque a resposta na ficha do produto (Perguntas frequentes) e a IA passa a saber da próxima vez.',
+    ].filter((l): l is string => l !== null).join('\n');
+}
+
+/* ─── Orçamento: a IA mandou o "Pedido de orçamento" ────────────────────── */
+
+/** A resposta da IA traz o resumo "📝 *Pedido de orçamento*" (modo orçamento/atendimento). */
+export function isQuoteSummary(reply: string | null | undefined): boolean {
+    return /pedido de or[cç]amento/i.test(String(reply || '')) && /servi[cç]o\s*\/?\s*produto|detalhes/i.test(String(reply || ''));
+}
+
+/** Só as linhas do resumo (do título até a última linha com "•"), sem a pergunta final. */
+export function quoteSummaryLines(reply: string): string {
+    const lines = reply.split('\n');
+    const start = lines.findIndex(l => /pedido de or[cç]amento/i.test(l));
+    if (start < 0) return '';
+    const body = lines.slice(start + 1).filter(l => /^\s*[•\-*]/.test(l));
+    return body.map(l => l.trim()).join('\n').slice(0, 900);
+}
+
+export function quoteRequestText(o: { name: string | null; phone: string; summary: string; chatUrl: string | null }): string {
+    return [
+        '📝 *Novo pedido de orçamento*',
+        '',
+        `👤 *Cliente:* ${o.name?.trim() || 'Não informado'}`,
+        `📱 *WhatsApp:* ${o.phone}`,
+        o.summary ? `\n${o.summary}` : null,
+        o.chatUrl ? `\n🔗 ${o.chatUrl}` : null,
+        '',
+        'A IA avisou que a equipe manda o orçamento por aqui. Responda o preço você mesmo pela conversa.',
     ].filter((l): l is string => l !== null).join('\n');
 }

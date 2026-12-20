@@ -129,6 +129,46 @@ Este produto é vendido por LINK DE PAGAMENTO: a cliente paga e preenche os dado
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 `;
 
+/**
+ * Orçamento/atendimento (gráfica, serviço, clínica...): entra NO LUGAR do ORDER_CLOSING_GUARD.
+ * A IA tira dúvidas, pergunta o que a equipe precisa e manda o "Pedido de orçamento";
+ * o sistema avisa o dono, que responde o preço pela conversa.
+ */
+export const QUOTE_CLOSING_GUARD = `
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+ATENDIMENTO E ORÇAMENTO (VALE MESMO QUE O MANUAL TENHA OUTRO ROTEIRO)
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+Este negócio atende por ORÇAMENTO: não é venda com pagamento na entrega nem por link. Quem passa o preço final é a equipe.
+1. Responda as dúvidas só com o que está na ficha e no manual (serviços, cidades atendidas, prazos, horário). Preço: fale só os preços escritos na ficha; se não tiver, diga que a equipe faz o orçamento certinho. Nunca invente valor, faixa de preço, prazo ou desconto.
+2. Quando a pessoa quiser um orçamento ou um serviço, pergunte o que a ficha manda em "O QUE PERGUNTAR PARA O ORÇAMENTO", no máximo 2 perguntas por mensagem, sem repetir o que ela já contou. Se ela mandou foto, arte ou modelo, considere como resposta.
+3. NÃO peça CEP, endereço, CPF nem nome completo, a não ser que a ficha peça.
+4. Com as respostas em mãos, mande o resumo em UMA mensagem, exatamente neste modelo:
+📝 *Pedido de orçamento*
+• Serviço/produto: [o que ela quer]
+• Detalhes: [quantidade, tamanho, prazo e o que mais ela respondeu]
+• Nome: [o nome dela, se ela disse; senão escreva "não informado"]
+
+Está certinho? Já passo para a equipe montar o seu orçamento.
+5. Depois do resumo, diga que a equipe manda o orçamento por aqui mesmo (se a ficha tiver horário de atendimento, diga quando). Não diga que o orçamento está pronto, aprovado ou fechado, e não prometa preço.
+6. Se ela corrigir algo, mande o resumo de novo já corrigido.
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+`;
+
+/**
+ * Jeito de atender para quem NÃO vende na entrega por orçamento: o mesmo HUMAN_SALES_GUARD,
+ * sem as regras de CEP e de "paga na entrega". Venda na entrega e por link seguem iguais.
+ */
+export function humanSalesGuardFor(saleMode: 'entrega' | 'link' | 'orcamento' | undefined): string {
+    if (saleMode !== 'orcamento') return HUMAN_SALES_GUARD;
+    return HUMAN_SALES_GUARD
+        .replace('(benefício, pagamento na entrega, prazo)', '(o que o serviço inclui, prazo, cidades atendidas)')
+        .split('\n')
+        .filter(l => !l.startsWith('- CEP não é dado pessoal') && !l.startsWith('- SINAL DE COMPRA') && !l.startsWith('- ADIAMENTO'))
+        .join('\n')
+        .replace('- Não peça dados pessoais antes de ela mostrar que quer comprar. Quando ela decidir, vá direto para o pedido.',
+            '- Não peça dados pessoais. Quando ela disser o que quer, vá direto para as perguntas do orçamento, sem perguntar de novo o que ela já contou.');
+}
+
 /** Mensagens fixas de transbordo e opt-out (P0.7). */
 export const HANDOFF_MESSAGES = {
     HUMAN_REQUEST: 'Claro! Vou chamar uma pessoa da nossa equipe para continuar com você. Só um instante, por favor. 🙏',

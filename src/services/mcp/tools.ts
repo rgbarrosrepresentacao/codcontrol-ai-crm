@@ -57,7 +57,8 @@ export const saveProductSchema = z.object({
         link: z.string().url().max(500).regex(/^https:\/\//, 'o link precisa começar com https://').nullable().optional(),
     })).max(10).optional()
         .describe('Kits/ofertas, ex.: [{"label": "2 unidades", "price": 249.9}]. Na venda por link, cada oferta pode ter "link" (link de pagamento dela). Lista vazia apaga.'),
-    sale_mode: z.enum(['entrega', 'link']).optional().describe('Como o produto é vendido: "entrega" = paga na entrega (a IA pega CEP, endereço e faz o resumo); "link" = a IA manda o link de pagamento (Kiwify, Hotmart...).'),
+    sale_mode: z.enum(['entrega', 'link', 'orcamento']).optional().describe('Como o produto é vendido: "entrega" = paga na entrega (a IA pega CEP, endereço e faz o resumo); "link" = a IA manda o link de pagamento (Kiwify, Hotmart...); "orcamento" = serviço ou orçamento (gráfica, clínica, loja física...): a IA tira dúvidas, pergunta o que a equipe precisa e avisa o dono para mandar o preço.'),
+    quote_questions: z.string().max(1000).nullable().optional().describe('Só no modo "orcamento": o que a IA pergunta antes de passar o pedido de orçamento (ex.: "qual produto, quantidade, tamanho e se já tem a arte"). null apaga.'),
     checkout_url: z.string().url().max(500).regex(/^https:\/\//, 'o link precisa começar com https://').nullable().optional().describe('Venda por link: link de pagamento geral do produto. null apaga.'),
     sizes: optText(300, 'Tamanhos separados por vírgula (ex.: "P, M, G, GG"). Vazio = produto sem tamanho.'),
     colors: optText(300, 'Cores separadas por vírgula (ex.: "Preto, Nude"). Vazio = produto sem cor.'),

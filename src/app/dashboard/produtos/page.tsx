@@ -5,7 +5,7 @@ import { supabase } from '@/lib/supabase'
 import { Plus, Trash2, Edit3, Package, Loader2, AlertCircle, Eye, X } from 'lucide-react'
 import { toast } from 'sonner'
 import {
-  formatProductSheet, formatBRL, parseBRL, isSheetActive,
+  formatProductSheet, formatBRL, parseBRL, isSheetActive, saleModeOf,
   PRODUCT_STATUS_LABELS, PROMO_RULE_LABELS, isPromoActive,
   type Product, type ProductStatus, type PromoRule, type QA,
 } from '@/services/whatsapp/product-sheet'
@@ -27,8 +27,9 @@ interface FormState {
   promo_starts_at: string
   promo_ends_at: string
   offers: { label: string; price: string; link: string }[]
-  sale_mode: 'entrega' | 'link'
+  sale_mode: 'entrega' | 'link' | 'orcamento'
   checkout_url: string
+  quote_questions: string
   sizes: string
   colors: string
   size_guide: string
@@ -52,7 +53,7 @@ const EMPTY: FormState = {
   name: '', sku: '', status: 'teste', campaign_id: '',
   description: '', benefits: '',
   regular_price: '', promo_price: '', promo_rule: 'negociacao', promo_starts_at: '', promo_ends_at: '', offers: [],
-  sale_mode: 'entrega', checkout_url: '',
+  sale_mode: 'entrega', checkout_url: '', quote_questions: '',
   sizes: '', colors: '', size_guide: '',
   cost: '', logzz_product_code: '',
   payment_terms: 'Pagamento na entrega.', delivery_regions: '', delivery_time: '', delivery_cities: '',
@@ -72,7 +73,7 @@ function toForm(p: Product): FormState {
     promo_rule: p.promo_rule || 'negociacao',
     promo_starts_at: p.promo_starts_at?.slice(0, 10) || '', promo_ends_at: p.promo_ends_at?.slice(0, 10) || '',
     offers: (p.offers || []).map(o => ({ label: o.label || '', price: money(o.price), link: o.link || '' })),
-    sale_mode: p.sale_mode === 'link' ? 'link' : 'entrega', checkout_url: p.checkout_url || '',
+    sale_mode: saleModeOf(p), checkout_url: p.checkout_url || '', quote_questions: p.quote_questions || '',
     sizes: p.sizes || '', colors: p.colors || '', size_guide: p.size_guide || '',
     cost: money(p.cost), logzz_product_code: p.logzz_product_code || '',
     payment_terms: p.payment_terms || '', delivery_regions: p.delivery_regions || '',
@@ -94,6 +95,7 @@ function toRow(f: FormState) {
     promo_rule: f.promo_rule, promo_starts_at: f.promo_starts_at || null, promo_ends_at: f.promo_ends_at || null,
     offers: f.offers.filter(o => o.label.trim()).map(o => ({ label: o.label.trim(), price: parseBRL(o.price), ...(f.sale_mode === 'link' && o.link.trim() ? { link: o.link.trim() } : {}) })),
     sale_mode: f.sale_mode, checkout_url: f.sale_mode === 'link' ? txt(f.checkout_url) : null,
+    quote_questions: f.sale_mode === 'orcamento' ? txt(f.quote_questions) : null,
     sizes: txt(f.sizes), colors: txt(f.colors), size_guide: txt(f.size_guide),
     cost: parseBRL(f.cost), logzz_product_code: txt(f.logzz_product_code),
     payment_terms: txt(f.payment_terms), delivery_regions: txt(f.delivery_regions),
@@ -151,10 +153,23 @@ export default function ProductsPage() {
   const [saving, setSaving] = useState(false)
   const [form, setForm] = useState<FormState>(EMPTY)
   const [preview, setPreview] = useState<string | null>(null)
+  // "Como você vende?" (resposta do início): produto novo já abre no modo certo.
+  const [defaultMode, setDefaultMode] = useState<FormState['sale_mode']>('entrega')
 
   const set = <K extends keyof FormState>(k: K, v: FormState[K]) => setForm(f => ({ ...f, [k]: v }))
 
   useEffect(() => { fetchData() }, [])
+
+  useEffect(() => {
+    (async () => {
+      const { data: { user } } = await supabase.auth.getUser()
+      if (!user) return
+      const { data, error } = await supabase.from('profiles').select('business_type').eq('id', user.id).maybeSingle()
+      const mode = !error ? saleModeOf({ sale_mode: data?.business_type ?? null }) : 'entrega'
+      setDefaultMode(mode)
+      if (new URLSearchParams(window.location.search).get('novo') === '1') openNewWith(mode)
+    })()
+  }, [])
 
   async function fetchData() {
     setLoading(true)
@@ -180,11 +195,13 @@ export default function ProductsPage() {
     }
   }
 
-  function openNew() {
+  function openNewWith(mode: FormState['sale_mode']) {
     setEditingId(null)
-    setForm(EMPTY)
+    setForm(mode === 'entrega' ? EMPTY : { ...EMPTY, sale_mode: mode, payment_terms: '' })
     setIsOpen(true)
   }
+
+  function openNew() { openNewWith(defaultMode) }
 
   function openEdit(p: Product) {
     setEditingId(p.id)
@@ -298,13 +315,14 @@ export default function ProductsPage() {
 
             <div className="sm:col-span-2 border-t border-slate-100 pt-4 space-y-2">
               <p className="text-sm font-semibold text-slate-800">Como você vende este produto</p>
-              <div className="grid sm:grid-cols-2 gap-2">
+              <div className="grid sm:grid-cols-3 gap-2">
                 {([
                   ['entrega', 'Entrega e paga na entrega', 'A IA pega o CEP e o endereço, faz o resumo e o pedido aparece em Pedidos (ex: Logzz).'],
                   ['link', 'Link de pagamento', 'A IA manda o link (Kiwify, Hotmart, Cakto...). Sem CEP, endereço nem resumo: a cliente paga no link.'],
+                  ['orcamento', 'Orçamento ou serviço', 'Gráfica, clínica, salão, loja, prestador de serviço... A IA tira as dúvidas, pergunta o que você precisa e te avisa para mandar o preço.'],
                 ] as const).map(([value, title, hint]) => (
                   <label key={value} className={`flex gap-2 p-3 rounded-lg border cursor-pointer ${form.sale_mode === value ? 'border-emerald-500 bg-emerald-50' : 'border-slate-200 hover:bg-slate-50'}`}>
-                    <input type="radio" name="sale_mode" className="mt-1" checked={form.sale_mode === value} onChange={() => set('sale_mode', value)} />
+                    <input type="radio" name="sale_mode" className="mt-1" checked={form.sale_mode === value} onChange={() => setForm(f => ({ ...f, sale_mode: value, payment_terms: value !== 'entrega' && f.payment_terms.trim() === 'Pagamento na entrega.' ? '' : f.payment_terms }))} />
                     <span><span className="block text-sm font-medium text-slate-800">{title}</span><span className="block text-xs text-slate-500">{hint}</span></span>
                   </label>
                 ))}
@@ -316,6 +334,17 @@ export default function ProductsPage() {
                   <p className="text-xs text-slate-500 mt-1">
                     A IA manda este link quando a cliente decidir comprar. Se cada oferta tiver um link próprio, coloque nas ofertas abaixo. A IA nunca manda um link que não esteja aqui.
                     Para a venda paga aparecer sozinha em Pedidos, ligue a plataforma em <b>Pedidos → Ligar à plataforma de pagamento</b>.
+                  </p>
+                </div>
+              )}
+              {form.sale_mode === 'orcamento' && (
+                <div>
+                  <label className={labelCls}>O que a IA deve perguntar para montar o orçamento</label>
+                  <textarea className={`${inputCls} h-20`} value={form.quote_questions} onChange={e => set('quote_questions', e.target.value)}
+                    placeholder="Ex: qual produto (cartão, banner, adesivo...), a quantidade, o tamanho, se já tem a arte pronta e para quando precisa" />
+                  <p className="text-xs text-slate-500 mt-1">
+                    A IA responde as dúvidas com o que está nesta ficha, faz essas perguntas aos poucos e manda um resumo do pedido de orçamento. Na hora você recebe um aviso para mandar o preço pela conversa.
+                    Se você tiver preços fixos (ex: 1.000 cartões por R$ 90), coloque em Ofertas abaixo: a IA pode falar esses. Sem preço, ela nunca inventa valor.
                   </p>
                 </div>
               )}
@@ -353,9 +382,9 @@ export default function ProductsPage() {
               </p>
             )}
 
-            <Field label="Forma de pagamento" wide><input className={inputCls} value={form.payment_terms} onChange={e => set('payment_terms', e.target.value)} /></Field>
-            <Field label="Regiões atendidas"><input className={inputCls} value={form.delivery_regions} onChange={e => set('delivery_regions', e.target.value)} placeholder="Ex: capitais do Sudeste" /></Field>
-            <Field label="Prazo de entrega"><input className={inputCls} value={form.delivery_time} onChange={e => set('delivery_time', e.target.value)} placeholder="Ex: 1 a 3 dias úteis" /></Field>
+            <Field label="Forma de pagamento" wide><input className={inputCls} value={form.payment_terms} onChange={e => set('payment_terms', e.target.value)} placeholder={form.sale_mode === 'orcamento' ? 'Ex: Pix, cartão ou 50% na aprovação da arte' : undefined} /></Field>
+            <Field label={form.sale_mode === 'orcamento' ? 'Cidades / regiões que você atende' : 'Regiões atendidas'}><input className={inputCls} value={form.delivery_regions} onChange={e => set('delivery_regions', e.target.value)} placeholder={form.sale_mode === 'orcamento' ? 'Ex: Cuiabá e Várzea Grande' : 'Ex: capitais do Sudeste'} /></Field>
+            <Field label={form.sale_mode === 'orcamento' ? 'Prazo de produção / entrega' : 'Prazo de entrega'}><input className={inputCls} value={form.delivery_time} onChange={e => set('delivery_time', e.target.value)} placeholder={form.sale_mode === 'orcamento' ? 'Ex: 2 a 5 dias úteis depois da arte aprovada' : 'Ex: 1 a 3 dias úteis'} /></Field>
             {form.sale_mode === 'entrega' && <Field label="Cidades onde a Logzz entrega este produto" wide>
               <textarea className={`${inputCls} h-28 font-mono`} value={form.delivery_cities} onChange={e => set('delivery_cities', e.target.value)}
                 placeholder={'Uma cidade por linha. Ex:\nSão Paulo - SP\nGuarulhos - SP\nRJ   (sozinho = estado inteiro)\n\nDeixe vazio se entrega em todo o Brasil.'} />
@@ -368,7 +397,7 @@ export default function ProductsPage() {
               </p>
             </Field>}
             <Field label="Garantia"><input className={inputCls} value={form.warranty} onChange={e => set('warranty', e.target.value)} /></Field>
-            <Field label="Disponibilidade"><input className={inputCls} value={form.availability} onChange={e => set('availability', e.target.value)} /></Field>
+            <Field label={form.sale_mode === 'orcamento' ? 'Horário de atendimento' : 'Disponibilidade'}><input className={inputCls} value={form.availability} onChange={e => set('availability', e.target.value)} placeholder={form.sale_mode === 'orcamento' ? 'Ex: segunda a sexta, 8h às 18h; sábado até 12h' : undefined} /></Field>
             <Field label="Políticas (troca, devolução, frete)" wide><textarea className={`${inputCls} h-16`} value={form.policies} onChange={e => set('policies', e.target.value)} /></Field>
 
             <PairList title="Perguntas frequentes" items={form.faqs} onChange={v => set('faqs', v)} qLabel="Pergunta" aLabel="Resposta oficial" />
@@ -380,7 +409,7 @@ export default function ProductsPage() {
             <div className="sm:col-span-2 border-t border-slate-200 pt-4 grid grid-cols-1 sm:grid-cols-2 gap-4">
               <p className="sm:col-span-2 text-[13px] font-semibold text-slate-700">Interno (a IA nunca vê)</p>
               <Field label="Custo unitário (R$)"><input className={inputCls} value={form.cost} onChange={e => set('cost', e.target.value)} /></Field>
-              <Field label="Código do produto na Logzz"><input className={inputCls} value={form.logzz_product_code} onChange={e => set('logzz_product_code', e.target.value)} /></Field>
+              {form.sale_mode === 'entrega' && <Field label="Código do produto na Logzz (se vender pela Logzz)"><input className={inputCls} value={form.logzz_product_code} onChange={e => set('logzz_product_code', e.target.value)} /></Field>}
             </div>
 
             <label className="sm:col-span-2 flex items-center gap-2 text-sm font-medium text-slate-700 cursor-pointer">
