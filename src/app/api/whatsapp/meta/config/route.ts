@@ -141,7 +141,7 @@ export async function GET() {
 
     return NextResponse.json({
         configured: true,
-        meta_config:          instance.meta_config,
+        meta_config:          instance.meta_config ? { ...(instance.meta_config as Record<string, unknown>), pin_encrypted: undefined } : null,
         meta_status:          instance.meta_status,
         meta_last_error:      instance.meta_last_error,
         meta_last_webhook_at: instance.meta_last_webhook_at,

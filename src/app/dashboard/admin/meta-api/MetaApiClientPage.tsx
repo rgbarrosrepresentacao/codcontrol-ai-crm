@@ -7,6 +7,7 @@ import {
     Info, Wifi, WifiOff, Clock
 } from 'lucide-react'
 import { toast } from 'sonner'
+import { EasyConnectCard, type EasyConnectSettings } from './EasyConnectCard'
 
 interface MetaConfigData {
     configured: boolean
@@ -30,6 +31,8 @@ export default function MetaApiClientPage() {
     const [saving, setSaving] = useState(false)
     const [testing, setTesting] = useState(false)
     const [showToken, setShowToken] = useState(false)
+    // Conexão fácil (Cadastro Incorporado): só aparece quando o CodControl está configurado na Meta.
+    const [easy, setEasy] = useState<EasyConnectSettings | null>(null)
 
     const [form, setForm] = useState({
         waba_id: '',
@@ -45,6 +48,11 @@ export default function MetaApiClientPage() {
         : '/api/whatsapp/meta/webhook'
 
     useEffect(() => { fetchConfig() }, [])
+    useEffect(() => {
+        fetch('/api/whatsapp/meta/embedded-signup').then(r => r.json())
+            .then(d => setEasy(d?.enabled ? { appId: d.appId, configId: d.configId, graphVersion: d.graphVersion } : null))
+            .catch(() => setEasy(null))
+    }, [])
 
     async function fetchConfig() {
         setLoading(true)
@@ -191,6 +199,9 @@ export default function MetaApiClientPage() {
                 </div>
             )}
 
+            {easy && <EasyConnectCard settings={easy} onConnected={fetchConfig} />}
+
+            <AdvancedWrap collapsed={!!easy}>
             {/* Webhook Info Card */}
             <div className="p-4 rounded-xl bg-blue-500/5 border border-blue-500/20 space-y-3">
                 <div className="flex items-center gap-2">
@@ -389,6 +400,20 @@ export default function MetaApiClientPage() {
                     ))}
                 </ol>
             </div>
+            </AdvancedWrap>
         </div>
+    )
+}
+
+/** Com a conexão fácil ligada, o jeito antigo (aplicativo próprio na Meta) fica escondido em "Modo avançado". */
+function AdvancedWrap({ collapsed, children }: { collapsed: boolean; children: React.ReactNode }) {
+    if (!collapsed) return <>{children}</>
+    return (
+        <details className="group rounded-xl border border-slate-200 bg-white">
+            <summary className="cursor-pointer select-none px-5 py-3 text-sm font-medium text-slate-600">
+                Modo avançado: conectar com o seu próprio aplicativo da Meta
+            </summary>
+            <div className="space-y-6 p-5 pt-2">{children}</div>
+        </details>
     )
 }

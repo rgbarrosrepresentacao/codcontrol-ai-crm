@@ -55,7 +55,10 @@ export async function GET(request: NextRequest) {
             return new Response('Internal Error', { status: 500 })
         }
 
-        const isValid = instances?.some(inst => safeEqual((inst.meta_config as { verify_token?: string } | null)?.verify_token, token))
+        // Conexão fácil: o webhook é do aplicativo do CodControl, com o código META_WEBHOOK_VERIFY_TOKEN.
+        const platformToken = (process.env.META_WEBHOOK_VERIFY_TOKEN || '').trim()
+        const isValid = (!!platformToken && safeEqual(platformToken, token))
+            || instances?.some(inst => safeEqual((inst.meta_config as { verify_token?: string } | null)?.verify_token, token))
 
         if (isValid) {
             console.log('[Meta Webhook] Validação bem-sucedida.')
@@ -149,7 +152,9 @@ export async function POST(request: NextRequest) {
         console.error('[Meta Webhook] Erro ao buscar a instância:', dbError.message)
         return NextResponse.json({ error: 'Internal error' }, { status: 500 })
     }
-    if (!instance || !instance.meta_app_secret_encrypted) {
+    // Número conectado pela conexão fácil: a chave secreta é a do aplicativo do CodControl.
+    const platformSecret = (process.env.META_APP_SECRET || '').trim()
+    if (!instance || (!instance.meta_app_secret_encrypted && !platformSecret)) {
         // Responde 200 para a Meta parar de reenviar: sem cadastro não há como responder,
         // e os reenvios fariam a IA responder mensagens de dias atrás depois do cadastro.
         console.warn(`[Meta Webhook] Conta do WhatsApp ${wabaId} não cadastrada no CRM. Aviso ignorado (cadastre o número em Admin → Meta API).`)
@@ -158,7 +163,7 @@ export async function POST(request: NextRequest) {
 
     // 2. Validação de segurança dinâmica: X-Hub-Signature-256
     try {
-        const appSecret = decrypt(instance.meta_app_secret_encrypted)
+        const appSecret = instance.meta_app_secret_encrypted ? decrypt(instance.meta_app_secret_encrypted) : platformSecret
 
         // P0.2: a Meta sempre assina os webhooks quando há App Secret.
         if (!signature) {
