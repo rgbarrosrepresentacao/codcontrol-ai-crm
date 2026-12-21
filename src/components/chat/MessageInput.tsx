@@ -314,7 +314,7 @@ export default function MessageInput({ onSend, onSendMedia, sending, disabled, i
                         <div className="flex-1 relative">
                             {/* Snippet suggestions */}
                             {showSuggestions && suggestions.length > 0 && (
-                                <div className="absolute bottom-full left-0 w-full mb-2 bg-popover border border-border rounded-2xl shadow-xl overflow-hidden animate-in fade-in slide-in-from-bottom-2 z-50">
+                                <div className="absolute bottom-full left-0 w-full mb-2 bg-white text-slate-900 border border-slate-200 rounded-2xl shadow-xl overflow-hidden animate-in fade-in slide-in-from-bottom-2 z-50">
                                     <div className="p-2 border-b border-border bg-muted/30 flex items-center gap-2">
                                         <Command className="w-3 h-3 text-primary" />
                                         <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Respostas Rápidas</span>
@@ -332,7 +332,7 @@ export default function MessageInput({ onSend, onSendMedia, sending, disabled, i
                                                         : 'hover:bg-secondary border-transparent'
                                                 )}
                                             >
-                                                <span className="text-xs font-bold text-primary">/{s.shortcut}</span>
+                                                <span className="text-xs font-bold text-primary">/{s.shortcut.replace(/^\//, '')}</span>
                                                 <span className="text-sm text-foreground line-clamp-2">{s.content}</span>
                                             </button>
                                         ))}

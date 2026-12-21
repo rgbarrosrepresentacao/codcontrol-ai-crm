@@ -58,11 +58,13 @@ export default function QuickRepliesManager({ onClose }: Props) {
         setSaving(true)
         const { data: { user } } = await supabase.auth.getUser()
         
+        const shortcut = newShortcut.startsWith('/') ? newShortcut : `/${newShortcut}`
         const { data, error } = await supabase
             .from('quick_replies')
             .insert({
                 user_id: user?.id,
-                shortcut: newShortcut.startsWith('/') ? newShortcut : `/${newShortcut}`,
+                title: shortcut.replace(/^\//, ''), // coluna obrigatória no banco
+                shortcut,
                 content: newContent
             })
             .select()

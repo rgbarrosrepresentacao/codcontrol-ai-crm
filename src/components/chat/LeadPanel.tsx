@@ -668,7 +668,7 @@ export default function LeadPanel({ contact, conversationId, onClose, onUpdate, 
                                                     copiedId === s.id ? 'text-emerald-400' : 'text-primary'
                                                 )} />
                                                 <div className="flex-1 min-w-0">
-                                                    <p className="text-[10px] font-bold text-primary mb-0.5">/{s.shortcut}</p>
+                                                    <p className="text-[10px] font-bold text-primary mb-0.5">/{s.shortcut.replace(/^\//, '')}</p>
                                                     <p className="text-[11px] text-muted-foreground truncate">{s.content}</p>
                                                 </div>
                                                 <Copy className={cn(
