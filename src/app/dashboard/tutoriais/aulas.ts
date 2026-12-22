@@ -177,18 +177,18 @@ export const MODULOS: Modulo[] = [
             },
             {
                 "n": 11,
-                "youtubeId": "odJvraHAlPc",
+                "youtubeId": "n8MSPE7mbRs",
                 "menu": "Funis de Venda",
-                "title": "Funil de Vendas no WhatsApp – Mensagens Prontas que Seguem um Caminho Certo",
-                "duration": "01:31",
-                "summary": "Quer que a conversa siga um caminho pronto, mensagem por mensagem? É para isso que servem os Funis de Venda.",
+                "title": "Funil de Venda no WhatsApp – Fale com a Sua Voz e Deixe a IA Tirar as Dúvidas",
+                "duration": "02:58",
+                "summary": "O funil manda as mensagens na ordem certa (texto, áudio com a sua voz, foto e vídeo) e a IA tira as dúvidas do cliente.",
                 "steps": [
                     "No menu, em Marketing, clique em Funis de Venda.",
-                    "Clique em Novo Funil e dê um nome. Dica: se o nome for igual ao de uma campanha, o funil começa sozinho quando a cliente chega por aquela campanha.",
-                    "Todo funil começa pelo bloco Início. Lá em cima ficam os blocos: texto, áudio, imagem, vídeo, espera, condição, link e finalizar. Clique em um para colocar no funil.",
-                    "No bloco de texto, escreva a mensagem. Se ligar Pausar e aguardar resposta, o funil espera a cliente responder antes de seguir.",
-                    "Clique no bloco Espera e coloque quantos segundos esperar entre uma mensagem e outra.",
-                    "Para ligar os blocos, arraste da bolinha de saída de um até a entrada do próximo. Assim você monta o caminho da conversa."
+                    "Clique em Novo funil, escolha um modelo pronto, dê um nome e clique em Criar funil. Ele nasce como rascunho e mostra o que falta completar.",
+                    "Clique nas mensagens para trocar o texto. No áudio, clique em Gravar agora (ou Enviar arquivo): chega no WhatsApp como mensagem de voz.",
+                    "Use o sinal de + para incluir foto, vídeo, Espera (até 23 horas), link ou uma pergunta de Sim ou Não, que a IA lê para escolher o caminho.",
+                    "Use Simular a conversa para ver como o cliente recebe. Se ele tiver dúvida no meio, a IA responde; se quiser comprar, ela fecha o pedido.",
+                    "Salve, ligue o funil, marque como Principal se quiser e clique em Testar no meu WhatsApp (cadastre seu número em Configurações)."
                 ]
             },
             {
@@ -263,7 +263,7 @@ export const MODULOS: Modulo[] = [
             },
             {
                 "n": 16,
-                "youtubeId": null,
+                "youtubeId": "0lK8Fnfesk8",
                 "menu": "Redes sociais",
                 "title": "Agende Posts no Instagram e Ele Publica Sozinho no Horário Certo",
                 "duration": "01:10",
@@ -279,7 +279,7 @@ export const MODULOS: Modulo[] = [
             },
             {
                 "n": 17,
-                "youtubeId": null,
+                "youtubeId": "c2hUZlQxBiM",
                 "menu": "Central Meta",
                 "title": "Modelos de Mensagem do WhatsApp Oficial, Janela de 24 Horas e Custos Explicados",
                 "duration": "01:29",
@@ -301,7 +301,7 @@ export const MODULOS: Modulo[] = [
         "lessons": [
             {
                 "n": 18,
-                "youtubeId": null,
+                "youtubeId": "gd7iDDQrz-8",
                 "menu": "API Oficial",
                 "title": "Como Conectar a API Oficial do WhatsApp (Meta) com IA Atendendo – Passo a Passo",
                 "duration": "01:12",
@@ -317,7 +317,7 @@ export const MODULOS: Modulo[] = [
             },
             {
                 "n": 19,
-                "youtubeId": null,
+                "youtubeId": "_QQ5-kwuu4Q",
                 "menu": "Configurações",
                 "title": "Receba um Aviso de Cada Venda no Seu WhatsApp – Configurações do CodControl",
                 "duration": "01:01",
@@ -333,7 +333,7 @@ export const MODULOS: Modulo[] = [
             },
             {
                 "n": 20,
-                "youtubeId": null,
+                "youtubeId": "BUks8aJzGTY",
                 "menu": "Planos",
                 "title": "Planos do CodControl – Um Plano Só com Tudo Liberado para Vender no WhatsApp",
                 "duration": "01:05",
@@ -349,7 +349,7 @@ export const MODULOS: Modulo[] = [
             },
             {
                 "n": 21,
-                "youtubeId": null,
+                "youtubeId": "mjdNaMr6ofk",
                 "menu": "App no celular",
                 "title": "Instale o App no Celular e Receba Aviso de Cada Mensagem e Venda na Hora",
                 "duration": "01:11",
@@ -365,7 +365,7 @@ export const MODULOS: Modulo[] = [
             },
             {
                 "n": 22,
-                "youtubeId": null,
+                "youtubeId": "R-fTHR_cxos",
                 "menu": "Área de Membros",
                 "title": "Área de Membros – Todas as Aulas para Vender Mais no WhatsApp com IA",
                 "duration": "00:55",
