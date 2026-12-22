@@ -126,13 +126,13 @@ export const evolutionApi = {
         return res.json()
     },
 
-    async sendPresence(instanceName: string, to: string, presence: 'composing' | 'recording' | 'available' | 'unavailable' = 'composing') {
+    async sendPresence(instanceName: string, to: string, presence: 'composing' | 'recording' | 'available' | 'unavailable' = 'composing', delayMs = 1200) {
         const res = await fetch(`${EVOLUTION_URL}/chat/sendPresence/${instanceName}`, {
             method: 'POST',
             headers,
             body: JSON.stringify({
                 number: to,
-                delay: 1200,
+                delay: delayMs,
                 presence,
             }),
         })
@@ -143,14 +143,15 @@ export const evolutionApi = {
         return res.json()
     },
 
-    async sendWhatsAppAudio(instanceName: string, to: string, audioBase64: string) {
+    /** A Evolution converte para Ogg/Opus e mostra "gravando áudio..." durante delayMs. */
+    async sendWhatsAppAudio(instanceName: string, to: string, audioBase64: string, delayMs = 1500) {
         const res = await fetch(`${EVOLUTION_URL}/message/sendWhatsAppAudio/${instanceName}`, {
             method: 'POST',
             headers,
             body: JSON.stringify({
                 number: to,
                 audio: audioBase64,
-                delay: 1500,
+                delay: delayMs,
             }),
         })
         if (!res.ok) throw new Error(`Failed to send audio: ${res.statusText}`)

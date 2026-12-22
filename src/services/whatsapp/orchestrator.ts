@@ -24,6 +24,8 @@ import { lookupCep, searchCepByAddress } from '@/services/logistics/cep';
 import { isSocioMessage, handleSocioMessage } from '@/services/socio/socio';
 import { mentionsAddress, pickCep, shouldLookupAddress, spokenAddressContext, storedLookupValid } from '@/services/logistics/spoken-address';
 import { resolveAiKey, creditGate } from '@/services/ai-credits/wallet';
+import { describeStep, quickReplyKind } from '@/services/whatsapp/funnel-flow';
+import { classifyFunnelReply, FUNNEL_NOTES } from '@/services/whatsapp/funnel-reply';
 import {
     normalizeOrderData, missingOrderFields, claimsOrderConfirmed, addressMismatchWarning, detectPromo,
     formatSaleNotification, formatOrderMismatchAlert, formatChangeRequestAlert, ORDER_SUMMARY_MARKER,
@@ -525,18 +527,25 @@ async function handleWebhookLogic(body: any, correlationId: string, isRetry: boo
             }
         }
 
-        const funnelStatus = contact.funnel_status || 'INATIVO';
+        let funnelStatus: string = contact.funnel_status || 'INATIVO';
         const isFunnelActive = contact.is_funnel_active ?? false;
+        // Mensagem que chegou enquanto o funil enviava e voltou para a fila (funnels.ts).
+        const duringFunnel = body.duringFunnel === true;
 
-        if (isFunnelActive && funnelStatus === 'EM_ANDAMENTO') {
-            console.log(`[WEBHOOK] 🛡️ Bloqueio de Concorrência: Motor em andamento para ${phone}. Ignorando entrada.`);
-            return;
+        if (funnelStatus === 'EM_ANDAMENTO') {
+            if (isFunnelActive && FunnelService.engineAlive(contact.funnel_lock_until)) {
+                console.log(`[WEBHOOK] 🛡️ Funil enviando para ${phone}: a mensagem é respondida quando ele parar.`);
+                return;
+            }
+            // O servidor reiniciou no meio do funil: encerra e a IA atende.
+            await supabase.from('contacts').update({ funnel_status: 'FINALIZADO', is_funnel_active: false, funnel_lock_until: null }).eq('id', contact.id);
+            funnelStatus = 'FINALIZADO';
         }
 
         let funnelJustStarted = false;
         const funnelIsLocked = (funnelStatus === 'FINALIZADO' || funnelStatus === 'TRANSBORDADO');
 
-        if (!funnelIsLocked && intentResult && intentResult.confidence_score >= 90 && (funnelStatus !== 'EM_ANDAMENTO' || intentResult.confidence_score >= 98)) {
+        if (!funnelIsLocked && !duringFunnel && intentResult && intentResult.confidence_score >= 90) {
             const { data: campaign } = await supabase
                 .from('campaigns')
                 .select('name')
@@ -563,7 +572,8 @@ async function handleWebhookLogic(body: any, correlationId: string, isRetry: boo
                         .then(res => res.data);
                 }
 
-                if (targetFunnel) {
+                // Já no meio de um funil, só troca se for OUTRO (senão uma pergunta sobre o produto reiniciaria tudo).
+                if (targetFunnel && (funnelStatus === 'INATIVO' || targetFunnel.id !== contact.current_funnel_id)) {
                     const { data: startNode } = await supabase
                         .from('funnel_steps')
                         .select('id')
@@ -575,7 +585,8 @@ async function handleWebhookLogic(body: any, correlationId: string, isRetry: boo
                         await supabase.from('contacts').update({
                             is_funnel_active: true,
                             funnel_status: 'EM_ANDAMENTO',
-                            current_funnel_id: targetFunnel.id
+                            current_funnel_id: targetFunnel.id,
+                            funnel_lock_until: FunnelService.leaseUntil()
                         }).eq('id', contact.id);
 
                         FunnelService.execute(targetFunnel.id, startNode.id, instance.id, remoteJid, contact.id, profile.id)
@@ -587,16 +598,33 @@ async function handleWebhookLogic(body: any, correlationId: string, isRetry: boo
             }
         }
 
-        if (funnelStatus === 'PAUSADO' && !funnelJustStarted) {
-            const currentNodeId = contact.funnel_current_node_id;
-            if (currentNodeId && contact.current_funnel_id) {
-                const { data: pausedNode } = await supabase
-                    .from('funnel_steps')
-                    .select('*')
-                    .eq('id', currentNodeId)
-                    .single();
+        // ── Cliente escreveu com o funil parado (esperando resposta ou no bloco Espera) ──
+        let funnelNote: string | null = null;
+        let funnelResume: { funnelId: string; pausedNodeId: string; nextNodeId: string } | null = null;
 
-                if (pausedNode?.node_type === 'condition') {
+        if ((funnelStatus === 'PAUSADO' || funnelStatus === 'ESPERANDO') && !funnelJustStarted && contact.current_funnel_id && contact.funnel_current_node_id) {
+            const funnelId: string = contact.current_funnel_id;
+            const currentNodeId: string = contact.funnel_current_node_id;
+            const { data: pausedNode } = await supabase.from('funnel_steps').select('*').eq('id', currentNodeId).maybeSingle();
+
+            // Continua o funil a partir de um bloco, sem deixar duas mensagens continuarem juntas.
+            const continueFunnel = async (fromNodeId: string, handle = 'default') => {
+                const { data: claimed } = await supabase.from('contacts')
+                    .update({ funnel_status: 'EM_ANDAMENTO', funnel_lock_until: FunnelService.leaseUntil() })
+                    .eq('id', contact.id).eq('funnel_status', 'PAUSADO').eq('funnel_current_node_id', currentNodeId)
+                    .select('id');
+                if (!claimed?.length) return;
+                FunnelService.execute(funnelId, fromNodeId, instance.id, remoteJid, contact.id, profile.id, handle)
+                    .catch(err => console.error('[WEBHOOK] Erro ao continuar o funil:', err));
+            };
+
+            if (!pausedNode) {
+                await FunnelService.finalize(contact.id);
+            } else if (funnelStatus === 'PAUSADO' && pausedNode.node_type === 'condition') {
+                // "Ok" que chegou antes da pergunta: não é a resposta, segue esperando.
+                if (duringFunnel && quickReplyKind(textMessage) === 'seguir') return;
+                let conditionClosed = false;
+                if (!duringFunnel) {
                     let handle = 'default';
                     if (profile.openai_api_key) {
                         const conditionLabel = pausedNode.node_data?.condition_label || 'O cliente demonstrou interesse?';
@@ -619,7 +647,7 @@ async function handleWebhookLogic(body: any, correlationId: string, isRetry: boo
                             await supabase.from('funnel_execution_logs').insert({
                                 user_id: profile.id,
                                 contact_id: contact.id,
-                                funnel_id: contact.current_funnel_id,
+                                funnel_id: funnelId,
                                 node_id: currentNodeId,
                                 node_type: 'condition',
                                 customer_response: textMessage,
@@ -628,6 +656,7 @@ async function handleWebhookLogic(body: any, correlationId: string, isRetry: boo
                         } catch (logErr) {}
 
                         if (evaluation.decision === 'human') {
+                            conditionClosed = true;
                             await supabase.from('contacts').update({ funnel_status: 'TRANSBORDADO', is_funnel_active: false }).eq('id', contact.id);
                         } else if (evaluation.confidence >= 70 && (evaluation.decision === 'yes' || evaluation.decision === 'no')) {
                             handle = evaluation.decision;
@@ -641,6 +670,7 @@ async function handleWebhookLogic(body: any, correlationId: string, isRetry: boo
                                 .not('customer_response', 'is', null);
 
                             if ((ambiguousCount || 0) >= 3) {
+                                conditionClosed = true;
                                 await supabase.from('contacts').update({
                                     funnel_status: 'FINALIZADO',
                                     is_funnel_active: false,
@@ -650,47 +680,46 @@ async function handleWebhookLogic(body: any, correlationId: string, isRetry: boo
                     }
 
                     if (handle === 'yes' || handle === 'no') {
-                        FunnelService.execute(contact.current_funnel_id, currentNodeId, instance.id, remoteJid, contact.id, profile.id, handle)
-                            .catch(err => console.error('[WEBHOOK] Erro ao retomar condição:', err));
+                        await continueFunnel(currentNodeId, handle);
                         return;
-                    }
-
-                } else {
-                    const nextNodeId = await FunnelService.getNextNodeId(contact.current_funnel_id, currentNodeId);
-                    if (nextNodeId) {
-                        try {
-                            await supabase.from('funnel_execution_logs').insert({
-                                user_id: profile.id,
-                                contact_id: contact.id,
-                                funnel_id: contact.current_funnel_id,
-                                node_id: currentNodeId,
-                                node_type: pausedNode?.node_type || 'text',
-                                customer_response: textMessage
-                            });
-                        } catch (logErr) {}
-
-                        FunnelService.execute(contact.current_funnel_id, nextNodeId, instance.id, remoteJid, contact.id, profile.id)
-                            .catch(err => console.error('[WEBHOOK] Erro ao avançar funil:', err));
-                        return;
-                    } else {
-                        await supabase.from('contacts').update({
-                            funnel_status: 'FINALIZADO',
-                            is_funnel_active: false,
-                        }).eq('id', contact.id);
                     }
                 }
+                if (!conditionClosed) funnelNote = FUNNEL_NOTES.condition(pausedNode.node_data?.condition_label || 'O cliente demonstrou interesse?');
+            } else {
+                const kind = await classifyFunnelReply(describeStep(pausedNode), textMessage, profile.openai_api_key);
+                if (kind === 'comprar') {
+                    // Quer comprar: o funil para e a IA fecha o pedido.
+                    await FunnelService.finalize(contact.id);
+                    console.log(`[FUNNEL] Cliente quer comprar: funil encerrado para ${contact.id}.`);
+                } else if (funnelStatus === 'PAUSADO' && !duringFunnel) {
+                    const nextNodeId = await FunnelService.getNextNodeId(funnelId, currentNodeId);
+                    try {
+                        await supabase.from('funnel_execution_logs').insert({
+                            user_id: profile.id,
+                            contact_id: contact.id,
+                            funnel_id: funnelId,
+                            node_id: currentNodeId,
+                            node_type: pausedNode.node_type || 'text',
+                            customer_response: textMessage
+                        });
+                    } catch (logErr) {}
+
+                    if (!nextNodeId) {
+                        await FunnelService.finalize(contact.id);
+                    } else if (kind === 'seguir') {
+                        await continueFunnel(nextNodeId);
+                        return;
+                    } else {
+                        // Dúvida: a IA responde e, depois, o funil continua.
+                        funnelNote = FUNNEL_NOTES.question;
+                        funnelResume = { funnelId, pausedNodeId: currentNodeId, nextNodeId };
+                    }
+                } else if (kind === 'seguir') {
+                    return; // um "ok" no meio da espera: o funil segue no horário
+                } else {
+                    funnelNote = FUNNEL_NOTES.waiting;
+                }
             }
-        }
-
-        const lastUpdate = new Date(contact.updated_at).getTime();
-        const now = new Date().getTime();
-        const minutesSinceUpdate = (now - lastUpdate) / (1000 * 60);
-
-        if (funnelStatus === 'EM_ANDAMENTO' && minutesSinceUpdate > 5 && !funnelJustStarted) {
-            await supabase.from('contacts').update({
-                funnel_status: 'FINALIZADO',
-                is_funnel_active: false,
-            }).eq('id', contact.id);
         }
 
         if (!funnelIsLocked && !isFunnelActive && (funnelStatus === 'INATIVO') && !funnelJustStarted) {
@@ -701,7 +730,8 @@ async function handleWebhookLogic(body: any, correlationId: string, isRetry: boo
                     await supabase.from('contacts').update({
                         is_funnel_active: true,
                         funnel_status: 'EM_ANDAMENTO',
-                        current_funnel_id: defFunnel.id
+                        current_funnel_id: defFunnel.id,
+                        funnel_lock_until: FunnelService.leaseUntil()
                     }).eq('id', contact.id);
 
                     FunnelService.execute(defFunnel.id, startNode.id, instance.id, remoteJid, contact.id, profile.id)
@@ -1059,6 +1089,7 @@ async function handleWebhookLogic(body: any, correlationId: string, isRetry: boo
             if (askOwnerOn) customLeadContext += `\n${ASK_OWNER_CONTEXT}`;
         }
         if (crisis) customLeadContext += `\n${crisisContext(crisis)}`;
+        if (funnelNote) customLeadContext += `\n${funnelNote}`;
 
         // ── RESPOSTA EM DOBRO ──
         // Se a cliente mandou outra mensagem enquanto esta era processada, quem responde é
@@ -1455,6 +1486,12 @@ async function handleWebhookLogic(body: any, correlationId: string, isRetry: boo
                 chatUrl: chatPageUrl(contact.id),
                 correlationId,
             });
+        }
+
+        // Dúvida respondida no meio do funil: a sequência continua.
+        if (funnelResume && !crisis) {
+            void FunnelService.resumeAfterAnswer({ ...funnelResume, instanceId: instance.id, remoteJid, contactId: contact.id, userId: profile.id, handledKey: key.id })
+                .catch(err => console.error('[FUNNEL] Erro ao continuar depois da resposta:', err));
         }
 
         // ── BLOCO 4: Análise Secundária Inteligente e Paralela ──────────────────────────────────

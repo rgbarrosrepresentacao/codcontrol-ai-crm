@@ -2,6 +2,7 @@ import { getSupabaseAdmin } from '@/lib/supabase-admin';
 import { evolutionApi } from '@/lib/evolution';
 import { MetaProvider, type MetaConfig } from './MetaProvider';
 import { deliverableMediaUrl } from '@/services/storage/chat-media';
+import { recordingDelayMs } from './funnel-flow';
 
 export class MessageService {
     /**
@@ -80,10 +81,12 @@ export class MessageService {
                     audioUrl = publicUrl;
                 }
 
+                // Ogg/Opus vai como mensagem de voz ("T2dnUw" é "OggS" em base64).
+                const voice = !!base64Data?.startsWith('T2dnUw') || /\.ogg(\?|$)/i.test(audioUrl);
                 // Arquivo do chat (pasta fechada): a Meta recebe um link que vale 1 hora.
                 audioUrl = await deliverableMediaUrl(supabase, audioUrl);
                 const provider = new MetaProvider(instance.meta_config as any, instance.meta_access_token_encrypted || '');
-                const result = await provider.sendMedia(remoteJid, { link: audioUrl }, 'audio');
+                const result = await provider.sendMedia(remoteJid, { link: audioUrl }, 'audio', undefined, { voice });
                 return { success: result.success, messageId: result.message_id, error: result.error };
             } catch (err) {
                 console.error('[MessageService.sendAudio] Erro ao processar áudio para Meta:', err);
@@ -103,6 +106,71 @@ export class MessageService {
                 console.log(`[PROVIDER_ROUTER] Fallback sendAudio -> sendMedia (URL)`);
                 return await this.sendMedia(instanceId, remoteJid, mediaUrl, 'audio');
             }
+        }
+    }
+
+    /**
+     * Áudio do funil como mensagem de voz: "gravado na hora", com "gravando áudio..."
+     * antes (Evolution). Se o arquivo não puder ser baixado, vai pelo envio comum por link.
+     */
+    static async sendVoice(instanceId: string, remoteJid: string, url: string, seconds?: number): Promise<{ success: boolean, messageId?: string, error?: string }> {
+        const supabase = getSupabaseAdmin();
+        const { data: instance, error } = await supabase
+            .from('whatsapp_instances')
+            .select('instance_name, provider_type, meta_config, meta_access_token_encrypted')
+            .eq('id', instanceId)
+            .single();
+        if (error || !instance) return { success: false, error: 'Instância não encontrada' };
+
+        const fileUrl = await deliverableMediaUrl(supabase, url);
+        let buffer: Buffer;
+        try {
+            const file = await fetch(fileUrl, { signal: AbortSignal.timeout(30_000) });
+            if (!file.ok) throw new Error(`HTTP ${file.status}`);
+            buffer = Buffer.from(await file.arrayBuffer());
+        } catch (err) {
+            console.warn('[MessageService.sendVoice] Não baixei o áudio, enviando por link:', err instanceof Error ? err.message : err);
+            return this.sendMedia(instanceId, remoteJid, url, 'audio');
+        }
+
+        const wait = recordingDelayMs(seconds);
+        try {
+            if (instance.provider_type === 'META') {
+                // A Meta não tem "gravando...": a pausa deixa o envio com cara de gente.
+                await new Promise(r => setTimeout(r, Math.min(wait, 8000)));
+                const provider = new MetaProvider(instance.meta_config as MetaConfig, instance.meta_access_token_encrypted || '');
+                const isOgg = buffer.subarray(0, 4).toString('latin1') === 'OggS';
+                const mediaId = isOgg ? await provider.uploadMedia(buffer, 'audio/ogg') : null;
+                const result = await provider.sendMedia(remoteJid, mediaId ? { id: mediaId } : { link: fileUrl }, 'audio', undefined, { voice: isOgg });
+                return { success: result.success, messageId: result.message_id, error: result.error };
+            }
+            const result = await evolutionApi.sendWhatsAppAudio(instance.instance_name, remoteJid, buffer.toString('base64'), wait);
+            return result?.key?.id
+                ? { success: true, messageId: result.key.id }
+                : { success: false, error: 'Evolution não confirmou o envio do áudio' };
+        } catch (err) {
+            const msg = err instanceof Error ? err.message : String(err);
+            console.error(`[MessageService.sendVoice] Falha ao enviar para ${remoteJid}:`, msg);
+            return { success: false, error: msg };
+        }
+    }
+
+    /**
+     * "digitando..." na Evolution antes de um texto do funil. Nunca lança erro.
+     */
+    static async showTyping(instanceId: string, remoteJid: string, ms: number): Promise<void> {
+        try {
+            const supabase = getSupabaseAdmin();
+            const { data: instance } = await supabase
+                .from('whatsapp_instances')
+                .select('instance_name, provider_type')
+                .eq('id', instanceId)
+                .maybeSingle();
+            if (!instance) return;
+            if (instance.provider_type === 'META') { await new Promise(r => setTimeout(r, ms)); return; }
+            await evolutionApi.sendPresence(instance.instance_name, remoteJid, 'composing', ms);
+        } catch (err) {
+            console.warn('[MessageService.showTyping] Falhou:', err instanceof Error ? err.message : err);
         }
     }
 

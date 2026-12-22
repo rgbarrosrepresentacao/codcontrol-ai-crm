@@ -228,3 +228,22 @@ cron.schedule('0 4 * * *', async () => {
         console.error('[CRON-FOLLOWUP-LEARN] Error:', error.message);
     }
 });
+
+// ── Funil de vendas: continua os blocos "Espera" que venceram — a cada minuto ──
+cron.schedule('*/1 * * * *', async () => {
+    try {
+        const port = process.env.PORT || 3000;
+        const res = await fetch(`http://127.0.0.1:${port}/api/cron/funnel-resume`, {
+            headers: {
+                'Content-Type': 'application/json',
+                'Authorization': `Bearer ${process.env.CRON_SECRET}`
+            }
+        });
+        const data = await res.text();
+        if (res.status !== 200 || !/"resumed":0,"postponed":0,"cancelled":0/.test(data)) {
+            console.log(`[CRON-FUNIL] Response (${res.status}):`, data);
+        }
+    } catch (error) {
+        console.error('[CRON-FUNIL] Error:', error.message);
+    }
+});

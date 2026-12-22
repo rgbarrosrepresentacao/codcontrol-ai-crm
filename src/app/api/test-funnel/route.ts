@@ -206,6 +206,7 @@ export async function GET(req: NextRequest) {
             is_funnel_active: true,
             funnel_status: 'EM_ANDAMENTO',
             current_funnel_id: funnel.id,
+            funnel_lock_until: FunnelService.leaseUntil(),
         }).eq('id', contact.id);
 
         console.log(`[TEST] 🚀 Disparando funil "${funnel.name}" para ${remoteJid}`);

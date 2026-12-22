@@ -1,756 +1,472 @@
 'use client'
-import '@xyflow/react/dist/style.css'
-import { useState, useEffect, useCallback, useRef, DragEvent } from 'react'
-import {
-  ReactFlow, Background, Controls, MiniMap, ReactFlowProvider,
-  Handle, Position, useNodesState, useEdgesState, addEdge,
-  useReactFlow, BackgroundVariant, MarkerType, Panel
-} from '@xyflow/react'
-import type { Node, Edge, NodeTypes, Connection, NodeProps } from '@xyflow/react'
-import { supabase } from '@/lib/supabase'
-import {
-  MessageSquare, Mic, Video, Image as ImageIcon, Clock, GitBranch,
-  Zap, Flag, Play, Plus, Save, Trash2, Star, ChevronRight,
-  Loader2, X, Settings, Check, AlertCircle, Info, Upload
-} from 'lucide-react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { useRouter } from 'next/navigation'
 import { toast } from 'sonner'
+import { Check, Copy, Eye, Loader2, Plus, Save, Send, Star, Trash2, Workflow, X, Zap } from 'lucide-react'
+import { cn } from '@/lib/utils'
+import { supabase } from '@/lib/supabase'
+import type { FlowEdge, FlowStep } from '@/services/whatsapp/funnel-flow'
+import { FlowList } from './FlowList'
+import { PhonePreview } from './PhonePreview'
+import { TemplatePicker } from './TemplatePicker'
+import { EditorContext, type Branch, type EditorApi } from './editor-context'
+import { STEP_CONFIG } from './step-config'
+import {
+    BLANK_PROBLEM, copyStep, countSteps, findStep, flowFromRows, flowProblems, insertStep, locate, moveStep, newStep,
+    removeStep, rowsFromFlow, updateStep, type Flow, type Template,
+} from './model'
 
-// ─── Types ────────────────────────────────────────────────────────────────────
-interface Funnel { id: string; name: string; is_active: boolean; is_default: boolean }
-type NType = 'start' | 'text' | 'audio' | 'image' | 'video' | 'delay' | 'condition' | 'action' | 'end'
+interface FunnelRow { id: string; name: string; is_default: boolean; is_active: boolean }
 
-// ─── Node Visual Config ───────────────────────────────────────────────────────
-const NC: Record<NType, { label: string; icon: any; color: string; bg: string }> = {
-  start:     { label: 'Início',    icon: Play,          color: '#10b981', bg: 'rgba(16,185,129,0.12)' },
-  text:      { label: 'Texto',     icon: MessageSquare, color: '#60a5fa', bg: 'rgba(96,165,250,0.12)' },
-  audio:     { label: 'Áudio',     icon: Mic,           color: '#34d399', bg: 'rgba(52,211,153,0.12)' },
-  image:     { label: 'Imagem',    icon: ImageIcon,     color: '#f97316', bg: 'rgba(249,115,22,0.12)' },
-  video:     { label: 'Vídeo',     icon: Video,         color: '#a78bfa', bg: 'rgba(167,139,250,0.12)' },
-  delay:     { label: 'Espera',    icon: Clock,         color: '#94a3b8', bg: 'rgba(148,163,184,0.12)' },
-  condition: { label: 'Condição',  icon: GitBranch,     color: '#facc15', bg: 'rgba(250,204,21,0.12)' },
-  action:    { label: 'Ação/Link', icon: Zap,           color: '#22d3ee', bg: 'rgba(34,211,238,0.12)' },
-  end:       { label: 'Finalizar', icon: Flag,          color: '#f87171', bg: 'rgba(248,113,113,0.12)' },
-}
+const snapshot = (flow: Flow | null) => (flow ? JSON.stringify(flow) : '')
+const message = (err: unknown) => (err && typeof err === 'object' && 'message' in err ? String(err.message) : 'erro desconhecido')
 
-// ─── Default data for each node type ──────────────────────────────────────────
-function defaultData(type: NType): Record<string, unknown> {
-  const map: Record<NType, Record<string, unknown>> = {
-    start: {},
-    text: { content: '', wait_for_reply: false },
-    audio: { content: '', wait_for_reply: false },
-    image: { content: '', caption: '', wait_for_reply: false },
-    video: { content: '', caption: '', wait_for_reply: false },
-    delay: { delay_seconds: 5 },
-    condition: { condition_label: 'Se cliente demonstrar interesse...' },
-    action: { url: '', caption: '', wait_for_reply: false },
-    end: { content: 'Obrigada! Em breve nossa equipe entrará em contato. 😊' },
-  }
-  return map[type] || {}
-}
-
-// ─── Custom Node Component ─────────────────────────────────────────────────────
-function FlowNode({ data, selected, type: rawType }: NodeProps) {
-  const type = (rawType as NType) || 'text'
-  const cfg = NC[type] || NC.text
-  const Icon = cfg.icon
-  const isStart = type === 'start'
-  const isEnd = type === 'end'
-  const isCond = type === 'condition'
-
-  const preview = () => {
-    if (type === 'delay') return `⏱ Aguardar ${(data as any).delay_seconds || 0}s`
-    if (type === 'condition') return (data as any).condition_label || 'Se cliente responder...'
-    if (type === 'start') return 'Início do fluxo automático'
-    const c = (data as any).content || ''
-    return c ? (c.length > 55 ? c.slice(0, 55) + '…' : c) : 'Clique para editar…'
-  }
-
-  return (
-    <div style={{
-      background: selected ? cfg.bg.replace('0.12', '0.22') : cfg.bg,
-      border: `2px solid ${selected ? cfg.color : cfg.color + '55'}`,
-      borderRadius: 14, minWidth: 210, maxWidth: 250,
-      boxShadow: selected ? `0 0 22px ${cfg.color}44` : '0 4px 16px rgba(0,0,0,0.5)',
-      transition: 'all 0.2s',
-      fontFamily: 'system-ui, sans-serif',
-    }}>
-      {!isStart && (
-        <Handle type="target" position={Position.Top}
-          style={{ background: cfg.color, border: '2.5px solid #0f172a', width: 14, height: 14, top: -7 }} />
-      )}
-      <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '10px 14px 8px', borderBottom: `1px solid ${cfg.color}30` }}>
-        <div style={{ background: cfg.color + '25', borderRadius: 7, padding: 5, display: 'flex' }}>
-          <Icon size={13} color={cfg.color} />
-        </div>
-        <span style={{ fontSize: 11, fontWeight: 800, color: cfg.color, textTransform: 'uppercase', letterSpacing: 0.8 }}>
-          {cfg.label}
-        </span>
-      </div>
-      <div style={{ padding: '10px 14px', fontSize: 12, color: (data as any).content || type !== 'text' ? '#cbd5e1' : '#64748b', fontStyle: !((data as any).content) && type === 'text' ? 'italic' : 'normal', wordBreak: 'break-word', display: '-webkit-box', WebkitLineClamp: 3, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
-        {preview()}
-        {((data as any).wait_for_reply && !isEnd && !isStart) && (
-          <div style={{ marginTop: 6, fontSize: 10, color: '#a78bfa', background: '#a78bfa15', padding: '3px 8px', borderRadius: 5, display: 'inline-block' }}>
-            ⏸ Aguarda resposta
-          </div>
-        )}
-      </div>
-      {!isEnd && !isCond && (
-        <Handle type="source" position={Position.Bottom}
-          style={{ background: cfg.color, border: '2.5px solid #0f172a', width: 14, height: 14, bottom: -7 }} />
-      )}
-      {isCond && (
-        <>
-          <div style={{ padding: '0 14px 10px', display: 'flex', justifyContent: 'space-between' }}>
-            <span style={{ fontSize: 10, color: '#10b981', fontWeight: 700 }}>✓ SIM</span>
-            <span style={{ fontSize: 10, color: '#f87171', fontWeight: 700 }}>✗ NÃO</span>
-          </div>
-          <Handle id="yes" type="source" position={Position.Bottom}
-            style={{ background: '#10b981', border: '2.5px solid #0f172a', width: 14, height: 14, left: '28%', bottom: -7 }} />
-          <Handle id="no" type="source" position={Position.Bottom}
-            style={{ background: '#f87171', border: '2.5px solid #0f172a', width: 14, height: 14, left: '72%', bottom: -7 }} />
-        </>
-      )}
-    </div>
-  )
-}
-
-// Stable nodeTypes reference (outside component, no re-creation)
-const makeNode = (t: NType) => (p: NodeProps) => <FlowNode {...p} type={t} />
-const nodeTypes: NodeTypes = {
-  start: makeNode('start'), text: makeNode('text'), audio: makeNode('audio'),
-  image: makeNode('image'), video: makeNode('video'), delay: makeNode('delay'),
-  condition: makeNode('condition'), action: makeNode('action'), end: makeNode('end'),
-}
-
-// ─── Node Editor Panel ─────────────────────────────────────────────────────────
-function NodeEditor({ node, onChange, onDelete, onClose }: {
-  node: Node; onChange: (data: any) => void; onDelete: () => void; onClose: () => void
-}) {
-  const type = (node.type as NType) || 'text'
-  const cfg = NC[type] || NC.text
-  const d = node.data as any
-
-  const [uploading, setUploading] = useState(false)
-
-  async function handleFileUpload(e: React.ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0]
-    if (!file) return
-
-    setUploading(true)
-    const toastId = toast.loading('Fazendo upload do arquivo...')
-    
-    try {
-      const { data: { user } } = await supabase.auth.getUser()
-      if (!user) throw new Error('Não autenticado')
-
-      const fileExt = file.name.split('.').pop()
-      const fileName = `${user.id}/${Date.now()}.${fileExt}`
-
-      const { error: uploadError } = await supabase.storage
-        .from('funnel-assets')
-        .upload(fileName, file)
-
-      if (uploadError) throw uploadError
-
-      const { data: { publicUrl } } = supabase.storage
-        .from('funnel-assets')
-        .getPublicUrl(fileName)
-
-      onChange({ ...d, content: publicUrl, url: publicUrl })
-      toast.success('Upload concluído!', { id: toastId })
-    } catch (err: any) {
-      console.error(err)
-      toast.error('Erro ao fazer upload: ' + err.message, { id: toastId })
-    } finally {
-      setUploading(false)
+/** Grava os blocos e as ligações do funil. */
+async function writeFlow(funnelId: string, flow: Flow): Promise<void> {
+    const { rows, edges } = rowsFromFlow(flow, funnelId)
+    const saved = await supabase.from('funnel_steps').upsert(rows)
+    if (saved.error) throw saved.error
+    const removed = await supabase.from('funnel_steps').delete().eq('funnel_id', funnelId).not('id', 'in', `(${rows.map(r => r.id).join(',')})`)
+    if (removed.error) throw removed.error
+    const cleared = await supabase.from('funnel_edges').delete().eq('funnel_id', funnelId)
+    if (cleared.error) throw cleared.error
+    if (edges.length) {
+        const linked = await supabase.from('funnel_edges').insert(edges)
+        if (linked.error) throw linked.error
     }
-  }
-
-  return (
-    <div style={{
-      position: 'absolute', right: 0, top: 0, bottom: 0, width: 300, zIndex: 10,
-      background: '#FFFFFF', borderLeft: '1px solid #E2E8F0',
-      boxShadow: '-4px 0 24px rgba(0,0,0,0.08)', display: 'flex', flexDirection: 'column'
-    }}>
-      {/* Header */}
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '16px 18px', borderBottom: '1px solid #E2E8F0' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-          <div style={{ background: cfg.color + '20', borderRadius: 8, padding: 7, display: 'flex' }}>
-            <cfg.icon size={16} color={cfg.color} />
-          </div>
-          <div>
-            <div style={{ fontWeight: 800, color: '#0F172A', fontSize: 14 }}>Editar Bloco</div>
-            <div style={{ fontSize: 11, color: cfg.color, fontWeight: 700 }}>{cfg.label}</div>
-          </div>
-        </div>
-        <button onClick={onClose} style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#94A3B8', padding: 4 }}>
-          <X size={18} />
-        </button>
-      </div>
-
-      {/* Fields */}
-      <div style={{ flex: 1, overflowY: 'auto', padding: 18, display: 'flex', flexDirection: 'column', gap: 16 }}>
-        {(type === 'text' || type === 'end') && (
-          <div>
-            <label style={{ display: 'block', fontSize: 12, fontWeight: 700, color: '#475569', marginBottom: 8 }}>
-              💬 Mensagem
-            </label>
-            <textarea
-              value={d.content || ''}
-              onChange={e => onChange({ ...d, content: e.target.value })}
-              placeholder="Digite a mensagem que será enviada..."
-              style={{ width: '100%', minHeight: 120, background: '#F8FAFC', border: '1px solid #E2E8F0', borderRadius: 10, padding: 12, color: '#0F172A', fontSize: 13, resize: 'vertical', outline: 'none', boxSizing: 'border-box' }}
-            />
-          </div>
-        )}
-
-        {(type === 'audio' || type === 'image' || type === 'video' || type === 'action') && (
-          <div>
-            <label style={{ display: 'block', fontSize: 12, fontWeight: 700, color: '#475569', marginBottom: 8 }}>
-              🔗 URL do arquivo
-            </label>
-            <div style={{ display: 'flex', gap: 8 }}>
-              <input
-                type="text"
-                value={d.content || d.url || ''}
-                onChange={e => onChange({ ...d, content: e.target.value, url: e.target.value })}
-                placeholder={type === 'audio' ? 'https://... (.ogg, .mp3)' : type === 'image' ? 'https://... (.jpg, .png)' : 'https://...'}
-                style={{ flex: 1, background: '#F8FAFC', border: '1px solid #E2E8F0', borderRadius: 10, padding: '10px 14px', color: '#0F172A', fontSize: 13, outline: 'none', boxSizing: 'border-box', minWidth: 0 }}
-              />
-              <label style={{
-                display: 'flex', alignItems: 'center', justifyContent: 'center',
-                background: '#E2E8F0', borderRadius: 10, width: 42, height: 42, flexShrink: 0,
-                cursor: uploading ? 'wait' : 'pointer', border: '1px solid #CBD5E1', color: '#0F172A'
-              }}>
-                {uploading ? <Loader2 size={18} className="animate-spin" /> : <Upload size={18} />}
-                <input type="file" style={{ display: 'none' }} onChange={handleFileUpload} disabled={uploading} accept={type === 'audio' ? 'audio/*' : type === 'image' ? 'image/*' : type === 'video' ? 'video/*' : '*/*'} />
-              </label>
-            </div>
-            {type === 'audio' && (
-              <p style={{ fontSize: 11, color: '#64748b', marginTop: 6 }}>💡 Use .ogg para aparecer como áudio gravado</p>
-            )}
-            {(type === 'image' || type === 'video') && (
-              <div style={{ marginTop: 12 }}>
-                <label style={{ display: 'block', fontSize: 12, fontWeight: 600, color: '#94a3b8', marginBottom: 8 }}>📝 Legenda (opcional)</label>
-                <input
-                  type="text"
-                  value={d.caption || ''}
-                  onChange={e => onChange({ ...d, caption: e.target.value })}
-                  placeholder="Legenda da mídia..."
-                  style={{ width: '100%', background: '#1e293b', border: '1px solid #334155', borderRadius: 10, padding: '10px 14px', color: '#f1f5f9', fontSize: 13, outline: 'none', boxSizing: 'border-box' }}
-                />
-              </div>
-            )}
-            {type === 'action' && (
-              <div style={{ marginTop: 12 }}>
-                <label style={{ display: 'block', fontSize: 12, fontWeight: 600, color: '#94a3b8', marginBottom: 8 }}>📝 Texto da mensagem</label>
-                <input
-                  type="text"
-                  value={d.caption || ''}
-                  onChange={e => onChange({ ...d, caption: e.target.value })}
-                  placeholder="Texto que acompanha o link..."
-                  style={{ width: '100%', background: '#1e293b', border: '1px solid #334155', borderRadius: 10, padding: '10px 14px', color: '#f1f5f9', fontSize: 13, outline: 'none', boxSizing: 'border-box' }}
-                />
-              </div>
-            )}
-          </div>
-        )}
-
-        {type === 'delay' && (
-          <div>
-            <label style={{ display: 'block', fontSize: 12, fontWeight: 600, color: '#94a3b8', marginBottom: 8 }}>⏱ Tempo de espera (segundos)</label>
-            <input
-              type="number"
-              min={1} max={3600}
-              value={d.delay_seconds || 5}
-              onChange={e => onChange({ ...d, delay_seconds: parseInt(e.target.value) || 5 })}
-              style={{ width: '100%', background: '#1e293b', border: '1px solid #334155', borderRadius: 10, padding: '10px 14px', color: '#f1f5f9', fontSize: 13, outline: 'none', boxSizing: 'border-box' }}
-            />
-            <p style={{ fontSize: 11, color: '#64748b', marginTop: 6 }}>
-              Ex: 5 = 5seg · 60 = 1min · 3600 = 1hora
-            </p>
-          </div>
-        )}
-
-        {type === 'condition' && (
-          <div>
-            <label style={{ display: 'block', fontSize: 12, fontWeight: 600, color: '#94a3b8', marginBottom: 8 }}>❓ O que verificar</label>
-            <input
-              type="text"
-              value={d.condition_label || ''}
-              onChange={e => onChange({ ...d, condition_label: e.target.value })}
-              placeholder="Ex: Se cliente demonstrar interesse..."
-              style={{ width: '100%', background: '#1e293b', border: '1px solid #334155', borderRadius: 10, padding: '10px 14px', color: '#f1f5f9', fontSize: 13, outline: 'none', boxSizing: 'border-box' }}
-            />
-            <div style={{ marginTop: 12, padding: 12, background: '#facc1510', border: '1px solid #facc1530', borderRadius: 10 }}>
-              <p style={{ fontSize: 11, color: '#facc15', margin: 0 }}>
-                <strong>SIM</strong> → caminho da esquerda<br />
-                <strong>NÃO</strong> → caminho da direita<br />
-                A IA decide baseado na resposta do cliente.
-              </p>
-            </div>
-          </div>
-        )}
-
-      {/* wait_for_reply for media and action nodes */}
-        {(type === 'text' || type === 'action' || type === 'audio' || type === 'image' || type === 'video') && (
-          <div>
-            <button
-              onClick={() => onChange({ ...d, wait_for_reply: !d.wait_for_reply })}
-              style={{
-                width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-                padding: '12px 14px', background: d.wait_for_reply ? '#F3E8FF' : '#F8FAFC',
-                border: `1px solid ${d.wait_for_reply ? '#C084FC' : '#E2E8F0'}`,
-                borderRadius: 10, cursor: 'pointer', color: d.wait_for_reply ? '#7E22CE' : '#475569'
-              }}>
-              <span style={{ fontSize: 12, fontWeight: 700 }}>⏸ Pausar e aguardar resposta</span>
-              <div style={{
-                width: 38, height: 22, borderRadius: 11, background: d.wait_for_reply ? '#9333EA' : '#CBD5E1',
-                position: 'relative', transition: 'all 0.2s'
-              }}>
-              <div style={{
-                  position: 'absolute', width: 16, height: 16, borderRadius: '50%', background: '#fff',
-                  top: 3, left: d.wait_for_reply ? 19 : 3, transition: 'all 0.2s'
-                }} />
-              </div>
-            </button>
-            <p style={{ fontSize: 11, color: '#64748B', marginTop: 6 }}>
-              Quando ativo, o funil pausa aqui e aguarda o cliente responder antes de continuar.
-            </p>
-          </div>
-        )}
-      </div>
-
-      {/* Footer */}
-      {type !== 'start' && (
-        <div style={{ padding: '14px 18px', borderTop: '1px solid #E2E8F0' }}>
-          <button
-            onClick={onDelete}
-            style={{ width: '100%', padding: '10px', background: '#FFF1F2', border: '1px solid #FECDD3', borderRadius: 10, color: '#E11D48', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, fontSize: 13, fontWeight: 700 }}>
-            <Trash2 size={14} /> Remover este bloco
-          </button>
-        </div>
-      )}
-    </div>
-  )
 }
 
-// ─── Funnel Canvas (inner — has access to useReactFlow) ────────────────────────
-function FunnelCanvas({ selectedFunnel, onFunnelUpdate }: { selectedFunnel: Funnel; onFunnelUpdate: (f: Funnel) => void }) {
-  const [nodes, setNodes, onNodesChange] = useNodesState<Node>([])
-  const [edges, setEdges, onEdgesChange] = useEdgesState<Edge>([])
-  const [selectedNode, setSelectedNode] = useState<Node | null>(null)
-  const [saving, setSaving] = useState(false)
-  const [loading, setLoading] = useState(true)
-  const { screenToFlowPosition } = useReactFlow()
-  const wrapperRef = useRef<HTMLDivElement>(null)
+export default function FunnelsPage() {
+    const router = useRouter()
+    const [funnels, setFunnels] = useState<FunnelRow[]>([])
+    const [counts, setCounts] = useState<Record<string, number>>({})
+    const [selectedId, setSelectedId] = useState<string | null>(null)
+    const [flow, setFlow] = useState<Flow | null>(null)
+    const [savedFlow, setSavedFlow] = useState('')
+    const [loading, setLoading] = useState(true)
+    const [saving, setSaving] = useState(false)
+    const [testing, setTesting] = useState(false)
+    const [picking, setPicking] = useState(false)
+    const [creating, setCreating] = useState(false)
+    const [phoneOpen, setPhoneOpen] = useState(false)
+    const [selectedStep, setSelectedStep] = useState<string | null>(null)
+    const [dragging, setDragging] = useState<string | null>(null)
+    const [branches, setBranches] = useState<Record<string, Branch>>({})
+    const opening = useRef<string | null>(null)
 
-  useEffect(() => { loadFunnel() }, [selectedFunnel.id])
+    const funnel = funnels.find(f => f.id === selectedId) || null
+    const dirty = !!flow && snapshot(flow) !== savedFlow
+    const problemList = useMemo(() => (flow ? flowProblems(flow) : []), [flow])
+    const problems = useMemo(() => new Map(problemList.map(p => [p.id, p.message])), [problemList])
 
-  async function loadFunnel() {
-    setLoading(true)
-    setSelectedNode(null)
-
-    const [{ data: steps }, { data: fedges }] = await Promise.all([
-      supabase.from('funnel_steps').select('*').eq('funnel_id', selectedFunnel.id).order('order_index', { ascending: true }),
-      supabase.from('funnel_edges').select('*').eq('funnel_id', selectedFunnel.id),
-    ])
-
-    if (steps && steps.length > 0) {
-      const loadedNodes: Node[] = steps.map((s, i) => ({
-        id: s.id,
-        type: s.node_type || s.type || 'text',
-        position: { x: s.pos_x ?? 150, y: s.pos_y ?? (i * 180 + 50) },
-        data: { content: s.content || '', ...(s.node_data || {}), delay_seconds: s.delay_seconds || 0, wait_for_reply: s.wait_for_reply || false },
-      }))
-      setNodes(loadedNodes)
-
-      if (fedges && fedges.length > 0) {
-        const loadedEdges: Edge[] = fedges.map(e => ({
-          id: e.id,
-          source: e.source_node_id,
-          target: e.target_node_id,
-          sourceHandle: e.source_handle === 'default' ? null : (e.source_handle || null),
-          markerEnd: { type: MarkerType.ArrowClosed, color: '#10b981' },
-          style: { stroke: '#10b981', strokeWidth: 2 },
-          animated: true,
-        }))
-        setEdges(loadedEdges)
-      } else {
-        // Auto-generate edges from linear order for old funnels
-        const autoEdges: Edge[] = steps.slice(0, -1).map((s, i) => ({
-          id: `auto-${s.id}-${steps[i + 1].id}`,
-          source: s.id,
-          target: steps[i + 1].id,
-          markerEnd: { type: MarkerType.ArrowClosed, color: '#10b981' },
-          style: { stroke: '#10b981', strokeWidth: 2 },
-          animated: true,
-        }))
-        setEdges(autoEdges)
-      }
-    } else {
-      // Empty funnel — add a START node automatically
-      setNodes([{
-        id: `start-${Date.now()}`,
-        type: 'start',
-        position: { x: 150, y: 80 },
-        data: {},
-      }])
-      setEdges([])
+    async function open(id: string) {
+        opening.current = id
+        setSelectedId(id)
+        setFlow(null)
+        setSelectedStep(null)
+        setBranches({})
+        const [steps, edges] = await Promise.all([
+            supabase.from('funnel_steps').select('*').eq('funnel_id', id).order('order_index'),
+            supabase.from('funnel_edges').select('*').eq('funnel_id', id),
+        ])
+        if (opening.current !== id) return
+        if (steps.error || edges.error) { toast.error('Não consegui abrir o funil. Recarregue a página.'); return }
+        const loaded = flowFromRows(steps.data as FlowStep[], edges.data as FlowEdge[])
+        setSavedFlow(snapshot(loaded))
+        setFlow(loaded)
     }
-    setLoading(false)
-  }
 
-  const onConnect = useCallback((conn: Connection) => {
-    setEdges((eds: Edge[]) => addEdge({
-      ...conn,
-      markerEnd: { type: MarkerType.ArrowClosed, color: '#10b981' },
-      style: { stroke: '#10b981', strokeWidth: 2 },
-      animated: true,
-    }, eds))
-  }, [setEdges])
+    useEffect(() => {
+        (async () => {
+            const { data, error } = await supabase.from('funnels').select('id, name, is_default, is_active').order('created_at', { ascending: false })
+            if (error) toast.error('Não consegui carregar os funis.')
+            const list = (data || []) as FunnelRow[]
+            setFunnels(list)
+            setLoading(false)
+            if (!list.length) return
+            void open((list.find(f => f.is_default) || list[0]).id)
+            const { data: steps } = await supabase.from('funnel_steps').select('funnel_id, node_type').in('funnel_id', list.map(f => f.id))
+            const total: Record<string, number> = {}
+            for (const s of steps || []) if (s.node_type !== 'start') total[s.funnel_id] = (total[s.funnel_id] || 0) + 1
+            setCounts(total)
+        })()
+    }, [])
 
-  const onDragOver = useCallback((e: DragEvent<HTMLDivElement>) => {
-    e.preventDefault()
-    e.dataTransfer.dropEffect = 'move'
-  }, [])
+    // Mudanças não salvas: avisa antes de fechar a aba ou trocar de menu.
+    useEffect(() => {
+        if (!dirty) return
+        const beforeUnload = (e: BeforeUnloadEvent) => e.preventDefault()
+        const leaving = (e: MouseEvent) => {
+            const link = (e.target as HTMLElement).closest('a[href]')
+            if (link && link.getAttribute('target') !== '_blank' && !confirm('Você tem mudanças não salvas neste funil. Sair mesmo assim?')) {
+                e.preventDefault()
+                e.stopPropagation()
+            }
+        }
+        window.addEventListener('beforeunload', beforeUnload)
+        document.addEventListener('click', leaving, true)
+        return () => {
+            window.removeEventListener('beforeunload', beforeUnload)
+            document.removeEventListener('click', leaving, true)
+        }
+    }, [dirty])
 
-  const onDrop = useCallback((e: DragEvent<HTMLDivElement>) => {
-    e.preventDefault()
-    const type = e.dataTransfer.getData('application/reactflow') as NType
-    if (!type) return
-    const position = screenToFlowPosition({ x: e.clientX, y: e.clientY })
-    const newNode: Node = {
-      id: `${type}-${Date.now()}`,
-      type,
-      position,
-      data: defaultData(type),
+    const select = (id: string) => {
+        if (id === selectedId) return
+        if (dirty && !confirm('Você tem mudanças não salvas neste funil. Descartar?')) return
+        void open(id)
     }
-    setNodes((nds: Node[]) => [...nds, newNode])
-  }, [screenToFlowPosition, setNodes])
 
-  const addNodeAtCenter = useCallback((type: NType) => {
-    if (!wrapperRef.current) return
-    const rect = wrapperRef.current.getBoundingClientRect()
-    // Adiciona no centro da área visível do canvas
-    const position = screenToFlowPosition({
-      x: rect.left + rect.width / 2,
-      y: rect.top + rect.height / 2
+    const patchFunnel = (id: string, patch: Partial<FunnelRow>) => setFunnels(list => list.map(f => (f.id === id ? { ...f, ...patch } : f)))
+
+    async function save(): Promise<boolean> {
+        if (!funnel || !flow) return false
+        if (funnel.is_active && problemList.some(p => p.message === BLANK_PROBLEM)) {
+            toast.error('Este funil está ligado: complete os trechos entre [colchetes] antes de salvar.')
+            return false
+        }
+        setSaving(true)
+        try {
+            await writeFlow(funnel.id, flow)
+            await supabase.from('funnels').update({ updated_at: new Date().toISOString() }).eq('id', funnel.id)
+            setSavedFlow(snapshot(flow))
+            setCounts(c => ({ ...c, [funnel.id]: countSteps(flow.steps) + flow.loose.length }))
+            toast.success(funnel.is_active && problemList.length ? 'Salvo. Os blocos incompletos são pulados.' : 'Funil salvo ✅')
+            return true
+        } catch (err) {
+            toast.error(`Não consegui salvar: ${message(err)}`)
+            return false
+        } finally {
+            setSaving(false)
+        }
+    }
+
+    useEffect(() => {
+        const shortcut = (e: KeyboardEvent) => {
+            if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
+                e.preventDefault()
+                if (dirty && !saving) void save()
+            }
+        }
+        window.addEventListener('keydown', shortcut)
+        return () => window.removeEventListener('keydown', shortcut)
     })
 
-    const newNode: Node = {
-      id: `${type}-${Date.now()}`,
-      type,
-      position,
-      data: defaultData(type),
+    const showProblem = () => {
+        const first = problemList[0]
+        if (!first) return
+        toast.error(`Falta pouco: ${first.message.toLowerCase()}.`)
+        if (first.id) {
+            setSelectedStep(first.id)
+            setTimeout(() => document.getElementById(`bloco-${first.id}`)?.scrollIntoView({ block: 'center', behavior: 'smooth' }), 50)
+        }
     }
-    setNodes((nds: Node[]) => [...nds, newNode])
-    setSelectedNode(newNode)
-    toast.success(`${NC[type].label} adicionado ao centro`)
-  }, [screenToFlowPosition, setNodes])
 
-  const onNodeClick = useCallback((_: any, node: Node) => {
-    setSelectedNode(node)
-  }, [])
-
-  const onPaneClick = useCallback(() => setSelectedNode(null), [])
-
-  const updateNodeData = useCallback((data: any) => {
-    if (!selectedNode) return
-    setNodes((nds: Node[]) => nds.map(n => n.id === selectedNode.id ? { ...n, data } : n))
-    setSelectedNode((prev: Node | null) => prev ? { ...prev, data } : prev)
-  }, [selectedNode, setNodes])
-
-  const deleteSelectedNode = useCallback(() => {
-    if (!selectedNode) return
-    setNodes((nds: Node[]) => nds.filter(n => n.id !== selectedNode.id))
-    setEdges((eds: Edge[]) => eds.filter(e => e.source !== selectedNode.id && e.target !== selectedNode.id))
-    setSelectedNode(null)
-  }, [selectedNode, setNodes, setEdges])
-
-  async function saveFunnel() {
-    setSaving(true)
-    try {
-      const { data: { user } } = await supabase.auth.getUser()
-      if (!user) throw new Error('Não autenticado')
-
-      // Helper to generate local UUID
-      const genUUID = () => {
-        if (typeof crypto !== 'undefined' && crypto.randomUUID) return crypto.randomUUID();
-        return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, c => {
-          const r = Math.random() * 16 | 0, v = c === 'x' ? r : ((r & 0x3) | 0x8);
-          return v.toString(16);
-        });
-      }
-
-      const stableIdMap: Record<string, string> = {}
-      nodes.forEach(n => {
-        const isTemp = n.id.startsWith('start-') || n.id.startsWith('text-') || n.id.startsWith('audio-') ||
-          n.id.startsWith('image-') || n.id.startsWith('video-') || n.id.startsWith('delay-') ||
-          n.id.startsWith('condition-') || n.id.startsWith('action-') || n.id.startsWith('end-');
-        
-        stableIdMap[n.id] = isTemp ? genUUID() : n.id;
-      })
-
-      // 1. Delete all existing steps + edges
-      await supabase.from('funnel_edges').delete().eq('funnel_id', selectedFunnel.id)
-      await supabase.from('funnel_steps').delete().eq('funnel_id', selectedFunnel.id)
-
-      // 2. Insert nodes as funnel_steps
-      const stepsPayload = nodes.map((n, i) => ({
-        id: stableIdMap[n.id],
-        funnel_id: selectedFunnel.id,
-        node_type: n.type || 'text',
-        type: ['text', 'audio', 'image', 'video'].includes(n.type || '') ? n.type : 'text',
-        pos_x: n.position.x,
-        pos_y: n.position.y,
-        content: (n.data as any).content || (n.data as any).url || '',
-        delay_seconds: (n.data as any).delay_seconds || 0,
-        wait_for_reply: (n.data as any).wait_for_reply || false,
-        node_data: n.data,
-        order_index: i,
-      }))
-
-      const { error: stepsErr } = await supabase.from('funnel_steps').insert(stepsPayload)
-      if (stepsErr) throw stepsErr
-
-      // 3. Insert edges
-      if (edges.length > 0) {
-        const edgesPayload = edges.map(e => ({
-          funnel_id: selectedFunnel.id,
-          source_node_id: stableIdMap[e.source] || e.source,
-          target_node_id: stableIdMap[e.target] || e.target,
-          source_handle: e.sourceHandle || 'default',
-        }))
-        const { error: edgesErr } = await supabase.from('funnel_edges').insert(edgesPayload)
-        if (edgesErr) throw edgesErr
-      }
-
-      toast.success('Funil salvo com sucesso! 🎉')
-      await loadFunnel() // reload to get real DB ids
-    } catch (err: any) {
-      console.error(err)
-      toast.error(`Erro ao salvar: ${err.message}`)
+    async function toggleActive() {
+        if (!funnel || !flow) return
+        const turnOn = !funnel.is_active
+        if (turnOn) {
+            if (problemList.length) return showProblem()
+            if (dirty && !(await save())) return
+        }
+        const { error } = await supabase.from('funnels').update({ is_active: turnOn }).eq('id', funnel.id)
+        if (error) return toast.error('Não consegui mudar. Tente de novo.')
+        patchFunnel(funnel.id, { is_active: turnOn })
+        toast.success(turnOn ? 'Funil ligado 🚀' : 'Funil desligado')
     }
-    setSaving(false)
-  }
 
-  if (loading) return (
-    <div className="flex items-center justify-center h-full">
-      <Loader2 className="w-8 h-8 text-primary animate-spin" />
-    </div>
-  )
+    async function toggleDefault() {
+        if (!funnel) return
+        const makeDefault = !funnel.is_default
+        if (makeDefault && !funnel.is_active) return toast.error('Ligue o funil antes de deixar como principal.')
+        const { data: { user } } = await supabase.auth.getUser()
+        if (!user) return
+        if (makeDefault) await supabase.from('funnels').update({ is_default: false }).eq('user_id', user.id)
+        const { error } = await supabase.from('funnels').update({ is_default: makeDefault }).eq('id', funnel.id)
+        if (error) return toast.error('Não consegui mudar. Tente de novo.')
+        setFunnels(list => list.map(f => ({ ...f, is_default: f.id === funnel.id ? makeDefault : makeDefault ? false : f.is_default })))
+        toast.success(makeDefault ? 'Este é o funil principal ⭐ Todo cliente novo passa por ele.' : 'Deixou de ser o principal')
+    }
 
-  return (
-    <div style={{ display: 'flex', flexDirection: 'column', height: '100%', position: 'relative' }}>
-      {/* Toolbar */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '10px 16px', background: '#FFFFFF', borderBottom: '1px solid #E2E8F0', flexWrap: 'wrap' }}>
-        <span style={{ fontSize: 11, color: '#64748B', fontWeight: 700, marginRight: 4 }}>ARRASTE:</span>
-        {(Object.entries(NC).filter(([t]) => t !== 'start') as [NType, typeof NC.text][]).map(([type, cfg]) => {
-          const Icon = cfg.icon
-          return (
-            <div
-              key={type}
-              draggable
-              onDragStart={e => { e.dataTransfer.setData('application/reactflow', type); e.dataTransfer.effectAllowed = 'move' }}
-              onClick={() => addNodeAtCenter(type)}
-              style={{
-                display: 'flex', alignItems: 'center', gap: 6, padding: '6px 12px',
-                background: cfg.bg, border: `1px solid ${cfg.color}50`, borderRadius: 8,
-                cursor: 'grab', fontSize: 12, color: cfg.color, fontWeight: 700, userSelect: 'none',
-                touchAction: 'none'
-              }}>
-              <Icon size={12} /> {cfg.label}
-            </div>
-          )
-        })}
-        <button onClick={saveFunnel} disabled={saving}
-          style={{ marginLeft: 'auto', marginRight: 40, display: 'flex', alignItems: 'center', gap: 8, padding: '8px 20px', background: 'linear-gradient(135deg,#14B8A6,#0D9488)', border: 'none', borderRadius: 10, color: '#fff', fontWeight: 700, fontSize: 13, cursor: 'pointer', opacity: saving ? 0.6 : 1, boxShadow: '0 2px 8px rgba(20,184,166,0.3)' }}>
-          {saving ? <Loader2 size={14} className="animate-spin" /> : <Save size={14} />}
-          {saving ? 'Salvando...' : 'Salvar Funil'}
+    async function createFunnel(name: string, content: Flow) {
+        setCreating(true)
+        try {
+            const { data: { user } } = await supabase.auth.getUser()
+            if (!user) throw new Error('Sua sessão expirou. Entre de novo.')
+            const { data, error } = await supabase.from('funnels').insert({ name, user_id: user.id, is_active: false }).select('id, name, is_default, is_active').single()
+            if (error) throw error
+            try {
+                await writeFlow(data.id, content)
+            } catch (err) {
+                await supabase.from('funnels').delete().eq('id', data.id)
+                throw err
+            }
+            setFunnels(list => [data as FunnelRow, ...list])
+            setCounts(c => ({ ...c, [data.id]: countSteps(content.steps) }))
+            setPicking(false)
+            opening.current = data.id
+            setSelectedId(data.id)
+            setSelectedStep(null)
+            setBranches({})
+            setSavedFlow(snapshot(content))
+            setFlow(content)
+        } catch (err) {
+            toast.error(`Não consegui criar o funil: ${message(err)}`)
+        } finally {
+            setCreating(false)
+        }
+    }
+
+    const fromTemplate = (template: Template, name: string) => {
+        if (dirty && !confirm('Você tem mudanças não salvas no funil aberto. Descartar?')) return
+        void createFunnel(name, { startId: crypto.randomUUID(), steps: template.build(), loose: [] })
+    }
+
+    const duplicateFunnel = () => {
+        if (!funnel || !flow) return
+        void createFunnel(`${funnel.name} (cópia)`, { startId: crypto.randomUUID(), steps: flow.steps.map(copyStep), loose: flow.loose.map(copyStep) })
+    }
+
+    async function deleteFunnel() {
+        if (!funnel || !confirm(`Apagar o funil "${funnel.name}"? Não dá para desfazer.`)) return
+        const { error } = await supabase.from('funnels').delete().eq('id', funnel.id)
+        if (error) return toast.error('Não consegui apagar.')
+        const rest = funnels.filter(f => f.id !== funnel.id)
+        setFunnels(rest)
+        toast.success('Funil apagado')
+        if (rest.length) void open(rest[0].id)
+        else { setSelectedId(null); setFlow(null) }
+    }
+
+    async function rename(value: string) {
+        if (!funnel) return
+        const name = value.trim()
+        if (!name || name === funnel.name) return
+        const { error } = await supabase.from('funnels').update({ name }).eq('id', funnel.id)
+        if (error) return toast.error('Não consegui mudar o nome.')
+        patchFunnel(funnel.id, { name })
+    }
+
+    async function test() {
+        if (!funnel || !flow) return
+        if (!flow.steps.length) return toast.error('O funil está vazio.')
+        if (dirty && !(await save())) return
+        setTesting(true)
+        const waiting = toast.loading('Enviando o funil para o seu WhatsApp...')
+        try {
+            const res = await fetch('/api/funnels/test', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ funnelId: funnel.id }) })
+            const data = await res.json().catch(() => ({}))
+            if (!res.ok) {
+                toast.error(data.error || 'Não consegui enviar o teste.', {
+                    id: waiting,
+                    action: data.code === 'sem_numero' ? { label: 'Cadastrar', onClick: () => router.push('/dashboard/configuracoes') } : undefined,
+                })
+            } else if (!data.sent || data.failed) {
+                toast.error(data.official
+                    ? 'O WhatsApp oficial só entrega o teste se você tiver mandado uma mensagem para o seu número de vendas nas últimas 24 horas. Mande um "oi" e teste de novo.'
+                    : 'Algumas mensagens não saíram. Veja se o número está conectado e tente de novo.', { id: waiting, duration: 10000 })
+            } else {
+                toast.success('Pronto! Olhe o seu WhatsApp 📲', { id: waiting })
+            }
+        } catch {
+            toast.error('Não consegui enviar o teste.', { id: waiting })
+        } finally {
+            setTesting(false)
+        }
+    }
+
+    const change = (fn: (current: Flow) => Flow) => setFlow(current => (current ? fn(current) : current))
+
+    const editor: EditorApi | null = flow && {
+        flow,
+        problems,
+        selected: selectedStep,
+        dragging,
+        branchOf: id => branches[id] || 'yes',
+        setBranch: (id, branch) => setBranches(b => ({ ...b, [id]: branch })),
+        select: setSelectedStep,
+        setDragging,
+        update: (id, patch) => change(f => updateStep(f, id, patch)),
+        add: (ref, index, type) => {
+            const step = newStep(type)
+            change(f => insertStep(f, ref, index, step))
+            setSelectedStep(step.id)
+        },
+        move: (id, ref, index) => {
+            setDragging(null)
+            change(f => moveStep(f, id, ref, index))
+        },
+        remove: step => {
+            const inside = countSteps(step.yes) + countSteps(step.no)
+            if (inside && !confirm(`Apagar a pergunta e os ${inside} blocos dos caminhos Sim e Não?`)) return
+            change(f => removeStep(f, step.id))
+        },
+        duplicate: (step, ref, index) => {
+            const copy = copyStep(step)
+            change(f => insertStep(f, ref, index + 1, copy))
+            setSelectedStep(copy.id)
+        },
+    }
+
+    const newButton = (
+        <button type="button" onClick={() => setPicking(true)}
+            className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-emerald-600 px-3 py-2 text-sm font-bold text-white shadow-sm hover:bg-emerald-700">
+            <Plus className="w-4 h-4" /> Novo funil
         </button>
-      </div>
+    )
 
-      {/* React Flow Canvas */}
-      <div ref={wrapperRef} style={{ flex: 1, position: 'relative' }} onDragOver={onDragOver} onDrop={onDrop}>
-        <ReactFlow
-          nodes={nodes} edges={edges}
-          onNodesChange={onNodesChange} onEdgesChange={onEdgesChange}
-          onConnect={onConnect} nodeTypes={nodeTypes}
-          onNodeClick={onNodeClick} onPaneClick={onPaneClick}
-          fitView fitViewOptions={{ padding: 0.3 }}
-          style={{ background: '#050a0e' }}
-          deleteKeyCode="Delete"
-          defaultEdgeOptions={{ animated: true, style: { stroke: '#10b981', strokeWidth: 2 } }}>
-          <Background variant={BackgroundVariant.Dots} gap={24} size={1.2} color="#1e293b" />
-          <Controls style={{ button: { background: '#1e293b', border: '1px solid #334155', color: '#94a3b8' } } as any} />
-          <MiniMap nodeColor={(n) => NC[(n.type as NType) || 'text']?.color || '#60a5fa'} style={{ background: '#0d1117', border: '1px solid #1e293b' }} />
-          {nodes.length === 0 && (
-            <Panel position="top-center">
-              <div style={{ padding: '16px 28px', background: '#1e293b', border: '1px dashed #334155', borderRadius: 16, color: '#64748b', textAlign: 'center', marginTop: 120 }}>
-                <div style={{ fontSize: 32, marginBottom: 8 }}>🧩</div>
-                <div style={{ fontWeight: 700, color: '#94a3b8', marginBottom: 4 }}>Canvas vazio</div>
-                <div style={{ fontSize: 13 }}>Arraste blocos da barra acima para começar a construir seu funil</div>
-              </div>
-            </Panel>
-          )}
-        </ReactFlow>
+    const iconButton = 'rounded-lg p-2 text-slate-400 hover:bg-slate-100 hover:text-slate-700'
+    const tool = 'inline-flex items-center gap-1.5 rounded-xl border border-slate-200 px-2.5 py-2 text-xs font-bold text-slate-700 hover:border-emerald-400 hover:text-emerald-700 disabled:opacity-50'
 
-        {/* Node Editor Panel */}
-        {selectedNode && (
-          <NodeEditor
-            node={selectedNode}
-            onChange={updateNodeData}
-            onDelete={deleteSelectedNode}
-            onClose={() => setSelectedNode(null)}
-          />
-        )}
-      </div>
-    </div>
-  )
-}
-
-// ─── Main Page ─────────────────────────────────────────────────────────────────
-export default function FunnelsPage() {
-  const [funnels, setFunnels] = useState<Funnel[]>([])
-  const [selected, setSelected] = useState<Funnel | null>(null)
-  const [loading, setLoading] = useState(true)
-
-  useEffect(() => { loadFunnels() }, [])
-
-  async function loadFunnels() {
-    const { data } = await supabase.from('funnels').select('*').order('created_at', { ascending: false })
-    if (data) { setFunnels(data); if (data.length > 0 && !selected) setSelected(data[0]) }
-    setLoading(false)
-  }
-
-  async function createFunnel() {
-    const name = prompt('Nome do Funil:')
-    if (!name) return
-    const { data: { user } } = await supabase.auth.getUser()
-    if (!user) return
-    const { data, error } = await supabase.from('funnels').insert({ name, user_id: user.id }).select().single()
-    if (error) { toast.error('Erro ao criar funil'); return }
-    setFunnels([data, ...funnels])
-    setSelected(data)
-    toast.success('Funil criado!')
-  }
-
-  async function toggleDefault(f: Funnel) {
-    const { data: { user } } = await supabase.auth.getUser()
-    if (!user) return
-    if (!f.is_default) {
-      await supabase.from('funnels').update({ is_default: false }).eq('user_id', user.id)
-    }
-    await supabase.from('funnels').update({ is_default: !f.is_default }).eq('id', f.id)
-    loadFunnels()
-    toast.success(f.is_default ? 'Padrão removido' : 'Funil definido como padrão ⭐')
-  }
-
-  async function deleteFunnel(f: Funnel) {
-    if (!confirm(`Excluir "${f.name}"? Esta ação não pode ser desfeita.`)) return
-    await supabase.from('funnels').delete().eq('id', f.id)
-    setFunnels(funnels.filter(x => x.id !== f.id))
-    if (selected?.id === f.id) setSelected(null)
-    toast.success('Funil excluído')
-  }
-
-  return (
-    <div style={{ display: 'flex', height: 'calc(100vh - 64px)', overflow: 'hidden', fontFamily: 'system-ui, sans-serif' }}>
-      {/* ── Left Sidebar ── */}
-      <div style={{ width: 260, background: '#FFFFFF', borderRight: '1px solid #E2E8F0', display: 'flex', flexDirection: 'column', flexShrink: 0 }}>
-        <div style={{ padding: '18px 16px 12px', borderBottom: '1px solid #E2E8F0' }}>
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-            <div>
-              <h2 style={{ margin: 0, fontWeight: 800, color: '#0F172A', fontSize: 16 }}>Funis de Venda</h2>
-              <p style={{ margin: '3px 0 0', fontSize: 11, color: '#64748B' }}>Automações do WhatsApp</p>
+    const header = funnel && (
+        <header className="sticky top-0 z-20 space-y-2 border-b border-slate-200 bg-white/95 px-3 py-2.5 backdrop-blur sm:px-4">
+            <div className="flex items-center gap-2">
+                <input key={funnel.id} defaultValue={funnel.name} aria-label="Nome do funil" onBlur={e => void rename(e.target.value)}
+                    onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.blur() }}
+                    className="min-w-0 flex-1 rounded-lg border border-transparent bg-transparent px-2 py-1 text-base font-bold text-slate-900 hover:border-slate-200 focus:border-emerald-400 focus:outline-none" />
+                <button type="button" role="switch" aria-checked={funnel.is_active} onClick={() => void toggleActive()}
+                    className={cn('inline-flex shrink-0 items-center gap-2 rounded-full border px-2.5 py-1.5 text-xs font-bold', funnel.is_active ? 'border-emerald-200 bg-emerald-50 text-emerald-700' : 'border-slate-200 bg-slate-100 text-slate-500')}>
+                    <span className={cn('relative h-4 w-7 rounded-full transition-colors', funnel.is_active ? 'bg-emerald-500' : 'bg-slate-300')}>
+                        <span className={cn('absolute top-0.5 h-3 w-3 rounded-full bg-white transition-all', funnel.is_active ? 'left-[14px]' : 'left-0.5')} />
+                    </span>
+                    {funnel.is_active ? 'Ligado' : 'Desligado'}
+                </button>
+                <button type="button" onClick={() => void toggleDefault()} aria-pressed={funnel.is_default} aria-label="Funil principal" title="Todo cliente novo passa pelo funil principal"
+                    className={cn('inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-1.5 text-xs font-bold', funnel.is_default ? 'border-amber-300 bg-amber-50 text-amber-700' : 'border-slate-200 text-slate-500 hover:border-amber-300')}>
+                    <Star className={cn('w-4 h-4', funnel.is_default && 'fill-amber-400 text-amber-500')} /> <span className="hidden sm:inline">Principal</span>
+                </button>
             </div>
-            <button onClick={createFunnel}
-              style={{ width: 32, height: 32, borderRadius: 8, background: 'linear-gradient(135deg,#14B8A6,#0D9488)', border: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#fff', boxShadow: '0 2px 8px rgba(20,184,166,0.3)' }}>
-              <Plus size={16} />
-            </button>
-          </div>
-        </div>
-
-        <div style={{ flex: 1, overflowY: 'auto', padding: '10px 8px' }}>
-          {loading ? (
-            <div style={{ padding: 20, textAlign: 'center', color: '#64748B', fontSize: 12 }}>Carregando...</div>
-          ) : funnels.length === 0 ? (
-            <div style={{ padding: '30px 16px', textAlign: 'center', color: '#64748B', fontSize: 12 }}>
-              <div style={{ fontSize: 28, marginBottom: 8 }}>🗂️</div>
-              Nenhum funil ainda.<br />Clique em + para criar.
+            <div className="flex items-center gap-1.5">
+                <button type="button" onClick={() => setPhoneOpen(true)} disabled={!flow} className={cn(tool, 'xl:hidden')}>
+                    <Eye className="w-4 h-4" /> <span>Ver<span className="hidden sm:inline"> no celular</span></span>
+                </button>
+                <button type="button" onClick={() => void test()} disabled={!flow || testing || saving} className={tool}>
+                    {testing ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />} <span>Testar<span className="hidden sm:inline"> no meu WhatsApp</span></span>
+                </button>
+                <button type="button" onClick={duplicateFunnel} disabled={!flow || creating} title="Duplicar funil" aria-label="Duplicar funil" className={iconButton}><Copy className="w-4 h-4" /></button>
+                <button type="button" onClick={() => void deleteFunnel()} title="Apagar funil" aria-label="Apagar funil" className={cn(iconButton, 'hover:!bg-rose-50 hover:!text-rose-600')}><Trash2 className="w-4 h-4" /></button>
+                <button type="button" onClick={() => void save()} disabled={!dirty || saving}
+                    className={cn('ml-auto inline-flex shrink-0 items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-bold transition-colors sm:px-4', dirty ? 'bg-emerald-600 text-white shadow-sm hover:bg-emerald-700' : 'text-emerald-700')}>
+                    {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : dirty ? <Save className="w-4 h-4" /> : <Check className="w-4 h-4" />}
+                    {saving ? 'Salvando' : dirty ? 'Salvar' : 'Salvo'}
+                </button>
             </div>
-          ) : (
-            funnels.map(f => (
-              <div key={f.id}
-                onClick={() => setSelected(f)}
-                style={{
-                  display: 'flex', alignItems: 'center', gap: 8, padding: '10px 12px', borderRadius: 10, marginBottom: 4, cursor: 'pointer',
-                  background: selected?.id === f.id ? 'rgba(20,184,166,0.1)' : 'transparent',
-                  border: `1px solid ${selected?.id === f.id ? '#14B8A6' : 'transparent'}`,
-                  transition: 'all 0.15s',
-                }}>
-                {f.is_default && <Star size={12} style={{ color: '#EAB308', flexShrink: 0, fill: '#EAB308' }} />}
-                <span style={{ flex: 1, fontSize: 13, fontWeight: selected?.id === f.id ? 700 : 500, color: selected?.id === f.id ? '#0D9488' : '#334155', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                  {f.name}
-                </span>
-                <div style={{ display: 'flex', gap: 4, opacity: 0, transition: 'opacity 0.15s' }} className="funnel-actions">
-                  <button onClick={e => { e.stopPropagation(); toggleDefault(f) }}
-                    style={{ background: 'none', border: 'none', cursor: 'pointer', padding: 3, color: f.is_default ? '#EAB308' : '#94A3B8' }}>
-                    <Star size={12} fill={f.is_default ? '#EAB308' : 'none'} />
-                  </button>
-                  <button onClick={e => { e.stopPropagation(); deleteFunnel(f) }}
-                    style={{ background: 'none', border: 'none', cursor: 'pointer', padding: 3, color: '#F43F5E' }}>
-                    <Trash2 size={12} />
-                  </button>
+        </header>
+    )
+
+    return (
+        <div className="flex min-h-full">
+            <aside className="sticky top-0 hidden h-screen w-56 shrink-0 flex-col self-start border-r border-slate-200 bg-white lg:flex">
+                <div className="space-y-3 border-b border-slate-100 p-3.5">
+                    <div>
+                        <h1 className="text-base font-extrabold text-slate-900">Funis de venda</h1>
+                        <p className="text-[11px] text-slate-500">O funil fala, a IA escuta.</p>
+                    </div>
+                    <div className="grid">{newButton}</div>
                 </div>
-              </div>
-            ))
-          )}
-        </div>
+                <nav className="flex-1 space-y-1 overflow-y-auto p-2">
+                    {funnels.map(f => (
+                        <button key={f.id} type="button" onClick={() => select(f.id)} aria-current={f.id === selectedId}
+                            className={cn('w-full rounded-xl border px-3 py-2 text-left transition-colors', f.id === selectedId ? 'border-emerald-300 bg-emerald-50' : 'border-transparent hover:bg-slate-50')}>
+                            <span className="flex items-center gap-1.5">
+                                <span className={cn('h-2 w-2 shrink-0 rounded-full', f.is_active ? 'bg-emerald-500' : 'bg-slate-300')} />
+                                <span className="flex-1 truncate text-sm font-semibold text-slate-800">{f.name}</span>
+                                {f.is_default && <Star className="w-3.5 h-3.5 shrink-0 fill-amber-400 text-amber-500" />}
+                            </span>
+                            <span className="ml-3.5 text-[11px] text-slate-500">{f.is_active ? 'Ligado' : 'Desligado'} · {counts[f.id] || 0} {counts[f.id] === 1 ? 'bloco' : 'blocos'}</span>
+                        </button>
+                    ))}
+                </nav>
+            </aside>
 
-        {/* Info box */}
-        <div style={{ padding: 14, borderTop: '1px solid #E2E8F0' }}>
-          <div style={{ padding: '10px 12px', background: '#F0FDF4', border: '1px solid #BBF7D0', borderRadius: 10 }}>
-            <p style={{ margin: 0, fontSize: 11, color: '#15803D', lineHeight: 1.6 }}>
-              ⭐ <strong>Funil Padrão</strong> é enviado automaticamente para novos contatos.<br /><br />
-              🔗 Conecte blocos arrastando do ponto de saída (●) para a entrada.
-            </p>
-          </div>
-        </div>
-      </div>
+            <div className="flex min-w-0 flex-1 flex-col">
+                <div className="flex items-center gap-2 border-b border-slate-200 bg-white p-3 lg:hidden">
+                    <select value={selectedId || ''} onChange={e => select(e.target.value)} aria-label="Escolher funil" disabled={!funnels.length}
+                        className="min-w-0 flex-1 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-800">
+                        {!funnels.length && <option value="">Nenhum funil</option>}
+                        {funnels.map(f => <option key={f.id} value={f.id}>{f.is_default ? '⭐ ' : ''}{f.name}{f.is_active ? '' : ' (desligado)'}</option>)}
+                    </select>
+                    {newButton}
+                </div>
 
-      {/* ── Main Canvas ── */}
-      <div style={{ flex: 1, display: 'flex', flexDirection: 'column', overflow: 'hidden', background: '#F8FAFC' }}>
-        {selected ? (
-          <ReactFlowProvider>
-            <FunnelCanvas selectedFunnel={selected} onFunnelUpdate={f => setFunnels(fns => fns.map(x => x.id === f.id ? f : x))} />
-          </ReactFlowProvider>
-        ) : (
-          <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', color: '#64748B', gap: 16, background: '#F8FAFC' }}>
-            <div style={{ fontSize: 56 }}>🧩</div>
-            <div style={{ textAlign: 'center' }}>
-              <h3 style={{ margin: 0, color: '#0F172A', fontSize: 20, fontWeight: 700 }}>Selecione um Funil</h3>
-              <p style={{ margin: '8px 0 0', fontSize: 14, color: '#64748B' }}>Escolha um funil na lateral ou crie um novo</p>
+                {loading ? (
+                    <div className="flex flex-1 items-center justify-center py-24"><Loader2 className="w-8 h-8 animate-spin text-emerald-600" /></div>
+                ) : !funnel ? (
+                    <div className="flex flex-1 flex-col items-center justify-center gap-4 px-6 py-20 text-center">
+                        <span className="flex h-20 w-20 items-center justify-center rounded-3xl bg-emerald-100 text-emerald-600"><Workflow className="w-10 h-10" /></span>
+                        <div>
+                            <h2 className="text-xl font-extrabold text-slate-900">Monte seu primeiro funil de venda</h2>
+                            <p className="mx-auto mt-1 max-w-md text-sm text-slate-500">Mensagens, fotos, vídeos e a sua voz, na ordem certa. Quando o cliente tiver dúvida, a IA responde.</p>
+                        </div>
+                        {newButton}
+                    </div>
+                ) : (
+                    <>
+                        {header}
+                        <div className="flex-1 px-3 py-5 sm:px-5" style={{ backgroundImage: 'radial-gradient(#d8dee9 1px, transparent 1px)', backgroundSize: '22px 22px' }}>
+                            {!editor || !flow ? (
+                                <div className="flex justify-center py-20"><Loader2 className="w-7 h-7 animate-spin text-emerald-600" /></div>
+                            ) : (
+                                <EditorContext.Provider value={editor}>
+                                    <div className="mx-auto max-w-xl pb-40">
+                                        {!funnel.is_active && flow.steps.length > 0 && (
+                                            <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-800">
+                                                <span><strong>Rascunho.</strong> {problemList.length ? `${problemList.length === 1 ? 'Falta 1 ajuste' : `Faltam ${problemList.length} ajustes`} para poder ligar.` : 'Está tudo completo: pode ligar.'}</span>
+                                                <button type="button" onClick={() => (problemList.length ? showProblem() : void toggleActive())} className="rounded-lg bg-amber-600 px-3 py-1.5 font-bold text-white hover:bg-amber-700">
+                                                    {problemList.length ? 'Mostrar o que falta' : 'Ligar funil'}
+                                                </button>
+                                            </div>
+                                        )}
+                                        <div className="rounded-2xl bg-gradient-to-br from-emerald-600 to-teal-600 p-4 text-white shadow-sm">
+                                            <p className="flex items-center gap-2 text-sm font-bold"><Zap className="w-4 h-4" /> Quando este funil começa</p>
+                                            <ul className="mt-1.5 space-y-0.5 text-xs text-emerald-50">
+                                                <li>{funnel.is_default ? '✔ Quando um cliente novo manda a primeira mensagem.' : '○ Para começar com todo cliente novo, marque como Principal ⭐.'}</li>
+                                                <li>✔ Quando o cliente se interessa pelo produto de uma campanha chamada “{funnel.name}”.</li>
+                                            </ul>
+                                        </div>
+                                        <FlowList listRef={null} />
+                                        {flow.loose.length > 0 && (
+                                            <div className="mt-8 rounded-2xl border border-dashed border-slate-300 bg-white p-4">
+                                                <p className="text-sm font-bold text-slate-800">Blocos soltos (não são enviados)</p>
+                                                <p className="mb-2 text-xs text-slate-500">Eles não estavam ligados a nada. Coloque no final ou apague.</p>
+                                                {flow.loose.map(step => (
+                                                    <div key={step.id} className="flex items-center gap-2 border-t border-slate-100 py-2 text-xs">
+                                                        <span className="font-semibold text-slate-700">{STEP_CONFIG[step.type].label}</span>
+                                                        <span className="flex-1 truncate text-slate-400">{step.content || step.question}</span>
+                                                        <button type="button" className="font-bold text-emerald-700"
+                                                            onClick={() => change(f => (locate(f, step.id) || !findStep(f.loose, step.id) ? f : insertStep(removeStep(f, step.id), null, f.steps.length, step)))}>
+                                                            Colocar no final
+                                                        </button>
+                                                        <button type="button" aria-label="Apagar bloco solto" className="text-slate-400 hover:text-rose-600" onClick={() => change(f => removeStep(f, step.id))}><Trash2 className="w-3.5 h-3.5" /></button>
+                                                    </div>
+                                                ))}
+                                            </div>
+                                        )}
+                                    </div>
+                                </EditorContext.Provider>
+                            )}
+                        </div>
+                    </>
+                )}
             </div>
-            <button onClick={createFunnel}
-              style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '12px 24px', background: 'linear-gradient(135deg,#14B8A6,#0D9488)', border: 'none', borderRadius: 12, color: '#fff', fontWeight: 700, fontSize: 14, cursor: 'pointer', boxShadow: '0 4px 12px rgba(20,184,166,0.3)' }}>
-              <Plus size={16} /> Novo Funil
-            </button>
-          </div>
-        )}
-      </div>
 
-      <style>{`
-        .funnel-actions { opacity: 0 }
-        div:hover > .funnel-actions { opacity: 1 !important }
-        .react-flow__node { cursor: pointer }
-        .react-flow__node.selected { filter: none }
-        .react-flow__controls button { background: #FFFFFF !important; border-color: #E2E8F0 !important; color: #475569 !important; }
-        .react-flow__controls button:hover { background: #F1F5F9 !important; }
-        .react-flow__minimap { border: 1px solid #E2E8F0 !important; border-radius: 10px !important; background: #FFFFFF !important; }
-      `}</style>
-    </div>
-  )
+            {editor && funnel && (
+                <EditorContext.Provider value={editor}>
+                    <aside className="sticky top-0 hidden h-screen w-[340px] shrink-0 self-start border-l border-slate-200 bg-white px-3 py-4 xl:block">
+                        <PhonePreview key={funnel.id} name={funnel.name} />
+                    </aside>
+                    {phoneOpen && (
+                        <div className="fixed inset-0 z-[125] flex flex-col bg-slate-100 p-3 xl:hidden">
+                            <button type="button" onClick={() => setPhoneOpen(false)} className="mb-2 ml-auto inline-flex items-center gap-1 rounded-full bg-white px-3 py-1.5 text-xs font-bold text-slate-700 shadow-sm">
+                                <X className="w-4 h-4" /> Fechar
+                            </button>
+                            <div className="min-h-0 flex-1"><PhonePreview key={funnel.id} name={funnel.name} /></div>
+                        </div>
+                    )}
+                </EditorContext.Provider>
+            )}
+
+            {picking && <TemplatePicker busy={creating} onClose={() => setPicking(false)} onCreate={fromTemplate} />}
+        </div>
+    )
 }
-

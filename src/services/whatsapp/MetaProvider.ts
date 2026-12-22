@@ -172,7 +172,7 @@ export class MetaProvider {
     /**
      * Envia mídia (imagem, vídeo, áudio, documento) via URL externa ou Media ID.
      */
-    async sendMedia(to: string, media: { link?: string, id?: string }, type: 'audio' | 'image' | 'video' | 'document', caption?: string): Promise<MetaSendResult> {
+    async sendMedia(to: string, media: { link?: string, id?: string }, type: 'audio' | 'image' | 'video' | 'document', caption?: string, options: { voice?: boolean } = {}): Promise<MetaSendResult> {
         try {
             const endpoint = `${GRAPH_API_BASE}/${this.phoneNumberId}/messages`
             
@@ -181,6 +181,8 @@ export class MetaProvider {
             if (caption && (type === 'image' || type === 'video' || type === 'document')) {
                 mediaObject.caption = caption
             }
+            // Mensagem de voz (aparece como gravada na hora): a Meta exige Ogg/Opus + voice.
+            if (type === 'audio' && options.voice) mediaObject.voice = true
 
             const body = {
                 messaging_product: 'whatsapp',
@@ -207,6 +209,8 @@ export class MetaProvider {
             if (!response.ok) {
                 const errorMsg = data?.error?.message || `Erro ao enviar ${type}`
                 console.error(`[MetaProvider] ❌ Erro no envio de ${type}:`, errorMsg)
+                // Recusou a mensagem de voz: manda o mesmo arquivo como áudio comum.
+                if (mediaObject.voice) return this.sendMedia(to, media, type, caption)
                 return { success: false, error: errorMsg }
             }
 
