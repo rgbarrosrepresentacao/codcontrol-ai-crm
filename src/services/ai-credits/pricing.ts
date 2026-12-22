@@ -134,6 +134,8 @@ export function conversationsFor(reais: number, est: Estimate): number {
 export function durationLabel(reais: number, est: Estimate, perDay: number): string {
     if (perDay <= 0) return ''
     const days = Math.floor(conversationsFor(reais, est) / perDay)
+    if (days >= 730) return 'mais de 2 anos'
+    if (days >= 365) return 'mais de 1 ano'
     if (days >= 60) return `uns ${Math.floor(days / 30)} meses`
     if (days >= 30) return 'mais de 1 mês'
     if (days >= 14) return `umas ${Math.floor(days / 7)} semanas`

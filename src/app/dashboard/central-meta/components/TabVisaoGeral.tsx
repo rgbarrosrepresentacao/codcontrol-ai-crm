@@ -6,7 +6,7 @@ export function TabVisaoGeral({ stats, templates, conversations }: any) {
     const recent = [...templates].slice(0, 5)
 
     const statCards = [
-        { label: 'Conversas Abertas', value: stats.conversasAbertas, icon: MessageSquare, color: 'emerald', change: '+12%', trend: 'up' },
+        { label: 'Conversas Abertas', value: stats.conversasAbertas, icon: MessageSquare, color: 'emerald', change: 'dentro das 24h', trend: 'up' },
         { label: 'Fora da Janela 24h', value: stats.foraJanela, icon: Clock, color: 'amber', change: stats.foraJanela > 0 ? `${stats.foraJanela} aguardando` : '0', trend: 'neutral' },
         { label: 'Templates Sincronizados', value: stats.templates, icon: FileText, color: 'blue', change: `${stats.templatesAprovados} aprovados`, trend: 'up' },
         { label: 'Taxa de Aprovação', value: stats.templates > 0 ? `${Math.round((stats.templatesAprovados / stats.templates) * 100)}%` : '—', icon: CheckCircle2, color: 'purple', change: 'templates válidos', trend: 'up' },

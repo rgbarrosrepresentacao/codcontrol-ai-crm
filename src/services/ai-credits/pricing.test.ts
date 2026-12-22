@@ -70,6 +70,8 @@ describe('estimativa que aparece na tela de recarga', () => {
         expect(durationLabel(30, est, 20)).toBe('umas 2 semanas')
         expect(durationLabel(30, est, 30)).toBe('uns 10 dias')
         expect(durationLabel(30, est, 0)).toBe('')
+        expect(durationLabel(100, est, 0.2)).toBe('mais de 2 anos')
+        expect(durationLabel(30, est, 0.5)).toBe('mais de 1 ano')
     })
 })
 

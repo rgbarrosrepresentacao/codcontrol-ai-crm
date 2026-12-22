@@ -61,18 +61,18 @@ export function TabCustos({ conversations, templates, logs, loading }: any) {
             {/* Aviso de estimativa */}
             <div className="flex items-start gap-3 p-4 bg-blue-500/10 border border-blue-500/20 rounded-2xl">
                 <Info className="w-4 h-4 text-blue-400 flex-shrink-0 mt-0.5" />
-                <p className="text-sm text-blue-300">
+                <p className="text-sm text-blue-700">
                     <strong>Custo real baseado em logs</strong> — Os valores abaixo refletem os templates disparados pelo sistema.
                     Valores de referência: Marketing (R$ 0,27), Utilidade (R$ 0,09), Autenticação (R$ 0,09).
-                    Para valores exatos de faturamento, consulte o <a href="https://business.facebook.com/billing" target="_blank" rel="noreferrer" className="underline hover:text-blue-200">Gerenciador da Meta</a>.
+                    Para valores exatos de faturamento, consulte o <a href="https://business.facebook.com/billing" target="_blank" rel="noreferrer" className="underline hover:text-blue-900">Gerenciador da Meta</a>.
                 </p>
             </div>
 
             {/* Custo total em destaque */}
             <div className="p-6 bg-gradient-to-br from-purple-500/20 to-blue-500/10 border border-purple-500/20 rounded-3xl flex items-center justify-between">
                 <div>
-                    <p className="text-sm text-purple-300/70 font-medium">Custo Estimado do Mês</p>
-                    <h2 className="text-4xl font-bold text-white mt-1">
+                    <p className="text-sm text-purple-700 font-medium">Custo Estimado do Mês</p>
+                    <h2 className="text-4xl font-bold text-slate-900 mt-1">
                         R$ {totalBRL.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
                     </h2>
                     <p className="text-xs text-gray-400 mt-1">Total acumulado nos últimos 30 dias</p>
@@ -85,18 +85,18 @@ export function TabCustos({ conversations, templates, logs, loading }: any) {
             {/* Métricas rápidas */}
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
                 {metrics.map(m => (
-                    <div key={m.label} className="p-4 bg-white/5 border border-white/10 rounded-2xl">
+                    <div key={m.label} className="p-4 bg-white border border-slate-200 rounded-2xl">
                         <p className="text-xs text-gray-400">{m.label}</p>
-                        <p className="text-2xl font-bold text-white mt-1">{m.value}</p>
+                        <p className="text-2xl font-bold text-slate-900 mt-1">{m.value}</p>
                     </div>
                 ))}
             </div>
 
             {/* Distribuição por categoria */}
-            <div className="bg-white/5 border border-white/10 rounded-3xl p-5 space-y-4">
+            <div className="bg-white border border-slate-200 rounded-3xl p-5 space-y-4">
                 <div className="flex items-center gap-2">
                     <TrendingUp className="w-4 h-4 text-purple-400" />
-                    <h3 className="font-semibold text-white">Distribuição por Categoria</h3>
+                    <h3 className="font-semibold text-slate-900">Distribuição por Categoria</h3>
                 </div>
                 <div className="space-y-3">
                     {distribution.map(d => (
@@ -110,11 +110,11 @@ export function TabCustos({ conversations, templates, logs, loading }: any) {
                                         d.color === 'orange' && 'bg-orange-400',
                                         d.color === 'gray' && 'bg-gray-400',
                                     )} />
-                                    <span className="text-sm text-gray-300">{d.label}</span>
+                                    <span className="text-sm text-slate-700">{d.label}</span>
                                     <span className="text-xs text-gray-500">({d.count} conv.)</span>
                                 </div>
                                 <div className="text-right">
-                                    <span className="text-sm font-medium text-white">
+                                    <span className="text-sm font-medium text-slate-900">
                                         R$ {d.cost.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
                                     </span>
                                     <span className="text-xs text-gray-500 ml-2">

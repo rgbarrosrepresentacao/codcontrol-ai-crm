@@ -321,11 +321,11 @@ export default function ConhecimentoPage() {
                                     >
                                         <option value="">Selecione um WhatsApp...</option>
                                         {instances.map(i => (
-                                            <option key={i.id} value={i.id}>{i.display_name || i.instance_name} ({i.status})</option>
+                                            <option key={i.id} value={i.id}>{i.display_name || i.instance_name}</option>
                                         ))}
                                     </select>
                                     <p className="text-xs text-slate-500 mt-1">
-                                        Como você está no Plano Profissional, precisa dizer qual número deve usar esta mídia.
+                                        Escolha por qual número a IA vai mandar esta mídia.
                                     </p>
                                 </div>
                             )}

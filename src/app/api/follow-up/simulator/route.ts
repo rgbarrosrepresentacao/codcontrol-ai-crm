@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createSupabaseServerClient } from '@/lib/supabase-server';
 import { getSupabaseAdmin } from '@/lib/supabase-admin';
 import { FollowUpAIService } from '@/services/follow-up/ai';
+import { keyForFeature } from '@/services/ai-credits/wallet';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
@@ -131,10 +132,13 @@ export async function POST(req: NextRequest) {
             .maybeSingle();
 
         // 6. Chamar a OpenAI para gerar a mensagem e o silêncio (Sem gravar nada no banco!)
-        const openaiKey = process.env.OPENAI_API_KEY || '';
-        if (!openaiKey) {
-            return NextResponse.json({ error: 'Chave da OpenAI não configurada no servidor.' }, { status: 503 });
+        // Mesma chave da IA da conta (créditos de IA ou chave própria), como nos outros recursos.
+        const { data: keyProfile } = await supabase.from('profiles').select('openai_api_key').eq('id', user.id).maybeSingle();
+        const ai = await keyForFeature(supabase, { id: user.id, email: user.email, openai_api_key: keyProfile?.openai_api_key });
+        if (!ai.key) {
+            return NextResponse.json({ error: ai.error || 'Configure a IA primeiro em Créditos de IA.' }, { status: 400 });
         }
+        const openaiKey: string = ai.key;
 
         const aiResult = await FollowUpAIService.generateFollowUpMessage({
             openaiKey,

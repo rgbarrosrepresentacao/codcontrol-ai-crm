@@ -201,11 +201,11 @@ export default function KanbanView({ leads, onRefresh }: KanbanViewProps) {
                                         urgency === 'critical' ? "bg-rose-500" : urgency === 'warning' ? "bg-amber-500" : "bg-emerald-500"
                                     )} />
 
-                                    <div className="flex justify-between items-start mb-2">
-                                        <span className="font-medium text-sm text-slate-900 truncate max-w-[150px]">
+                                    <div className="flex flex-col gap-1.5 mb-2">
+                                        <span className="font-medium text-sm text-slate-900 truncate">
                                             {displayName}
                                         </span>
-                                        <div className="flex items-center gap-2">
+                                        <div className="flex items-center gap-2 flex-wrap">
                                             <button 
                                                 onClick={(e) => {
                                                     e.stopPropagation()

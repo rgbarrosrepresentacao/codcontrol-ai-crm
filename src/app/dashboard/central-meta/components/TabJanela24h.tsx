@@ -182,7 +182,7 @@ export function TabJanela24h({ data, loading, approvedTemplates }: any) {
                                         placeholder={`Valor para ${v}...`}
                                         value={variableValues[idx] || ''}
                                         onChange={e => handleVariableChange(idx, e.target.value)}
-                                        className="w-full px-3 py-1.5 bg-white/5 border border-white/10 rounded-lg text-sm text-white placeholder:text-gray-600 outline-none focus:border-purple-500/40"
+                                        className="w-full px-3 py-1.5 bg-white border border-slate-200 rounded-lg text-sm text-slate-900 placeholder:text-slate-400 outline-none focus:border-purple-500/40"
                                     />
                                 </div>
                             ))}
@@ -232,7 +232,7 @@ export function TabJanela24h({ data, loading, approvedTemplates }: any) {
                                 {/* Info Contato */}
                                 <div className="flex-1 min-w-0">
                                     <div className="flex items-center gap-2">
-                                        <p className="text-sm font-medium text-white truncate">
+                                        <p className="text-sm font-medium text-slate-900 truncate">
                                             {conv.contact?.name || conv.contact?.phone || 'Desconhecido'}
                                         </p>
                                         {isExpiringSoon && (

@@ -131,7 +131,7 @@ export default function CreditosPage() {
                         <ul className="mt-3 space-y-1 text-sm text-emerald-900/80">
                             {data.examples.map(ex => <li key={ex.perDay}>• Loja com <strong>{ex.perDay} conversas por dia</strong>: {brl(data.packs[0]?.reais ?? 30)} dura {ex.duration}</li>)}
                         </ul>
-                        {est.conversationsPerDay ? <p className="text-xs text-emerald-900/70 mt-3">Nos últimos 14 dias você teve umas {Math.round(est.conversationsPerDay)} conversas por dia.</p> : null}
+                        {est.conversationsPerDay ? <p className="text-xs text-emerald-900/70 mt-3">Nos últimos 14 dias você teve {est.conversationsPerDay < 1 ? 'menos de 1 conversa por dia' : `umas ${Math.round(est.conversationsPerDay)} conversas por dia`}.</p> : null}
                     </div>
                 </div>
             )}

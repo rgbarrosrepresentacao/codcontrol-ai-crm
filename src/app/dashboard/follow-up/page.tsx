@@ -582,8 +582,8 @@ export default function FollowUpPage() {
             <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
                 <div>
                     <div className="flex items-center gap-2 mb-1.5">
-                        <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-500/20 text-amber-300 border border-amber-500/30 flex items-center gap-1">
-                            Evolution API Only
+                        <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 flex items-center gap-1">
+                            Só pelo número oficial (Meta)
                         </span>
                         <span className={`w-1.5 h-1.5 rounded-full ${settings.enabled ? 'bg-emerald-500 animate-pulse' : 'bg-slate-300'}`} />
                         <span className="text-[10px] text-muted-foreground font-medium">
@@ -2138,7 +2138,7 @@ export default function FollowUpPage() {
                                             <span className="absolute -left-7.5 top-0.5 w-3 h-3 rounded-full bg-emerald-500" />
                                             <div className="font-bold text-slate-900">Disparado com Sucesso</div>
                                             <div className="text-[10px] text-emerald-400 mt-0.5">
-                                                Enviado via Evolution API. Vinculado ao chat e integrado no painel do operador.
+                                                Enviado pelo número oficial. Aparece na conversa da cliente no Chat ao Vivo.
                                             </div>
                                         </div>
                                     )}
