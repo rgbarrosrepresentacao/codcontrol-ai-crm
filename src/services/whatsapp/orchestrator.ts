@@ -24,7 +24,7 @@ import { lookupCep, searchCepByAddress } from '@/services/logistics/cep';
 import { isSocioMessage, handleSocioMessage } from '@/services/socio/socio';
 import { mentionsAddress, pickCep, shouldLookupAddress, spokenAddressContext, storedLookupValid } from '@/services/logistics/spoken-address';
 import { resolveAiKey, creditGate } from '@/services/ai-credits/wallet';
-import { describeStep, quickReplyKind } from '@/services/whatsapp/funnel-flow';
+import { describeStep, pickFunnel, quickReplyKind } from '@/services/whatsapp/funnel-flow';
 import { classifyFunnelReply, FUNNEL_NOTES } from '@/services/whatsapp/funnel-reply';
 import {
     normalizeOrderData, missingOrderFields, claimsOrderConfirmed, addressMismatchWarning, detectPromo,
@@ -559,7 +559,8 @@ async function handleWebhookLogic(body: any, correlationId: string, isRetry: boo
                     .eq('user_id', profile.id)
                     .ilike('name', campaign.name)
                     .eq('is_active', true)
-                    .maybeSingle();
+                    .order('created_at', { ascending: false })
+                    .then(res => ({ data: pickFunnel(res.data, instance.id) }));
 
                 if (!targetFunnel) {
                     targetFunnel = await supabase
@@ -568,8 +569,8 @@ async function handleWebhookLogic(body: any, correlationId: string, isRetry: boo
                         .eq('user_id', profile.id)
                         .eq('is_default', true)
                         .eq('is_active', true)
-                        .maybeSingle()
-                        .then(res => res.data);
+                        .order('created_at', { ascending: false })
+                        .then(res => pickFunnel(res.data, instance.id));
                 }
 
                 // Já no meio de um funil, só troca se for OUTRO (senão uma pergunta sobre o produto reiniciaria tudo).
@@ -723,7 +724,8 @@ async function handleWebhookLogic(body: any, correlationId: string, isRetry: boo
         }
 
         if (!funnelIsLocked && !isFunnelActive && (funnelStatus === 'INATIVO') && !funnelJustStarted) {
-            const { data: defFunnel } = await supabase.from('funnels').select('*').eq('user_id', profile.id).eq('is_default', true).eq('is_active', true).maybeSingle();
+            const { data: defaults } = await supabase.from('funnels').select('*').eq('user_id', profile.id).eq('is_default', true).eq('is_active', true).order('created_at', { ascending: false });
+            const defFunnel = pickFunnel(defaults, instance.id);
             if (defFunnel) {
                 const { data: startNode } = await supabase.from('funnel_steps').select('id').eq('funnel_id', defFunnel.id).eq('node_type', 'start').maybeSingle();
                 if (startNode) {

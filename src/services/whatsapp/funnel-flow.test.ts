@@ -56,3 +56,21 @@ describe('conteúdo e tempos', () => {
         expect(summary).not.toContain('https://');
     });
 });
+
+describe('pickFunnel', () => {
+    const all = { id: 'todos', instance_id: null };
+    const a = { id: 'a', instance_id: 'A' };
+
+    it('o funil do número ganha do funil de todos', () => {
+        expect(pickFunnel([all, a], 'A')).toBe(a);
+    });
+    it('funil de outro número não dispara', () => {
+        expect(pickFunnel([a], 'B')).toBeNull();
+        expect(pickFunnel([a, all], 'B')).toBe(all);
+    });
+    it('sem funil, nada', () => {
+        expect(pickFunnel(null, 'A')).toBeNull();
+    });
+});
+
+import { pickFunnel } from './funnel-flow';

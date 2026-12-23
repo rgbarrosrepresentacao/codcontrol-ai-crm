@@ -32,13 +32,15 @@ export async function POST(req: NextRequest) {
         if (digits.length < 10) return fail('Cadastre o seu WhatsApp em Configurações para receber o teste.', 'sem_numero')
         const phone = digits.length <= 11 ? `55${digits}` : digits
 
-        const { data: funnel } = await admin.from('funnels').select('id').eq('id', String(funnelId || '')).eq('user_id', user.id).maybeSingle()
+        const { data: funnel } = await admin.from('funnels').select('id, instance_id').eq('id', String(funnelId || '')).eq('user_id', user.id).maybeSingle()
         if (!funnel) return fail('Funil não encontrado.', undefined, 404)
 
         const { data: instances } = await admin.from('whatsapp_instances')
             .select('id, provider_type').eq('user_id', user.id).eq('status', 'connected')
-        const instance = instances?.find(i => i.provider_type !== 'META') ?? instances?.[0]
-        if (!instance) return fail('Conecte um número de WhatsApp para testar.', 'sem_instancia')
+        const instance = funnel.instance_id
+            ? instances?.find(i => i.id === funnel.instance_id)
+            : instances?.find(i => i.provider_type !== 'META') ?? instances?.[0]
+        if (!instance) return fail(funnel.instance_id ? 'O número escolhido para este funil está desconectado.' : 'Conecte um número de WhatsApp para testar.', 'sem_instancia')
 
         const wait = 60_000 - (Date.now() - (lastTest.get(user.id) || 0))
         if (wait > 0) return fail(`Espere ${Math.ceil(wait / 1000)} segundos para testar de novo.`, undefined, 429)

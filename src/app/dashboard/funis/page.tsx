@@ -16,7 +16,11 @@ import {
     removeStep, rowsFromFlow, updateStep, type Flow, type Template,
 } from './model'
 
-interface FunnelRow { id: string; name: string; is_default: boolean; is_active: boolean }
+interface FunnelRow { id: string; name: string; is_default: boolean; is_active: boolean; instance_id: string | null }
+interface NumberRow { id: string; display_name: string | null; instance_name: string; phone_number: string | null; provider_type: string | null }
+
+const FUNNEL_COLUMNS = 'id, name, is_default, is_active, instance_id'
+const numberLabel = (n: NumberRow) => `${n.display_name || n.instance_name}${n.phone_number ? ` (${n.phone_number})` : ''} · ${n.provider_type === 'META' ? 'API Oficial' : 'QR Code'}`
 
 const snapshot = (flow: Flow | null) => (flow ? JSON.stringify(flow) : '')
 const message = (err: unknown) => (err && typeof err === 'object' && 'message' in err ? String(err.message) : 'erro desconhecido')
@@ -39,6 +43,7 @@ async function writeFlow(funnelId: string, flow: Flow): Promise<void> {
 export default function FunnelsPage() {
     const router = useRouter()
     const [funnels, setFunnels] = useState<FunnelRow[]>([])
+    const [numbers, setNumbers] = useState<NumberRow[]>([])
     const [counts, setCounts] = useState<Record<string, number>>({})
     const [selectedId, setSelectedId] = useState<string | null>(null)
     const [flow, setFlow] = useState<Flow | null>(null)
@@ -78,11 +83,13 @@ export default function FunnelsPage() {
 
     useEffect(() => {
         (async () => {
-            const { data, error } = await supabase.from('funnels').select('id, name, is_default, is_active').order('created_at', { ascending: false })
+            const { data, error } = await supabase.from('funnels').select(FUNNEL_COLUMNS).order('created_at', { ascending: false })
             if (error) toast.error('Não consegui carregar os funis.')
             const list = (data || []) as FunnelRow[]
             setFunnels(list)
             setLoading(false)
+            void supabase.from('whatsapp_instances').select('id, display_name, instance_name, phone_number, provider_type').order('created_at')
+                .then(res => setNumbers((res.data || []) as NumberRow[]))
             if (!list.length) return
             void open((list.find(f => f.is_default) || list[0]).id)
             const { data: steps } = await supabase.from('funnel_steps').select('funnel_id, node_type').in('funnel_id', list.map(f => f.id))
@@ -181,19 +188,38 @@ export default function FunnelsPage() {
         if (makeDefault && !funnel.is_active) return toast.error('Ligue o funil antes de deixar como principal.')
         const { data: { user } } = await supabase.auth.getUser()
         if (!user) return
-        if (makeDefault) await supabase.from('funnels').update({ is_default: false }).eq('user_id', user.id)
+        // Um principal por número (e um para "todos os números").
+        if (makeDefault) await clearDefault(user.id, funnel.instance_id)
         const { error } = await supabase.from('funnels').update({ is_default: makeDefault }).eq('id', funnel.id)
         if (error) return toast.error('Não consegui mudar. Tente de novo.')
-        setFunnels(list => list.map(f => ({ ...f, is_default: f.id === funnel.id ? makeDefault : makeDefault ? false : f.is_default })))
+        setFunnels(list => list.map(f => ({ ...f, is_default: f.id === funnel.id ? makeDefault : makeDefault && f.instance_id === funnel.instance_id ? false : f.is_default })))
         toast.success(makeDefault ? 'Este é o funil principal ⭐ Todo cliente novo passa por ele.' : 'Deixou de ser o principal')
     }
 
-    async function createFunnel(name: string, content: Flow) {
+    async function clearDefault(userId: string, instanceId: string | null) {
+        const query = supabase.from('funnels').update({ is_default: false }).eq('user_id', userId)
+        await (instanceId ? query.eq('instance_id', instanceId) : query.is('instance_id', null))
+    }
+
+    async function chooseNumber(value: string) {
+        if (!funnel) return
+        const instanceId = value || null
+        const { data: { user } } = await supabase.auth.getUser()
+        if (!user) return
+        if (funnel.is_default) await clearDefault(user.id, instanceId)
+        const { error } = await supabase.from('funnels').update({ instance_id: instanceId, is_default: funnel.is_default }).eq('id', funnel.id)
+        if (error) return toast.error('Não consegui mudar o número. Tente de novo.')
+        setFunnels(list => list.map(f => (f.id === funnel.id ? { ...f, instance_id: instanceId }
+            : funnel.is_default && f.instance_id === instanceId ? { ...f, is_default: false } : f)))
+        toast.success(instanceId ? 'Pronto: este funil só dispara nesse número ✅' : 'Este funil dispara em todos os números')
+    }
+
+    async function createFunnel(name: string, content: Flow, instanceId: string | null = null) {
         setCreating(true)
         try {
             const { data: { user } } = await supabase.auth.getUser()
             if (!user) throw new Error('Sua sessão expirou. Entre de novo.')
-            const { data, error } = await supabase.from('funnels').insert({ name, user_id: user.id, is_active: false }).select('id, name, is_default, is_active').single()
+            const { data, error } = await supabase.from('funnels').insert({ name, user_id: user.id, is_active: false, instance_id: instanceId }).select(FUNNEL_COLUMNS).single()
             if (error) throw error
             try {
                 await writeFlow(data.id, content)
@@ -224,7 +250,7 @@ export default function FunnelsPage() {
 
     const duplicateFunnel = () => {
         if (!funnel || !flow) return
-        void createFunnel(`${funnel.name} (cópia)`, { startId: crypto.randomUUID(), steps: flow.steps.map(copyStep), loose: flow.loose.map(copyStep) })
+        void createFunnel(`${funnel.name} (cópia)`, { startId: crypto.randomUUID(), steps: flow.steps.map(copyStep), loose: flow.loose.map(copyStep) }, funnel.instance_id)
     }
 
     async function deleteFunnel() {
@@ -336,6 +362,17 @@ export default function FunnelsPage() {
                     <Star className={cn('w-4 h-4', funnel.is_default && 'fill-amber-400 text-amber-500')} /> <span className="hidden sm:inline">Principal</span>
                 </button>
             </div>
+            {numbers.length > 0 && (
+                <label className="flex items-center gap-2 px-2 text-xs font-bold text-slate-600">
+                    <span className="shrink-0">Disparar em:</span>
+                    <select value={funnel.instance_id || ''} onChange={e => void chooseNumber(e.target.value)}
+                        className="min-w-0 flex-1 rounded-lg border border-slate-200 bg-white px-2 py-1.5 font-semibold text-slate-800 focus:border-emerald-400 focus:outline-none sm:max-w-sm">
+                        <option value="">Todos os meus números</option>
+                        {numbers.map(n => <option key={n.id} value={n.id}>Só {numberLabel(n)}</option>)}
+                        {funnel.instance_id && !numbers.some(n => n.id === funnel.instance_id) && <option value={funnel.instance_id}>Número removido (não dispara)</option>}
+                    </select>
+                </label>
+            )}
             <div className="flex items-center gap-1.5">
                 <button type="button" onClick={() => setPhoneOpen(true)} disabled={!flow} className={cn(tool, 'xl:hidden')}>
                     <Eye className="w-4 h-4" /> <span>Ver<span className="hidden sm:inline"> no celular</span></span>

@@ -130,3 +130,12 @@ export function quickReplyKind(text: string): ReplyKind | null {
     if (/^(sim|s|ss|ok|okay|pode|pode sim|pode mandar|claro|quero|quero sim|quero ver|manda|manda sim|vamos|bora|aham|uhum|isso|com certeza|oi|ola|bom dia|boa tarde|boa noite|obrigad[oa]|blz|beleza|tudo bem|ta|ta bom|certo|entendi)[\s!.,]*$/.test(t)) return 'seguir';
     return null;
 }
+
+/**
+ * Qual funil vale para este número: o marcado para ele ganha do marcado para todos (instance_id vazio).
+ * Funil marcado para outro número nunca entra.
+ */
+export function pickFunnel<T extends { instance_id?: string | null }>(funnels: T[] | null | undefined, instanceId: string): T | null {
+    const list = funnels ?? [];
+    return list.find(f => f.instance_id === instanceId) ?? list.find(f => !f.instance_id) ?? null;
+}
