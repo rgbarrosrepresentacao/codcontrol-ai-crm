@@ -3,6 +3,7 @@ import { PLAN_SLUG } from '@/lib/offers'
 import { setupNewAccountWallet } from '@/services/ai-credits/wallet'
 import { getSupabaseAdmin } from '@/lib/supabase-admin'
 import { sendSignupWelcome, signupWhatsApp } from '@/services/signup/signup-code'
+import { alertNewSignup } from '@/services/signup/signup-alert'
 
 export const dynamic = 'force-dynamic'
 
@@ -106,6 +107,9 @@ export async function POST(req: NextRequest) {
 
         // ─── MENSAGEM DE BOAS-VINDAS (pelo número de suporte; se falhar, a conta já está criada) ──
         await sendSignupWelcome(supabase, formattedWA)
+
+        // ─── AVISO PARA O DONO DO CODCONTROL (não espera: a pessoa não fica parada por isso) ──
+        void alertNewSignup(supabase, { userId, name, email: emailNorm, whatsapp: formattedWA })
 
         console.log(`[OTP_VERIFY_SUCCESS] email=${emailNorm} | whatsapp=${formattedWA} | userId=${userId} | trialEnds=${trialEndsAt.toISOString()}`)
         return NextResponse.json({ success: true, message: 'Conta criada e trial ativado com sucesso!' })

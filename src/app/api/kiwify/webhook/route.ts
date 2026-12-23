@@ -6,6 +6,7 @@ import { classifyKiwifyPurchase, hasSubscription, amountInReais } from '@/lib/ki
 import { creditFromPurchase } from '@/services/ai-credits/wallet'
 import { alertSourceCodeSale, sendToAdmin } from '@/services/signup/source-code-sale'
 import { welcomePaidBuyer } from '@/services/signup/paid-signup'
+import { alertPaidAccount } from '@/services/signup/signup-alert'
 
 export const dynamic = 'force-dynamic'
 
@@ -198,7 +199,7 @@ export async function POST(req: NextRequest) {
 
         // ─── PROCESSAMENTO NO DB ───────────────────────────────────────────────
         const { data: existingUser } = await supabase
-            .from('profiles').select('id').eq('email', email).single()
+            .from('profiles').select('id, name, whatsapp, stripe_subscription_status').eq('email', email).single()
 
         const finalStatus = isCanceled ? 'canceled' : (isActive ? 'active' : 'inactive')
         
@@ -235,6 +236,9 @@ export async function POST(req: NextRequest) {
             
             if (updateError) {
                 console.error('[KIWIFY_WEBHOOK] Update failed:', updateError.message)
+            } else if (isActive && existingUser.stripe_subscription_status !== 'active') {
+                // Passou do teste (ou de vencida) para pagante: avisa o dono. Renovação não avisa.
+                await alertPaidAccount(supabase, { userId: existingUser.id, name: existingUser.name, email, whatsapp: existingUser.whatsapp })
             }
         } else if (isActive) {
             console.log(`[KIWIFY_WEBHOOK] Creating NEW user: ${email} for plan: ${planSlug}`)
