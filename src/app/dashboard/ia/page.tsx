@@ -5,6 +5,7 @@ import { toast } from 'sonner'
 import { Brain, Save, Loader2, Plus, Trash2, ToggleLeft, ToggleRight, Eye, EyeOff, Sparkles, X, Target, Heart, Tag, Info, UserPen, Settings } from 'lucide-react'
 import { isInstanceOnline } from '@/lib/dashboard-metrics'
 import { PageShell, PageHeader, cardClass, buttonClass } from '@/components/ui/page'
+import { SaleModePicker, OWN_WAY_TEMPLATE, useSaleMode } from '../components/BusinessTypeCard'
 
 interface AiConfig {
     id?: string
@@ -55,6 +56,8 @@ export default function IAPage() {
     const [generating, setGenerating] = useState(false)
     const [activeTab, setActiveTab] = useState<string>('global')
     const [showWizard, setShowWizard] = useState(false)
+    // "Como você vende?" da conta (vale nas conversas sem ficha de produto).
+    const saleMode = useSaleMode()
     const [wizardData, setWizardData] = useState({
         productName: '',
         productResolves: '',
@@ -62,6 +65,7 @@ export default function IAPage() {
         prices: '',
         commonObjections: '',
         sellerName: '',
+        closing: '',
         tone: 'Amigável e Vendedora'
     })
 
@@ -179,10 +183,7 @@ export default function IAPage() {
     }
 
     const handleGeneratePrompt = async () => {
-        if (!openaiKey) {
-            toast.error('Configure sua API Key da OpenAI primeiro!')
-            return
-        }
+        // Quem usa Créditos CodControl não tem chave própria: o servidor é que confere o saldo.
         if (!wizardData.productName || !wizardData.productResolves) {
             toast.error('Preencha pelo menos o nome e o que o produto resolve!')
             return
@@ -193,7 +194,7 @@ export default function IAPage() {
             const res = await fetch('/api/whatsapp/generate-prompt', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(wizardData),
+                body: JSON.stringify({ ...wizardData, saleMode: saleMode.value }),
             })
             const data = await res.json()
             if (!res.ok) throw new Error(data.error || 'Erro ao gerar prompt')
@@ -291,6 +292,22 @@ export default function IAPage() {
                 </div>
                 <a href="/dashboard/creditos" className={buttonClass.primary}>Abrir Créditos de IA</a>
             </div>
+
+            {/* Como você vende? vale para a conta; a ficha do produto da campanha manda quando existir */}
+            {saleMode.ready && (
+                <div className={`${cardClass} p-5 sm:p-6 space-y-3`}>
+                    <div>
+                        <h2 className="font-semibold text-slate-900 mb-1 text-base">Como você vende?</h2>
+                        <p className="text-slate-500 text-sm">A IA atende assim em toda a conta. Se o produto da campanha tiver ficha, vale o que estiver marcado na ficha.</p>
+                    </div>
+                    <SaleModePicker value={saleMode.value} saving={saleMode.saving} onChoose={saleMode.choose} />
+                    {saleMode.value === 'livre' && (
+                        <p className="text-sm text-emerald-800 bg-emerald-50 rounded-lg p-3">
+                            Escreva em <strong>Instruções da IA</strong> (logo abaixo) como você entrega, como o cliente paga, o que pedir para fechar e o que não fazer. A IA segue isso, e o pedido confirmado aparece em Pedidos.
+                        </p>
+                    )}
+                </div>
+            )}
 
             {/* Tab selector */}
             <div className="flex gap-2 overflow-x-auto pb-1">
@@ -455,6 +472,15 @@ export default function IAPage() {
                 <div className="pt-4 border-t border-slate-100">
                     <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
                         <label className="block text-[13px] font-medium text-slate-700">Instruções da IA</label>
+                        {saleMode.value === 'livre' && !currentConfig.system_prompt.includes('COMO EU VENDO') && (
+                            <button
+                                type="button"
+                                onClick={() => updateConfig('system_prompt', [currentConfig.system_prompt.trim(), OWN_WAY_TEMPLATE].filter(Boolean).join('\n\n'))}
+                                className="ml-auto text-xs font-medium bg-white border border-slate-200 text-slate-600 px-3 h-8 rounded-lg hover:bg-slate-50 transition-colors"
+                            >
+                                Colocar perguntas-guia
+                            </button>
+                        )}
                         <button
                             onClick={() => setShowWizard(true)}
                             className="text-xs font-medium bg-emerald-50 border border-emerald-200 text-emerald-700 px-3 h-8 rounded-lg flex items-center gap-1.5 hover:bg-emerald-100 transition-colors"
@@ -581,9 +607,22 @@ export default function IAPage() {
                                 />
                             </div>
 
+                            <div>
+                                <label className="flex items-center gap-2 text-[13px] font-medium text-slate-700 mb-1.5">
+                                    <Settings className="w-4 h-4 text-emerald-600" /> Como você fecha a venda?
+                                </label>
+                                <textarea
+                                    value={wizardData.closing}
+                                    onChange={(e) => setWizardData({ ...wizardData, closing: e.target.value })}
+                                    placeholder="Ex: envio pelos Correios, o cliente paga depois que receber. No final, pedir nome completo, endereço com CEP e CPF."
+                                    rows={3}
+                                    className="w-full bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-slate-900 placeholder:text-slate-400 focus:outline-none focus:bg-white focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 transition-colors text-sm"
+                                />
+                            </div>
+
                             <div className="bg-emerald-50 rounded-lg p-4 flex gap-3 text-sm text-emerald-800">
                                 <Info className="w-5 h-5 shrink-0 mt-0.5" />
-                                <p>A IA junta essas informações com técnicas de venda para pagamento na entrega, automaticamente.</p>
+                                <p>A IA junta essas informações com técnicas de venda, fechando do jeito que você explicou.</p>
                             </div>
                         </div>
 

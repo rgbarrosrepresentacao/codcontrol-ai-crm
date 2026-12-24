@@ -82,21 +82,25 @@ const REQUIRED: { key: keyof OrderData; label: string }[] = [
     { key: 'produto', label: 'produto' },
 ];
 
+/** "Do meu jeito": o que mais pedir é o dono quem diz (vai no resumo); o sistema só exige nome e produto. */
+export interface OwnWay { ownWay?: boolean }
+
 /** Lista (em português) o que falta para o pedido poder ser lançado. */
 /** Opções cadastradas na ficha (tamanhos/cores). Vazio = produto sem variação. */
 export interface VariationOptions { sizes?: string[]; colors?: string[] }
 
-export function missingOrderFields(o: OrderData | null, variations: VariationOptions = {}): string[] {
+export function missingOrderFields(o: OrderData | null, variations: VariationOptions = {}, options: OwnWay = {}): string[] {
     const sizes = variations.sizes || [];
     const colors = variations.colors || [];
+    const required = options.ownWay ? REQUIRED.filter(r => r.key === 'nome' || r.key === 'produto') : REQUIRED;
     if (!o) {
         return [
-            ...REQUIRED.map(r => r.label),
+            ...required.map(r => r.label),
             ...(sizes.length ? ['tamanho'] : []),
             ...(colors.length ? ['cor'] : []),
         ];
     }
-    const missing = REQUIRED.filter(r => !o[r.key]).map(r => r.label);
+    const missing = required.filter(r => !o[r.key]).map(r => r.label);
     const cepDigits = (o.cep || '').replace(/\D/g, '');
     if (o.cep && cepDigits.length !== 8) missing.push('CEP válido (8 números)');
     // Tamanho/cor só contam se forem uma das opções cadastradas na ficha.
@@ -110,6 +114,14 @@ export function isOrderSummary(text: string | null | undefined): boolean {
     return !!text && text.toLowerCase().includes(ORDER_SUMMARY_MARKER.toLowerCase());
 }
 
+/**
+ * "Do meu jeito": o sistema só exige nome e produto, então só vale como resumo o que tem os campos.
+ * Uma frase como "falta a cidade para eu montar o resumo do pedido" não pode registrar o pedido.
+ */
+export function isFullSummary(text: string | null | undefined): boolean {
+    return isOrderSummary(text) && summaryLines(text as string).some(l => /^produto\b/.test(foldText(l)));
+}
+
 /** Quantas mensagens para trás procurar o último "Resumo do pedido". */
 export const SUMMARY_LOOKBACK = 20;
 
@@ -120,8 +132,8 @@ export const SUMMARY_LOOKBACK = 20;
  * antes de dizer "sim". Quem decide se ela confirmou é o extrator
  * (cliente_confirmou) junto com a trava de dados.
  */
-export function hasRecentOrderSummary(history: Array<{ role: string; content: string | null }>, lookback = SUMMARY_LOOKBACK): boolean {
-    return history.slice(-lookback).some(m => m.role === 'assistant' && isOrderSummary(m.content));
+export function hasRecentOrderSummary(history: Array<{ role: string; content: string | null }>, lookback = SUMMARY_LOOKBACK, isSummary = isOrderSummary): boolean {
+    return history.slice(-lookback).some(m => m.role === 'assistant' && isSummary(m.content));
 }
 
 type ChatMessage = { role: string; content: string | null };
@@ -179,18 +191,19 @@ const ASK_CONFIRM = /(?:posso|podemos|quer que eu|vamos|devo) confirm|confirm\w*
 export type ConfirmationState = 'none' | 'confirmed' | 'not_confirmed';
 
 /** Posição do último "Resumo do pedido" da IA no histórico (-1 se não houver). */
-function lastSummaryIndex(history: ChatMessage[]): number {
+function lastSummaryIndex(history: ChatMessage[], isSummary = isOrderSummary): number {
     for (let i = history.length - 1; i >= 0; i--) {
-        if (history[i].role === 'assistant' && isOrderSummary(history[i].content)) return i;
+        if (history[i].role === 'assistant' && isSummary(history[i].content)) return i;
     }
     return -1;
 }
 
-export function confirmationState(history: ChatMessage[]): ConfirmationState {
-    if (!hasRecentOrderSummary(history)) return 'none';
+export function confirmationState(history: ChatMessage[], options: OwnWay = {}): ConfirmationState {
+    const isSummary = options.ownWay ? isFullSummary : isOrderSummary;
+    if (!hasRecentOrderSummary(history, SUMMARY_LOOKBACK, isSummary)) return 'none';
     // Resumo já fechado: depois dele a IA já disse que o pedido foi confirmado
     // (ex.: no dia seguinte a cliente pergunta "quando chega?").
-    if (history.slice(lastSummaryIndex(history) + 1).some(m => m.role === 'assistant' && claimsOrderConfirmed(m.content))) return 'none';
+    if (history.slice(lastSummaryIndex(history, isSummary) + 1).some(m => m.role === 'assistant' && claimsOrderConfirmed(m.content))) return 'none';
     let i = history.length - 1;
     const clientTurn: string[] = [];
     while (i >= 0 && history[i].role === 'user') { clientTurn.unshift(history[i].content || ''); i--; }
@@ -198,7 +211,7 @@ export function confirmationState(history: ChatMessage[]): ConfirmationState {
     const aiTurn: string[] = [];
     while (i >= 0 && history[i].role === 'assistant') { aiTurn.unshift(history[i].content || ''); i--; }
     // A última fala da IA não pediu confirmação: a cliente não está respondendo ao resumo.
-    const askedToConfirm = aiTurn.some(t => isOrderSummary(t) || (t.includes('?') && ASK_CONFIRM.test(plain(t))));
+    const askedToConfirm = aiTurn.some(t => isSummary(t) || (t.includes('?') && ASK_CONFIRM.test(plain(t))));
     if (!askedToConfirm) return 'none';
     // Todas as mensagens dela desde a pergunta são "sim" ou cortesia ("Sim" + "obrigada").
     const onlyYes = clientTurn.every(m => isCleanYes(m) || isCourtesy(m));
@@ -212,7 +225,7 @@ export type OrderGateResult =
     | { status: 'blocked' | 'error'; reason: string };
 
 /** O que a IA precisa saber sobre o pedido antes de responder. */
-export function orderGateContext(state: ConfirmationState, gate: OrderGateResult | null): string {
+export function orderGateContext(state: ConfirmationState, gate: OrderGateResult | null, options: OwnWay = {}): string {
     if (state === 'not_confirmed') {
         return '[PEDIDO AINDA NÃO REGISTRADO] A última mensagem da cliente não é um "sim" claro ao resumo (trouxe dado novo, correção ou dúvida). NÃO diga que o pedido foi confirmado. Responda o que ela disse; se ela mudou ou completou algum dado, mande o "Resumo do pedido" de novo já corrigido e pergunte se pode confirmar.';
     }
@@ -222,6 +235,7 @@ export function orderGateContext(state: ConfirmationState, gate: OrderGateResult
         case 'already': {
             const o = gate.order;
             const what = o ? ` (${[o.produto, o.variacao].filter(Boolean).join(' — ')}${o.valor_total ? `, ${formatBRL(o.valor_total)}` : ''})` : '';
+            if (options.ownWay) return `[PEDIDO REGISTRADO] O pedido da cliente foi registrado no sistema${what}: ele ESTÁ confirmado. Agradeça, diga a ela que o pedido está confirmado e explique o pagamento e o prazo exatamente como o dono escreveu (não invente o que ele não escreveu). Não mande o resumo de novo.`;
             return `[PEDIDO REGISTRADO] O pedido da cliente foi registrado no sistema${what}. Agradeça, diga que o pedido está confirmado, que ela paga quando receber e informe o prazo de entrega da ficha. Não mande o resumo de novo.`;
         }
         case 'missing':
@@ -229,6 +243,7 @@ export function orderGateContext(state: ConfirmationState, gate: OrderGateResult
         case 'blocked':
             return '[PEDIDO NÃO REGISTRADO] NÃO diga que o pedido foi confirmado. Agradeça, diga que anotou os dados dela e que a confirmação final vai ser feita por uma pessoa da equipe aqui mesmo no WhatsApp.';
         case 'error':
+            if (options.ownWay) return '[PEDIDO EM REGISTRO] A cliente confirmou. Agradeça e diga que o pedido foi anotado. Não mande o resumo de novo.';
             return '[PEDIDO EM REGISTRO] A cliente confirmou. Agradeça, diga que o pedido foi anotado e que ela paga quando receber. Não mande o resumo de novo.';
     }
 }
@@ -244,11 +259,13 @@ export function isChangeRequest(text: string | null | undefined): boolean {
 }
 
 /** O que a IA precisa saber quando a cliente já tem pedido registrado. */
-export function buyerContext(history: ChatMessage[], changeRequested: boolean): string {
+export function buyerContext(history: ChatMessage[], changeRequested: boolean, options: OwnWay = {}): string {
     const told = history.slice(lastSummaryIndex(history) + 1).some(m => m.role === 'assistant' && claimsOrderConfirmed(m.content));
     return [
         '[PEDIDO REGISTRADO] Esta cliente já comprou: o pedido dela está registrado no sistema.',
-        told ? '' : 'Ela ainda não foi avisada: diga que o pedido está confirmado, que ela paga quando receber e o prazo de entrega da ficha.',
+        told ? '' : options.ownWay
+            ? 'Ela ainda não foi avisada: diga que o pedido está confirmado e explique o pagamento e o prazo como o dono escreveu.'
+            : 'Ela ainda não foi avisada: diga que o pedido está confirmado, que ela paga quando receber e o prazo de entrega da ficha.',
         'Não mande o resumo de novo nem peça os dados de novo.',
         changeRequested
             ? 'Se ela está pedindo para mudar ou cancelar algo do pedido, diga que anotou o pedido dela e que a equipe vai ajustar antes do envio (NÃO diga que já mudou e NÃO mande resumo novo). Se for só uma dúvida (ex.: como funciona a troca), responda com o que a ficha diz.'
@@ -257,7 +274,7 @@ export function buyerContext(history: ChatMessage[], changeRequested: boolean): 
 }
 
 /** Alerta ao dono: cliente que já comprou pediu mudança no pedido. */
-export function formatChangeRequestAlert(customerPhone: string, customerName: string | null, message: string, chatUrl: string | null): string {
+export function formatChangeRequestAlert(customerPhone: string, customerName: string | null, message: string, chatUrl: string | null, options: OwnWay = {}): string {
     return [
         '✏️ *CLIENTE PEDIU MUDANÇA NO PEDIDO*',
         '',
@@ -266,7 +283,7 @@ export function formatChangeRequestAlert(customerPhone: string, customerName: st
         `👤 *Cliente:* ${customerName || 'Não informado'}`,
         `📱 *WhatsApp:* ${customerPhone}`,
         '',
-        'Confira a conversa e ajuste o pedido antes de lançar na Logzz.',
+        options.ownWay ? 'Confira a conversa e ajuste o pedido antes de enviar.' : 'Confira a conversa e ajuste o pedido antes de lançar na Logzz.',
         chatUrl ? `🔗 ${chatUrl}` : null,
     ].filter(l => l !== null).join('\n');
 }
@@ -301,9 +318,9 @@ export function variationComplete(variation: string | null | undefined, opts: Va
 }
 
 /** Último "Resumo do pedido" enviado pela IA (o que a cliente confirma). */
-export function lastOrderSummary(history: ChatMessage[]): string | null {
+export function lastOrderSummary(history: ChatMessage[], isSummary = isOrderSummary): string | null {
     for (let i = history.length - 1; i >= 0; i--) {
-        if (history[i].role === 'assistant' && isOrderSummary(history[i].content)) return history[i].content;
+        if (history[i].role === 'assistant' && isSummary(history[i].content)) return history[i].content;
     }
     return null;
 }
@@ -475,8 +492,16 @@ export function formatAddress(o: Pick<OrderData, 'rua' | 'numero' | 'complemento
     return [linha1, o.bairro, cidade, o.cep ? `CEP ${o.cep}` : null].filter(Boolean).join(' — ');
 }
 
+/** A forma de pagamento escrita no resumo que a cliente confirmou. */
+export function summaryPayment(summary: string | null | undefined): string | null {
+    if (!summary) return null;
+    const line = summaryLines(summary).find(l => foldText(l).startsWith('pagamento'));
+    const value = line?.slice(line.indexOf(':') + 1).replace(/\*/g, '').trim();
+    return value || null;
+}
+
 /** Texto do aviso de venda que vai para o WhatsApp do dono. */
-export function formatSaleNotification(o: OrderData, customerPhone: string, usedPromo: boolean, ordersUrl: string | null): string {
+export function formatSaleNotification(o: OrderData, customerPhone: string, usedPromo: boolean, ordersUrl: string | null, options: OwnWay & { payment?: string | null } = {}): string {
     const valor = formatBRL(o.valor_total);
     const lines = [
         '🎯 *NOVA VENDA CONFIRMADA!*',
@@ -484,17 +509,17 @@ export function formatSaleNotification(o: OrderData, customerPhone: string, used
         `📦 *Produto:* ${o.produto || 'Não identificado'}${o.variacao ? ` — ${o.variacao}` : ''}`,
         `🔢 *Quantidade:* ${o.quantidade}`,
         `💰 *Valor combinado:* ${valor || '⚠️ não identificado, confira a conversa'}${valor ? (usedPromo ? ' (com promoção)' : ' (preço normal)') : ''}`,
-        '💳 *Pagamento:* na entrega',
+        options.ownWay ? `💳 *Pagamento:* ${options.payment || 'como combinado na conversa'}` : '💳 *Pagamento:* na entrega',
         '',
         `👤 *Cliente:* ${o.nome || 'Não informado'}`,
         `📱 *WhatsApp:* ${customerPhone}`,
         o.cpf ? `🪪 *CPF:* ${o.cpf}` : null,
-        `📍 *Endereço:* ${formatAddress(o)}`,
+        options.ownWay && !formatAddress(o) ? null : `📍 *Endereço:* ${formatAddress(o)}`,
         o.ponto_referencia ? `🧭 *Referência:* ${o.ponto_referencia}` : null,
         o.preferencia_entrega ? `🗓️ *Preferência de entrega:* ${o.preferencia_entrega}` : null,
         o.observacoes ? `📝 *Obs.:* ${o.observacoes}` : null,
         '',
-        '➡️ Lance este pedido na Logzz e marque como "Lançado".',
+        options.ownWay ? '➡️ Separe o pedido e, depois de enviar, marque como "Enviado" em Pedidos.' : '➡️ Lance este pedido na Logzz e marque como "Lançado".',
         ordersUrl ? `🔗 ${ordersUrl}` : null,
     ];
     return lines.filter(l => l !== null).join('\n');

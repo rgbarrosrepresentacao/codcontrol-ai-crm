@@ -55,6 +55,9 @@ const STATUS: { value: OrderStatus; label: string; cls: string }[] = [
 ]
 const PLATFORM_NAME: Record<string, string> = { kiwify: 'Kiwify', hotmart: 'Hotmart', cakto: 'Cakto', eduzz: 'Eduzz', ticto: 'Ticto', outra: 'Outra plataforma' }
 const statusInfo = (s: OrderStatus) => STATUS.find(x => x.value === s) || STATUS[0]
+// Pedido "Do meu jeito" não vai para a Logzz: a loja separa e envia.
+const OWN_WAY_LABEL: Partial<Record<OrderStatus, string>> = { lancar: 'Para enviar', lancado: 'Enviado' }
+const labelFor = (s: OrderStatus, ownWay: boolean) => (ownWay && OWN_WAY_LABEL[s]) || statusInfo(s).label
 
 function address(o: Order): string {
   const l1 = [o.street, o.number].filter(Boolean).join(', ') + (o.complement ? ` (${o.complement})` : '')
@@ -63,6 +66,20 @@ function address(o: Order): string {
 }
 
 function copyText(o: Order): string {
+  if (o.sale_type === 'livre') {
+    return [
+      `Produto: ${o.product_name || ''}${o.variation ? ` — ${o.variation}` : ''}`,
+      `Quantidade: ${o.quantity}`,
+      `Valor: ${formatBRL(o.total_price) || 'conferir'}`,
+      `Nome: ${o.customer_name || ''}`,
+      `Telefone: ${o.customer_phone || ''}`,
+      o.cpf ? `CPF: ${o.cpf}` : null,
+      address(o) ? `Endereço: ${address(o)}` : null,
+      o.reference ? `Referência: ${o.reference}` : null,
+      o.delivery_preference ? `Preferência de entrega: ${o.delivery_preference}` : null,
+      o.notes ? `Obs.: ${o.notes}` : null,
+    ].filter(Boolean).join('\n')
+  }
   return [
     `Produto: ${o.product_name || ''}${o.variation ? ` — ${o.variation}` : ''}`,
     `Quantidade: ${o.quantity}`,
@@ -90,6 +107,7 @@ export default function OrdersPage() {
   const [showLogzz, setShowLogzz] = useState(false)
   const [showNotices, setShowNotices] = useState(false)
   const [showPayments, setShowPayments] = useState(false)
+  const [accountType, setAccountType] = useState<string | null>(null)
 
   function load() {
     return supabase
@@ -110,6 +128,11 @@ export default function OrdersPage() {
 
   useEffect(() => { load() }, [])
 
+  useEffect(() => {
+    supabase.from('profiles').select('business_type').maybeSingle()
+      .then(({ data }) => setAccountType(data?.business_type ?? null))
+  }, [])
+
   async function changeStatus(o: Order, status: OrderStatus) {
     const prev = o.status
     setOrders(list => list.map(x => x.id === o.id ? { ...x, status } : x))
@@ -118,7 +141,7 @@ export default function OrdersPage() {
       setOrders(list => list.map(x => x.id === o.id ? { ...x, status: prev } : x))
       toast.error('Não foi possível mudar o status: ' + error.message)
     } else {
-      toast.success(`Pedido marcado como "${statusInfo(status).label}"`)
+      toast.success(`Pedido marcado como "${labelFor(status, o.sale_type === 'livre')}"`)
       // Entregue: o servidor avisa a Meta (se você escolheu avisar na entrega, em Lucro).
       if (status === 'entregue' && prev !== 'entregue') {
         fetch('/api/ads/delivered', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ orderId: o.id }) }).catch(() => {})
@@ -129,7 +152,7 @@ export default function OrdersPage() {
   async function copy(o: Order) {
     try {
       await navigator.clipboard.writeText(copyText(o))
-      toast.success('Dados copiados. Cole na Logzz.')
+      toast.success(o.sale_type === 'livre' ? 'Dados do pedido copiados.' : 'Dados copiados. Cole na Logzz.')
     } catch {
       toast.error('Não foi possível copiar.')
     }
@@ -140,6 +163,9 @@ export default function OrdersPage() {
     return acc
   }, {})
   const visible = filter === 'todos' ? orders : orders.filter(o => o.status === filter)
+  // Os nomes dos filtros seguem o jeito de vender da conta.
+  const ownView = accountType === 'livre'
+    || (orders.some(o => o.sale_type === 'livre') && !orders.some(o => !o.sale_type || o.sale_type === 'entrega'))
   const confirmedValue = orders.filter(o => o.status !== 'cancelado' && o.status !== 'aguardando_pagamento').reduce((sum, o) => sum + (Number(o.total_price) || 0), 0)
   const deliveredValue = orders.filter(o => o.status === 'entregue' || o.status === 'pago').reduce((sum, o) => sum + (Number(o.total_price) || 0), 0)
 
@@ -147,7 +173,7 @@ export default function OrdersPage() {
     <PageShell>
       <PageHeader
         title="Pedidos"
-        description="Vendas confirmadas no WhatsApp (entrega) e vendas pagas pelo link (Kiwify, Hotmart, Cakto, Eduzz, Ticto)."
+        description="Vendas confirmadas no WhatsApp e vendas pagas pelo link (Kiwify, Hotmart, Cakto, Eduzz, Ticto)."
         actions={<>
           <button onClick={() => setShowLogzz(v => !v)} className={buttonClass.secondary}>
             <Link2 size={15} /> Ligar à Logzz
@@ -178,7 +204,7 @@ export default function OrdersPage() {
       {!tableMissing && (
         <>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            <StatCard label="A lançar na Logzz" value={counts.lancar || 0} tone={counts.lancar ? 'amber' : 'slate'} />
+            <StatCard label={ownView ? 'Para enviar' : 'A lançar na Logzz'} value={counts.lancar || 0} tone={counts.lancar ? 'amber' : 'slate'} />
             <StatCard label="Vendido (sem cancelados)" value={formatBRL(confirmedValue) || 'R$ 0,00'} />
             <StatCard label="Recebido (entregue ou pago)" value={formatBRL(deliveredValue) || 'R$ 0,00'} tone="emerald" />
           </div>
@@ -187,7 +213,7 @@ export default function OrdersPage() {
             {STATUS.map(s => (
               <button key={s.value} onClick={() => setFilter(s.value)}
                 className={`shrink-0 h-8 px-3 rounded-full text-[13px] font-medium border transition-colors ${filter === s.value ? s.cls : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'}`}>
-                {s.label} <span className="opacity-60">{counts[s.value] || 0}</span>
+                {labelFor(s.value, ownView)} <span className="opacity-60">{counts[s.value] || 0}</span>
               </button>
             ))}
             <button onClick={() => setFilter('todos')}
@@ -228,7 +254,7 @@ export default function OrdersPage() {
                   </div>
                   <select value={o.status} onChange={e => changeStatus(o, e.target.value as OrderStatus)}
                     className={`h-9 text-sm font-medium border rounded-lg px-3 w-full sm:w-auto ${st.cls}`}>
-                    {STATUS.map(s => <option key={s.value} value={s.value}>{s.label}</option>)}
+                    {STATUS.map(s => <option key={s.value} value={s.value}>{labelFor(s.value, o.sale_type === 'livre')}</option>)}
                   </select>
                 </div>
 
@@ -237,7 +263,7 @@ export default function OrdersPage() {
                   <Field label="WhatsApp">{o.customer_phone || '—'}</Field>
                   {o.sale_type === 'link'
                     ? <Field label="Venda por link">{[o.payment_platform ? PLATFORM_NAME[o.payment_platform] || o.payment_platform : null, o.payment_fee ? `taxa ${formatBRL(o.payment_fee)}` : null].filter(Boolean).join(' · ') || '—'}</Field>
-                    : <Field label="Endereço" wide>{address(o) || '—'}</Field>}
+                    : (o.sale_type !== 'livre' || address(o)) && <Field label="Endereço" wide>{address(o) || '—'}</Field>}
                   {o.reference && <Field label="Referência" wide>{o.reference}</Field>}
                   {o.cpf && <Field label="CPF">{o.cpf}</Field>}
                   {o.delivery_preference && <Field label="Preferência de entrega">{o.delivery_preference}</Field>}
@@ -258,7 +284,7 @@ export default function OrdersPage() {
                 <div className="flex flex-wrap gap-2 mt-4 pt-4 border-t border-slate-100">
                   {o.sale_type !== 'link' && (
                     <button onClick={() => copy(o)} className={buttonClass.primary}>
-                      <Copy size={15} /> Copiar dados para a Logzz
+                      <Copy size={15} /> {o.sale_type === 'livre' ? 'Copiar dados do pedido' : 'Copiar dados para a Logzz'}
                     </button>
                   )}
                   {o.contact_id && (

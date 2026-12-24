@@ -14,10 +14,13 @@ export interface Offer { label: string; price: number | null; /** Venda por link
 
 /**
  * Como o produto é vendido: entrega com pagamento na entrega (padrão), link de pagamento,
- * ou orçamento/atendimento (serviço, gráfica, clínica...: a IA tira dúvidas, junta o que
- * a equipe precisa e passa o pedido de orçamento para o dono).
+ * orçamento/atendimento (serviço, gráfica, clínica...: a IA tira dúvidas, junta o que
+ * a equipe precisa e passa o pedido de orçamento para o dono) ou do jeito do dono
+ * ('livre': envio pelos Correios, paga depois, retirada...; a IA segue o que ele escreveu).
  */
-export type SaleMode = 'entrega' | 'link' | 'orcamento';
+export type SaleMode = 'entrega' | 'link' | 'orcamento' | 'livre';
+
+export const SALE_MODES: readonly SaleMode[] = ['entrega', 'link', 'orcamento', 'livre'];
 
 export interface Product {
     id: string;
@@ -53,7 +56,7 @@ export interface Product {
     use_in_ai: boolean;
     sale_mode?: SaleMode | null;
     checkout_url?: string | null;
-    /** Orçamento/atendimento: o que a IA pergunta antes de passar o pedido para a equipe. */
+    /** Orçamento: o que a IA pergunta antes de passar o pedido para a equipe. Do meu jeito: o que pedir para fechar. */
     quote_questions?: string | null;
 }
 
@@ -156,9 +159,8 @@ export function findOption(text: string | null | undefined, options: string[]): 
  * nos itens críticos (preço, prazo, garantia), para a IA saber que deve confirmar.
  */
 export function saleModeOf(p: Pick<Product, 'sale_mode'> | null | undefined): SaleMode {
-    if (p?.sale_mode === 'link') return 'link';
-    if (p?.sale_mode === 'orcamento') return 'orcamento';
-    return 'entrega';
+    const mode = p?.sale_mode;
+    return mode && SALE_MODES.includes(mode) ? mode : 'entrega';
 }
 
 /** Links de pagamento cadastrados no produto (o geral e os das ofertas). */
@@ -180,6 +182,7 @@ export function formatProductSheet(p: Product, now: Date = new Date()): string {
     const mode = saleModeOf(p);
     const byLink = mode === 'link';
     const byQuote = mode === 'orcamento';
+    const ownWay = mode === 'livre';
     lines.push('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
     lines.push(`FICHA OFICIAL ${byQuote ? 'DO NEGÓCIO / SERVIÇO' : 'DO PRODUTO'}: ${clean(p.name)}`);
     lines.push('Estes são os ÚNICOS fatos comerciais que você pode afirmar. Se algo não estiver aqui nem no manual, não invente.');
@@ -209,7 +212,7 @@ export function formatProductSheet(p: Product, now: Date = new Date()): string {
             lines.push(`- Preço promocional disponível${until}: ${promo}.`);
             lines.push('  COMO USAR: apresente SEMPRE o preço normal primeiro e não mencione a promoção de início.');
             lines.push('  Na PRIMEIRA reclamação de preço ou PRIMEIRO pedido de desconto ("tá caro", "achei caro", "faz mais barato?", "tem desconto?", "vi por R$ X em outro lugar", "só tenho R$ X"), NÃO baixe ainda:');
-            lines.push(`  acolha, mostre o valor com 1 ou 2 benefícios desta ficha ligados ao que ela contou, ${byLink ? 'lembre que o pagamento é seguro, pelo link' : byQuote ? 'mostre o que está incluído no serviço' : 'lembre que ela só paga quando receber'}`);
+            lines.push(`  acolha, mostre o valor com 1 ou 2 benefícios desta ficha ligados ao que ela contou, ${byLink ? 'lembre que o pagamento é seguro, pelo link' : byQuote ? 'mostre o que está incluído no serviço' : ownWay ? 'lembre como funciona o pagamento (do jeito que o dono explicou)' : 'lembre que ela só paga quando receber'}`);
             lines.push('  e pergunte se, conseguindo uma condição especial, ela já fecha o pedido.');
             lines.push(`  Libere o ${promo} se ela insistir no preço ou pedir desconto de novo, se disser que fecha com a condição especial,`);
             lines.push('  ou se estiver desistindo da compra ("não tenho esse dinheiro", "vou deixar pra depois", "aí não dá").');
@@ -253,7 +256,12 @@ export function formatProductSheet(p: Product, now: Date = new Date()): string {
         if (general) lines.push(`- Link de pagamento${offers.some(o => clean(o.link)) ? ' (quando ela não escolher uma oferta específica)' : ''}: ${general}`);
         if (!checkoutLinks(p).length) lines.push('- NENHUM LINK CADASTRADO: não mande link nenhum; se ela quiser comprar, diga que vai chamar uma pessoa da equipe.');
     }
-    if (byQuote) {
+    if (ownWay) {
+        lines.push('- COMO VENDE: do jeito do dono. Entrega, pagamento e dados: siga o que está nesta ficha, no manual e nas instruções dele.');
+        const data = clean(p.quote_questions);
+        if (data) lines.push(`- O QUE PEDIR PARA FECHAR O PEDIDO (peça só isto): ${data}`);
+        add('Forma de pagamento', p.payment_terms);
+    } else if (byQuote) {
         lines.push('- COMO FUNCIONA: atendimento e ORÇAMENTO. Não é venda na entrega nem por link: você tira as dúvidas, pergunta o que a equipe precisa e passa o pedido de orçamento. Quem dá o preço final é a equipe.');
         const qs = clean(p.quote_questions);
         lines.push(qs
@@ -271,7 +279,13 @@ export function formatProductSheet(p: Product, now: Date = new Date()): string {
         lines.push(`- ENTREGA SÓ EM ALGUMAS CIDADES${list}.`);
         lines.push('  Quando a cliente quiser comprar, peça o CEP PRIMEIRO, antes dos outros dados: o sistema confere nos Correios se entregamos lá. Nunca confirme entrega numa cidade fora da lista.');
     }
-    if (byQuote) {
+    if (ownWay) {
+        // Sem "NÃO INFORMADO": o prazo e a garantia podem estar nas instruções do dono.
+        add('Prazo de entrega', p.delivery_time);
+        add('Garantia', p.warranty);
+        add('Políticas (troca, devolução, frete)', p.policies);
+        add('Disponibilidade', p.availability);
+    } else if (byQuote) {
         add('Prazo de produção/entrega', p.delivery_time);
         add('Garantia', p.warranty);
         add('Políticas', p.policies);

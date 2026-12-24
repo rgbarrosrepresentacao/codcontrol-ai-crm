@@ -28,7 +28,9 @@ export function followupProductInfo(p: Product | null | undefined, now: Date = n
         ? 'Pagamento: pelo link de pagamento.'
         : mode === 'orcamento'
             ? 'Atendimento por orçamento: a equipe passa o preço certinho. Não fale de pagamento na entrega.'
-            : 'Pagamento: só quando receber, direto ao entregador. Frete grátis.');
+            : mode === 'livre'
+                ? ownWayNote(p.payment_terms)
+                : 'Pagamento: só quando receber, direto ao entregador. Frete grátis.');
 
     if (regular && promoOn) {
         if (p.promo_rule === 'anunciada') {
@@ -40,6 +42,12 @@ export function followupProductInfo(p: Product | null | undefined, now: Date = n
         lines.push('Desconto: não existe. Não ofereça desconto.');
     }
     return lines.join('\n');
+}
+
+/** "Do meu jeito": o lembrete não pode inventar "paga ao entregador" nem pedir CEP. */
+export function ownWayNote(paymentTerms?: string | null): string {
+    const payment = paymentTerms?.trim().replace(/[.!;]+$/, '');
+    return `Esta loja vende do próprio jeito (entrega e pagamento como o dono escreveu${payment ? `: ${payment}` : ' no Prompt Base do Atendente'}). Não fale em pagar ao entregador nem em frete grátis se o dono não escreveu, e não peça CEP no lembrete.`;
 }
 
 /**

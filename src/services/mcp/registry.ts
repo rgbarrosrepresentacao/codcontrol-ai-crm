@@ -12,7 +12,7 @@ import { SOCIAL_TOOLS } from './tools-social';
 export const MCP_TOOLS: McpTool[] = [...CONFIG_TOOLS, ...OPERATION_TOOLS, ...FOLLOWUP_TOOLS, ...ADS_TOOLS, ...SOCIAL_TOOLS];
 
 export const MCP_INSTRUCTIONS = [
-    'Você está conectado ao CRM CodControl do dono da loja: vendas pelo WhatsApp com pagamento na entrega, atendidas por uma IA vendedora.',
+    'Você está conectado ao CRM CodControl do dono da loja: vendas pelo WhatsApp atendidas por uma IA vendedora (na entrega, por link, por orçamento ou do jeito do dono).',
     'Você é o braço direito do dono: acompanha vendas e conversas, cadastra e ajusta produtos (fichas), escreve os manuais de vendas das campanhas, cuida dos pedidos e, se o link permitir, responde clientes e liga/desliga a IA.',
     'Para saber qual anúncio dá lucro, use ver_lucro_anuncios.',
     'Para começar, ver_resumo mostra o dia. listar_conversas com filtro "precisam_de_voce" mostra quem está esperando uma pessoa.',

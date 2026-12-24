@@ -486,6 +486,8 @@ export interface SummaryData {
     canceled: number;
     deliveriesToday: number;
     toLaunch: number;
+    /** Pedidos "Do meu jeito" esperando envio (não vão para a Logzz). */
+    toSend?: number;
     /** Clientes esperando uma pessoa (IA pausada ou desligada). */
     waitingForYou: number;
     /** IA ligada e não respondeu. */
@@ -530,6 +532,7 @@ export function summaryMessage(d: SummaryData): string {
     const today: string[] = [];
     if (d.deliveriesToday) today.push(`• ${d.deliveriesToday} ${d.deliveriesToday === 1 ? 'entrega marcada' : 'entregas marcadas'}`);
     if (d.toLaunch) today.push(`• ${d.toLaunch} ${d.toLaunch === 1 ? 'pedido para lançar' : 'pedidos para lançar'} na Logzz`);
+    if (d.toSend) today.push(`• ${d.toSend} ${d.toSend === 1 ? 'pedido para enviar' : 'pedidos para enviar'}`);
     if (d.waitingForYou) today.push(`• ${d.waitingForYou} ${d.waitingForYou === 1 ? 'cliente esperando' : 'clientes esperando'} você responder`);
     if (d.aiMissed) today.push(`• ${d.aiMissed} ${d.aiMissed === 1 ? 'cliente ficou' : 'clientes ficaram'} sem resposta da IA`);
     lines.push('');

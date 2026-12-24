@@ -2,7 +2,7 @@ import { getSupabaseAdmin } from '@/lib/supabase-admin';
 import { historyForAI } from '@/services/whatsapp/sales-flow';
 import { ownerFollowUpSkip } from '@/services/follow-up/owner';
 import { tagAllowedForFollowUp } from './schedule';
-import { followupProductInfo } from './product-info';
+import { followupProductInfo, ownWayNote } from './product-info';
 import type { Product } from '@/services/whatsapp/product-sheet';
 import { FollowUpAIService } from './ai';
 import { followUpChannelSkip } from './channel';
@@ -84,7 +84,7 @@ export class FollowUpProcessor {
                     // 3. Carregar perfil do usuário para obter a chave da OpenAI
                     const { data: profile, error: profileErr } = await supabase
                         .from('profiles')
-                        .select('openai_api_key')
+                        .select('openai_api_key, business_type')
                         .eq('id', attempt.user_id)
                         .single();
 
@@ -273,6 +273,8 @@ export class FollowUpProcessor {
                             .eq('user_id', attempt.user_id).eq('campaign_id', contact.active_campaign_id).maybeSingle();
                         productInfo = followupProductInfo(prod as Product | null);
                     }
+                    // Sem ficha, quem vende "Do meu jeito" não pode receber lembrete de "paga na entrega".
+                    if (!productInfo && profile?.business_type === 'livre') productInfo = ownWayNote();
 
                     const botName = aiConfig?.bot_name || 'Assistente';
                     const systemPrompt = aiConfig?.system_prompt || '';

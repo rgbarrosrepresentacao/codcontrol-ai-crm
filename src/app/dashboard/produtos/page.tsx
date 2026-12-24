@@ -6,7 +6,7 @@ import { Plus, Trash2, Edit3, Package, Loader2, AlertCircle, Eye, X } from 'luci
 import { toast } from 'sonner'
 import {
   formatProductSheet, formatBRL, parseBRL, isSheetActive, saleModeOf,
-  PRODUCT_STATUS_LABELS, PROMO_RULE_LABELS, isPromoActive,
+  PRODUCT_STATUS_LABELS, PROMO_RULE_LABELS, isPromoActive, type SaleMode,
   type Product, type ProductStatus, type PromoRule, type QA,
 } from '@/services/whatsapp/product-sheet'
 import { parseCoverageList, hasCoverageRestriction } from '@/services/logistics/coverage'
@@ -27,7 +27,7 @@ interface FormState {
   promo_starts_at: string
   promo_ends_at: string
   offers: { label: string; price: string; link: string }[]
-  sale_mode: 'entrega' | 'link' | 'orcamento'
+  sale_mode: SaleMode
   checkout_url: string
   quote_questions: string
   sizes: string
@@ -95,7 +95,7 @@ function toRow(f: FormState) {
     promo_rule: f.promo_rule, promo_starts_at: f.promo_starts_at || null, promo_ends_at: f.promo_ends_at || null,
     offers: f.offers.filter(o => o.label.trim()).map(o => ({ label: o.label.trim(), price: parseBRL(o.price), ...(f.sale_mode === 'link' && o.link.trim() ? { link: o.link.trim() } : {}) })),
     sale_mode: f.sale_mode, checkout_url: f.sale_mode === 'link' ? txt(f.checkout_url) : null,
-    quote_questions: f.sale_mode === 'orcamento' ? txt(f.quote_questions) : null,
+    quote_questions: f.sale_mode === 'orcamento' || f.sale_mode === 'livre' ? txt(f.quote_questions) : null,
     sizes: txt(f.sizes), colors: txt(f.colors), size_guide: txt(f.size_guide),
     cost: parseBRL(f.cost), logzz_product_code: txt(f.logzz_product_code),
     payment_terms: txt(f.payment_terms), delivery_regions: txt(f.delivery_regions),
@@ -315,11 +315,12 @@ export default function ProductsPage() {
 
             <div className="sm:col-span-2 border-t border-slate-100 pt-4 space-y-2">
               <p className="text-sm font-semibold text-slate-800">Como você vende este produto</p>
-              <div className="grid sm:grid-cols-3 gap-2">
+              <div className="grid sm:grid-cols-2 gap-2">
                 {([
                   ['entrega', 'Entrega e paga na entrega', 'A IA pega o CEP e o endereço, faz o resumo e o pedido aparece em Pedidos (ex: Logzz).'],
                   ['link', 'Link de pagamento', 'A IA manda o link (Kiwify, Hotmart, Cakto...). Sem CEP, endereço nem resumo: a cliente paga no link.'],
                   ['orcamento', 'Orçamento ou serviço', 'Gráfica, clínica, salão, loja, prestador de serviço... A IA tira as dúvidas, pergunta o que você precisa e te avisa para mandar o preço.'],
+                  ['livre', 'Do meu jeito', 'Correios, paga depois, retirada no local... A IA segue o que você escreveu, faz o resumo e o pedido aparece em Pedidos.'],
                 ] as const).map(([value, title, hint]) => (
                   <label key={value} className={`flex gap-2 p-3 rounded-lg border cursor-pointer ${form.sale_mode === value ? 'border-emerald-500 bg-emerald-50' : 'border-slate-200 hover:bg-slate-50'}`}>
                     <input type="radio" name="sale_mode" className="mt-1" checked={form.sale_mode === value} onChange={() => setForm(f => ({ ...f, sale_mode: value, payment_terms: value !== 'entrega' && f.payment_terms.trim() === 'Pagamento na entrega.' ? '' : f.payment_terms }))} />
@@ -334,6 +335,17 @@ export default function ProductsPage() {
                   <p className="text-xs text-slate-500 mt-1">
                     A IA manda este link quando a cliente decidir comprar. Se cada oferta tiver um link próprio, coloque nas ofertas abaixo. A IA nunca manda um link que não esteja aqui.
                     Para a venda paga aparecer sozinha em Pedidos, ligue a plataforma em <b>Pedidos → Ligar à plataforma de pagamento</b>.
+                  </p>
+                </div>
+              )}
+              {form.sale_mode === 'livre' && (
+                <div>
+                  <label className={labelCls}>O que a IA deve pedir para fechar o pedido</label>
+                  <textarea className={`${inputCls} h-20`} value={form.quote_questions} onChange={e => set('quote_questions', e.target.value)}
+                    placeholder="Ex: nome completo, endereço com CEP e CPF (para a etiqueta dos Correios)" />
+                  <p className="text-xs text-slate-500 mt-1">
+                    A IA pede só o que você escrever aqui ou nas instruções dela. Escreva também como você entrega e como o cliente paga (campos abaixo).
+                    Ela não pede CEP antes da hora, não fala em pagamento na entrega e não inventa regra.
                   </p>
                 </div>
               )}
@@ -382,9 +394,9 @@ export default function ProductsPage() {
               </p>
             )}
 
-            <Field label="Forma de pagamento" wide><input className={inputCls} value={form.payment_terms} onChange={e => set('payment_terms', e.target.value)} placeholder={form.sale_mode === 'orcamento' ? 'Ex: Pix, cartão ou 50% na aprovação da arte' : undefined} /></Field>
+            <Field label="Forma de pagamento" wide><input className={inputCls} value={form.payment_terms} onChange={e => set('payment_terms', e.target.value)} placeholder={form.sale_mode === 'orcamento' ? 'Ex: Pix, cartão ou 50% na aprovação da arte' : form.sale_mode === 'livre' ? 'Ex: paga depois que receber, por Pix ou boleto' : undefined} /></Field>
             <Field label={form.sale_mode === 'orcamento' ? 'Cidades / regiões que você atende' : 'Regiões atendidas'}><input className={inputCls} value={form.delivery_regions} onChange={e => set('delivery_regions', e.target.value)} placeholder={form.sale_mode === 'orcamento' ? 'Ex: Cuiabá e Várzea Grande' : 'Ex: capitais do Sudeste'} /></Field>
-            <Field label={form.sale_mode === 'orcamento' ? 'Prazo de produção / entrega' : 'Prazo de entrega'}><input className={inputCls} value={form.delivery_time} onChange={e => set('delivery_time', e.target.value)} placeholder={form.sale_mode === 'orcamento' ? 'Ex: 2 a 5 dias úteis depois da arte aprovada' : 'Ex: 1 a 3 dias úteis'} /></Field>
+            <Field label={form.sale_mode === 'orcamento' ? 'Prazo de produção / entrega' : 'Prazo de entrega'}><input className={inputCls} value={form.delivery_time} onChange={e => set('delivery_time', e.target.value)} placeholder={form.sale_mode === 'orcamento' ? 'Ex: 2 a 5 dias úteis depois da arte aprovada' : form.sale_mode === 'livre' ? 'Ex: pelos Correios, de 3 a 7 dias' : 'Ex: 1 a 3 dias úteis'} /></Field>
             {form.sale_mode === 'entrega' && <Field label="Cidades onde a Logzz entrega este produto" wide>
               <textarea className={`${inputCls} h-28 font-mono`} value={form.delivery_cities} onChange={e => set('delivery_cities', e.target.value)}
                 placeholder={'Uma cidade por linha. Ex:\nSão Paulo - SP\nGuarulhos - SP\nRJ   (sozinho = estado inteiro)\n\nDeixe vazio se entrega em todo o Brasil.'} />

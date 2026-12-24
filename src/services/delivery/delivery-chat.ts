@@ -30,11 +30,13 @@ export interface DeliveryOrder {
     delivery_date: string | null;
     logzz_status: string | null;
     created_at: string;
+    /** 'entrega' (Logzz/pago na entrega), 'link' ou 'livre' (do jeito do dono). */
+    sale_type?: string | null;
 }
 
 /** Pedido conta como "na entrega" por até 20 dias depois de feito. */
 export const DELIVERY_ORDER_DAYS = 20;
-const ORDER_COLS = 'id, status, product_name, variation, quantity, total_price, delivery_date, logzz_status, created_at';
+const ORDER_COLS = 'id, status, product_name, variation, quantity, total_price, delivery_date, logzz_status, created_at, sale_type';
 
 /** Pedido desta cliente que já foi para a entrega (o mais novo), ou null. Nunca lança erro. */
 export async function findDeliveryOrder(db: Db, userId: string, contactId: string, now: Date = new Date()): Promise<DeliveryOrder | null> {
@@ -125,7 +127,17 @@ export function recentOrderContext(o: RecentOrder): string {
         valor ? `- Valor: ${valor}` : null,
         feito ? `- Feito em: ${feito}` : null,
     ];
-    if (o.status === 'lancar') {
+    // "Do meu jeito": sem transportadora, agendamento nem "paga na entrega" que o dono não escreveu.
+    const ownWay = o.sale_type === 'livre';
+    if (ownWay && (o.status === 'lancar' || o.status === 'lancado' || o.status === 'frustrado')) {
+        lines.push(
+            o.status === 'lancar'
+                ? '- Situação: pedido registrado; a loja ainda vai preparar o envio.'
+                : o.status === 'lancado' ? '- Situação: pedido já ENVIADO.' : '- Situação: houve um problema na entrega.',
+            '- Se ela perguntar quando chega: fale só o prazo que o dono escreveu nas instruções ou na ficha. Não prometa dia, rastreio ou aviso que não esteja escrito.',
+            '- Se ela quiser cancelar, mudar algo ou reclamar: diga com gentileza que vai chamar uma pessoa da equipe e termine a mensagem com [CHAMAR_PESSOA: <motivo curto>].',
+        );
+    } else if (o.status === 'lancar') {
         lines.push(
             '- Situação: pedido registrado; ainda vai ser enviado para a transportadora.',
             '- Se ela perguntar quando chega: use o prazo de entrega da ficha e diga que ela recebe o aviso com o dia da entrega por aqui assim que for agendado. Nunca invente o dia.',

@@ -112,7 +112,7 @@ export function coverageLabel(list: CoverageList | undefined): string {
 }
 
 /** Texto que entra no contexto da IA (prioridade máxima) depois da consulta. */
-export function buildCepContext(lookup: CepLookup, covered: boolean | null, coverage?: CoverageList): string {
+export function buildCepContext(lookup: CepLookup, covered: boolean | null, coverage?: CoverageList, options: { ownWay?: boolean } = {}): string {
     if (lookup.status === 'unavailable') return '';
     if (lookup.status === 'invalid') {
         return `[CONSULTA DE CEP] O CEP ${formatCep(lookup.cep)} NÃO existe nos Correios. Peça com gentileza para a cliente conferir o CEP. Não faça o resumo do pedido com esse CEP.`;
@@ -121,6 +121,10 @@ export function buildCepContext(lookup: CepLookup, covered: boolean | null, cove
     const place = `${a.city}/${a.uf}`;
     const parts = [a.street, a.neighborhood, place].filter(Boolean).join(', ');
     const generic = !a.street;
+    // "Do meu jeito": sem conferência de entrega; só pergunta do endereço se não bater com o que ela disse.
+    if (options.ownWay && covered !== false) {
+        return `[CONSULTA DE CEP — DADOS OFICIAIS DOS CORREIOS] CEP ${a.cep} = ${parts}. Use no endereço do resumo. NÃO peça para ela confirmar o CEP nem a rua: só pergunte se o que ela escreveu for diferente disso (outra rua ou cidade) ou se faltar o número da casa.`;
+    }
     const lines = [`[CONSULTA DE CEP — DADOS OFICIAIS DOS CORREIOS] CEP ${a.cep} = ${parts}.`];
     if (covered === false) {
         lines.push(`❌ NÃO entregamos em ${place} para este produto. Diga com gentileza que infelizmente ainda não entregamos nesse endereço e que em breve pode ser que a entrega chegue aí. Se a ficha tiver uma opção para quem está fora da área (por exemplo, envio pelos Correios com pagamento antecipado e um link), ofereça essa opção exatamente como está na ficha. Se não tiver, pergunte se ela tem outro endereço para receber (trabalho, parente) em outra cidade. NÃO faça o resumo e NÃO confirme pedido para este endereço.`);

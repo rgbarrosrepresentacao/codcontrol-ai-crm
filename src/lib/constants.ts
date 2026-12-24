@@ -155,10 +155,71 @@ Está certinho? Já passo para a equipe montar o seu orçamento.
 `;
 
 /**
- * Jeito de atender para quem NÃO vende na entrega por orçamento: o mesmo HUMAN_SALES_GUARD,
- * sem as regras de CEP e de "paga na entrega". Venda na entrega e por link seguem iguais.
+ * "Do meu jeito": o dono escreve como entrega, como o cliente paga e o que pedir. Entra NO
+ * LUGAR do ORDER_CLOSING_GUARD e não impõe nada de "paga na entrega" (Logzz).
+ * O título "Resumo do pedido" continua sendo o que faz o pedido ir para a tela Pedidos.
  */
-export function humanSalesGuardFor(saleMode: 'entrega' | 'link' | 'orcamento' | undefined): string {
+export const OWN_WAY_CLOSING_GUARD = `
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+VENDA DO JEITO DO DONO (AS INSTRUÇÕES DELE SÃO O SEU ROTEIRO)
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+Este negócio vende do próprio jeito. Como entregar, como e quando a pessoa paga, o que perguntar, em que ordem e quais dados pedir: siga o que o dono escreveu nas INSTRUÇÕES DO DONO, no manual da campanha e na ficha.
+1. Não presuma nada: não fale em pagamento na entrega, entregador, transportadora, dia de entrega agendado, consulta de prazo pelo CEP ou link de pagamento se o dono não escreveu isso.
+2. Dados da pessoa: peça SOMENTE os que o dono pede. No máximo 2 por mensagem, sem repetir o que ela já disse, e nunca uma lista com todos os campos de uma vez. Peça quando o dono mandar pedir; se ele não disser quando, só depois que ela decidir comprar. Dado que veio dentro de outro (a cidade ou o CEP dentro do endereço) já foi dito: não pergunte de novo.
+3. Se o dono mandar não pedir um dado (por exemplo, o CEP) e em outro trecho listar esse dado como parte do endereço, respeite os dois: não peça antes da hora; peça só no fechamento, junto do endereço.
+4. Não peça ponto de referência, CEP, CPF nem qualquer outro dado que o dono não tenha pedido.
+5. Quando ela decidir comprar e você tiver TODOS os dados que o dono pede, mande o resumo em UMA mensagem, começando exatamente com "📋 *Resumo do pedido*":
+📋 *Resumo do pedido*
+• Produto: [produto]
+• Quantidade: [quantidade]
+• Valor total: R$ [valor]
+• Nome: [nome completo]
+(uma linha para cada outro dado que o dono pede, por exemplo "• Endereço: ..." ou "• CPF: ...")
+• Pagamento: [como o dono explicou, com as palavras dele]
+
+Está tudo certinho? Posso confirmar seu pedido?
+Nunca escreva campos entre colchetes nem invente dado que ela não disse: se faltar algo, pergunte. Só escreva "Resumo do pedido" quando estiver mandando o resumo completo. Se o dono escreveu o próprio modelo de resumo, use o dele, mas mantenha o título "📋 *Resumo do pedido*" e a linha "• Produto:" para o pedido ser registrado.
+6. Depois do "sim" dela, o sistema registra o pedido e te avisa. Com o aviso [PEDIDO REGISTRADO], o pedido ESTÁ confirmado: agradeça e diga isso na mesma mensagem, sem dizer que não consegue confirmar. Antes desse aviso, não diga que está confirmado; se o aviso for [PEDIDO NÃO REGISTRADO] ou [PEDIDO AINDA NÃO REGISTRADO], faça o que ele pede. Se ela corrigir algo, mande o resumo de novo já corrigido.
+7. Se as instruções do dono não levam a um pedido (por exemplo, só tirar dúvidas, captar o contato ou chamar uma pessoa), siga o que ele escreveu e não mande resumo.
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+`;
+
+type GuardMode = 'entrega' | 'link' | 'orcamento' | 'livre' | undefined;
+
+/** Qual roteiro de fechamento vale para o modo de venda. */
+export function closingGuardFor(saleMode: GuardMode): string {
+    if (saleMode === 'livre') return OWN_WAY_CLOSING_GUARD;
+    if (saleMode === 'link') return LINK_CLOSING_GUARD;
+    if (saleMode === 'orcamento') return QUOTE_CLOSING_GUARD;
+    return ORDER_CLOSING_GUARD;
+}
+
+/** Regras de conduta. Em "Do meu jeito", o que o dono escreveu nas instruções também é fato. */
+export function conductGuardFor(saleMode: GuardMode): string {
+    if (saleMode !== 'livre') return CONDUCT_GUARD;
+    return CONDUCT_GUARD
+        .replace('na FICHA OFICIAL DO PRODUTO ou no manual da campanha.', 'nas instruções do dono, na FICHA OFICIAL DO PRODUTO ou no manual da campanha.')
+        .replace('Só fale do que estiver escrito na ficha ou no manual.', 'Só fale do que estiver escrito nas instruções do dono, na ficha ou no manual.')
+        .replace('- PAGAMENTO NA ENTREGA: explique a forma de pagamento exatamente como está na ficha/manual.', '- PAGAMENTO: explique a forma de pagamento exatamente como o dono escreveu.');
+}
+
+/**
+ * Jeito de atender para quem NÃO vende na entrega (orçamento e "Do meu jeito"): o mesmo
+ * HUMAN_SALES_GUARD, sem as regras de CEP e de "paga na entrega". Entrega e link seguem iguais.
+ */
+export function humanSalesGuardFor(saleMode: GuardMode): string {
+    if (saleMode === 'livre') {
+        return HUMAN_SALES_GUARD
+            .replace('(benefício, pagamento na entrega, prazo)', '(benefício, forma de pagamento, prazo)')
+            .split('\n')
+            .filter(l => !l.startsWith('- CEP não é dado pessoal'))
+            .map(l => {
+                if (l.startsWith('- SINAL DE COMPRA')) return '- SINAL DE COMPRA: se ela disser o que quer ("quero", "vou querer", cor, quantidade), pare de perguntar detalhes e vá para o fechamento do jeito que o dono explicou. Não pergunte de novo o que ela já escolheu.';
+                if (l.startsWith('- ADIAMENTO')) return '- ADIAMENTO ("depois eu vejo", "vou pensar"): acolha, tire a dúvida que estiver segurando e deixe a porta aberta com carinho.';
+                return l;
+            })
+            .join('\n');
+    }
     if (saleMode !== 'orcamento') return HUMAN_SALES_GUARD;
     return HUMAN_SALES_GUARD
         .replace('(benefício, pagamento na entrega, prazo)', '(o que o serviço inclui, prazo, cidades atendidas)')

@@ -15,7 +15,8 @@ import { historyForAI, isOwnerMessage, ownerActiveRecently, OWNER_PAUSE_MINUTES,
 import { buildDedupKeys, getRawText, PROTECTED_TAGS, PAUSE_TAGS, buildDateTimeContext, isOptOut, isHumanRequest, extractAdContext, findRawAdPayload, formatOriginSource, toWhatsAppFormat, splitIntoBubbles, NO_COVERAGE_TAG, stripBotMarkers } from '@/services/whatsapp/rules';
 import { HANDOFF_MESSAGES } from '@/lib/constants';
 import { ProductService } from '@/services/whatsapp/products';
-import { parseOptionList, formatBRL } from '@/services/whatsapp/product-sheet';
+import { parseOptionList, formatBRL, type SaleMode } from '@/services/whatsapp/product-sheet';
+import { resolveSaleMode, scriptAsksCep } from '@/services/whatsapp/sale-mode';
 import { notifyUser } from '@/services/push/push';
 import { messagePush, handoffPush, salePush, questionPush, quotePush } from '@/services/push/push-content';
 import { ASK_OWNER_CONTEXT, isQuoteSummary, orderMissingText, ownerCallFrom, ownerCallText, priceTalked, quoteRequestText, quoteSummaryLines, recentlyAsked, thinksOrderPlaced } from '@/services/whatsapp/ask-owner';
@@ -28,7 +29,7 @@ import { describeStep, pickFunnel, quickReplyKind } from '@/services/whatsapp/fu
 import { classifyFunnelReply, FUNNEL_NOTES } from '@/services/whatsapp/funnel-reply';
 import {
     normalizeOrderData, missingOrderFields, claimsOrderConfirmed, addressMismatchWarning, detectPromo,
-    formatSaleNotification, formatOrderMismatchAlert, formatChangeRequestAlert, ORDER_SUMMARY_MARKER,
+    formatSaleNotification, formatOrderMismatchAlert, formatChangeRequestAlert, ORDER_SUMMARY_MARKER, summaryPayment, isFullSummary,
     isOrderSummary, confirmationState, orderGateContext, buyerContext, isChangeRequest, summaryProblems,
     summaryRetryInstruction, missingDataQuestion, lastOrderSummary, summaryFacts, variationComplete,
     FALSE_CONFIRMATION_INSTRUCTION, type OrderGateResult, type ConfirmationState,
@@ -510,7 +511,7 @@ async function handleWebhookLogic(body: any, correlationId: string, isRetry: boo
 
         let sheetProductId: string | null = null;
         // Venda por link (Kiwify, Hotmart...): sem CEP, endereço nem resumo; a IA manda o link da ficha.
-        let saleMode: 'entrega' | 'link' | 'orcamento' = 'entrega';
+        let saleMode: SaleMode = 'entrega';
         let productCheckoutLinks: string[] = [];
         if (campaignId) {
             const { data: campData } = await supabase.from('campaigns').select('system_prompt').eq('id', campaignId).maybeSingle();
@@ -526,6 +527,10 @@ async function handleWebhookLogic(body: any, correlationId: string, isRetry: boo
                 console.log(`[PRODUCT_SHEET] [${correlationIdFinal}] Ficha ${productId} aplicada (campanha ${campaignId}).`);
             }
         }
+        // Sem ficha de produto, vale a resposta da conta em "Como você vende?".
+        saleMode = resolveSaleMode({ productId: sheetProductId, saleMode }, profile.business_type);
+        // "Do meu jeito": o dono escreveu como vende; o sistema não impõe CEP, cidades nem "paga na entrega".
+        const ownWay = saleMode === 'livre';
 
         let funnelStatus: string = contact.funnel_status || 'INATIVO';
         const isFunnelActive = contact.is_funnel_active ?? false;
@@ -824,9 +829,11 @@ async function handleWebhookLogic(body: any, correlationId: string, isRetry: boo
         const wasBuyerAtStart = await OrderService.hasPending(contact.id);
         // Pedido já enviado para a entrega (Logzz): a Camila recebe os dados da entrega
         // e, depois da resposta, avisa o dono ou chama uma pessoa quando precisa.
-        const deliveryOrder = wasBuyerAtStart ? null : await findDeliveryOrder(supabase, profile.id, contact.id);
+        const sentOrder = wasBuyerAtStart ? null : await findDeliveryOrder(supabase, profile.id, contact.id);
+        // Pedido "do jeito do dono" já enviado não é entrega da Logzz: sem transportadora nem "paga na entrega".
+        const deliveryOrder = sentOrder?.sale_type === 'livre' ? null : sentOrder;
         // Último pedido fora da entrega (a lançar, entregue, cancelado, venda por link): a IA sabe a situação dele.
-        const recentOrder = deliveryOrder ? null : await findRecentOrder(supabase, profile.id, contact.id);
+        const recentOrder = deliveryOrder ? null : sentOrder ?? await findRecentOrder(supabase, profile.id, contact.id);
 
         // Ficha: cidades atendidas, tamanhos/cores obrigatórios e preços (para detectar promoção).
         let productInfo: { delivery_cities: string | null; sizes: string | null; colors: string | null; regular_price: number | string | null; promo_price: number | string | null } | null = null;
@@ -838,7 +845,10 @@ async function handleWebhookLogic(body: any, correlationId: string, isRetry: boo
             productInfo = prodRow ?? null;
         }
         const productOptions = { sizes: parseOptionList(productInfo?.sizes), colors: parseOptionList(productInfo?.colors) };
-        const coverageList = parseCoverageList(productInfo?.delivery_cities ?? null);
+        // Cidades da Logzz só valem na venda paga na entrega.
+        const coverageList = parseCoverageList(ownWay ? null : productInfo?.delivery_cities ?? null);
+        // Ajuda com CEP (Correios): na entrega sempre; "Do meu jeito" só se o dono cita CEP no que escreveu.
+        const usesCep = saleMode === 'entrega' || (ownWay && scriptAsksCep(aiConfig.system_prompt, campaignPrompt));
         let cepCovered = false;
         const recentCep = [...formattedHistory].reverse()
             .filter(m => m.role === 'user')
@@ -850,7 +860,7 @@ async function handleWebhookLogic(body: any, correlationId: string, isRetry: boo
         // procura nos Correios e guarda o CEP achado na cliente. Nunca trava o atendimento.
         let cepToCheck = recentCep;
         let spokenCep: string | null = null;
-        if (!recentCep && !wasBuyerAtStart && saleMode === 'entrega') {
+        if (!recentCep && !wasBuyerAtStart && usesCep) {
             const stored = storedLookupValid(contact.address_lookup);
             if (stored && !mentionsAddress(textMessage)) {
                 cepToCheck = stored.cep.replace(/\D/g, '');
@@ -896,12 +906,12 @@ async function handleWebhookLogic(body: any, correlationId: string, isRetry: boo
         }
 
         // Quem já tem pedido registrado não precisa conferir o endereço de novo.
-        if (cepToCheck && !wasBuyerAtStart && saleMode === 'entrega') {
+        if (cepToCheck && !wasBuyerAtStart && usesCep) {
             try {
                 const lookup = await lookupCep(cepToCheck);
                 const covered = lookup.status === 'ok' ? isCovered(coverageList, lookup.address.city, lookup.address.uf) : null;
                 cepCovered = lookup.status === 'ok' && covered !== false;
-                const cepContext = buildCepContext(lookup, covered, coverageList);
+                const cepContext = buildCepContext(lookup, covered, coverageList, { ownWay });
                 if (cepContext) customLeadContext += `\n${cepContext}`;
                 console.log(`[CEP_CHECK] [${correlationId}] status=${lookup.status}${lookup.status === 'ok' ? ` cidade=${lookup.address.city}/${lookup.address.uf}` : ''} entrega=${covered === null ? 'sem restrição' : covered ? 'sim' : 'NÃO'}`);
 
@@ -922,7 +932,7 @@ async function handleWebhookLogic(body: any, correlationId: string, isRetry: boo
         }
 
         // Fechamento: com o CEP atendido, tamanho e cor vêm antes do nome e do endereço.
-        if (cepCovered && !wasBuyerAtStart && (productOptions.sizes.length || productOptions.colors.length)) {
+        if (cepCovered && saleMode === 'entrega' && !wasBuyerAtStart && (productOptions.sizes.length || productOptions.colors.length)) {
             const choices = [
                 productOptions.sizes.length ? `o tamanho (${productOptions.sizes.join(', ')})` : null,
                 productOptions.colors.length ? `a cor (${productOptions.colors.join(', ')})` : null,
@@ -942,12 +952,12 @@ async function handleWebhookLogic(body: any, correlationId: string, isRetry: boo
             let tagged = false;
             let savedId: string | null = null;
             try {
-                const order = normalizeOrderData(await AIService.extractOrderData(formattedHistory, profile.openai_api_key));
+                const order = normalizeOrderData(await AIService.extractOrderData(formattedHistory, profile.openai_api_key, { ownWay }));
                 if (!order) return { status: 'error', reason: 'não consegui ler os dados do pedido na conversa' };
                 order.cliente_confirmou = true; // o "sim" já foi conferido por regra fixa
 
                 // O resumo que a cliente confirmou vale mais que a leitura da IA (tamanho, cor e valor).
-                const summary = lastOrderSummary(formattedHistory);
+                const summary = lastOrderSummary(formattedHistory, ownWay ? isFullSummary : isOrderSummary);
                 if (summary) {
                     const facts = summaryFacts(summary, productOptions);
                     if (facts.variation && !variationComplete(order.variacao, productOptions)) order.variacao = facts.variation;
@@ -976,7 +986,7 @@ async function handleWebhookLogic(body: any, correlationId: string, isRetry: boo
                         }
                     }
                 }
-                const missing = [...new Set([...missingOrderFields(order, productOptions), ...cepIssues])];
+                const missing = [...new Set([...missingOrderFields(order, productOptions, { ownWay }), ...cepIssues])];
                 if (missing.length) {
                     console.log(`[ORDER_GATE] [${correlationId}] Ainda não é venda | gatilho=${trigger} | faltando=${missing.join(', ')}`);
                     return { status: 'missing', order, missing };
@@ -1011,6 +1021,7 @@ async function handleWebhookLogic(body: any, correlationId: string, isRetry: boo
                     customerPhone: phone,
                     order,
                     usedPromo,
+                    saleType: ownWay ? 'livre' : undefined,
                 });
                 if (!saved) throw new Error('erro ao gravar o pedido no banco');
                 savedId = saved.id;
@@ -1031,9 +1042,9 @@ async function handleWebhookLogic(body: any, correlationId: string, isRetry: boo
                     void notifyUser(profile.id, 'sale', salePush(saved.id, order.nome, [order.produto, order.variacao].filter(Boolean).join(' — ') || null, formatBRL(order.valor_total) || null));
                     try {
                         if (profile.sale_notifications_enabled && profile.notification_whatsapp) {
-                            let text = formatSaleNotification(order, phone, usedPromo, ORDERS_PAGE_URL);
+                            let text = formatSaleNotification(order, phone, usedPromo, ORDERS_PAGE_URL, { ownWay, payment: summaryPayment(summary) });
                             if (spokenCep && (order.cep || '').replace(/\D/g, '') === spokenCep) {
-                                text += '\n\n📍 *CEP achado pelo endereço que a cliente falou* (ela não sabia o CEP). Confira o endereço antes de lançar na Logzz.';
+                                text += `\n\n📍 *CEP achado pelo endereço que a cliente falou* (ela não sabia o CEP). Confira o endereço antes de ${ownWay ? 'enviar' : 'lançar na Logzz'}.`;
                             }
                             const sent = await NotificationService.sendSaleNotification(alertChannel, text, profile.notification_whatsapp);
                             await OrderService.setNotificationStatus(saved.id, sent ? 'enviado' : 'falhou');
@@ -1062,25 +1073,25 @@ async function handleWebhookLogic(body: any, correlationId: string, isRetry: boo
         let gate: OrderGateResult | null = null;
         const changeRequested = wasBuyerAtStart && isChangeRequest(textMessage);
         if (wasBuyerAtStart) {
-            customLeadContext += `\n${buyerContext(formattedHistory, changeRequested)}`;
+            customLeadContext += `\n${buyerContext(formattedHistory, changeRequested, { ownWay })}`;
         } else {
             // Venda por link não tem resumo nem "sim" ao resumo: a plataforma de pagamento confirma.
-            if (saleMode === 'entrega') {
-                confirmState = confirmationState(formattedHistory);
+            if (saleMode === 'entrega' || ownWay) {
+                confirmState = confirmationState(formattedHistory, { ownWay });
                 if (confirmState === 'confirmed') {
                     gate = await runOrderGate('sim-da-cliente');
                     console.log(`[ORDER_GATE] [${correlationId}] Cliente disse sim ao resumo | resultado=${gate.status}`);
                 } else if (confirmState === 'not_confirmed') {
                     console.log(`[ORDER_GATE] [${correlationId}] Resumo aberto, mas a mensagem não é um "sim" claro: pedido ainda não registrado.`);
                 }
-                const gateContext = orderGateContext(confirmState, gate);
+                const gateContext = orderGateContext(confirmState, gate, { ownWay });
                 if (gateContext) customLeadContext += `\n${gateContext}`;
             }
             if (deliveryOrder) customLeadContext += `\n${deliveryChatContext(deliveryOrder)}`;
         }
         if (recentOrder) customLeadContext += `\n${recentOrderContext(recentOrder)}`;
         // Cliente com pedido na entrega (ou já entregue/pago) falando dele: "pedido confirmado" é verdade, não é erro.
-        const deliveryTopic = (!!deliveryOrder || (!!recentOrder && ['entregue', 'pago'].includes(recentOrder.status))) && confirmState === 'none';
+        const deliveryTopic = (!!sentOrder || (!!recentOrder && ['entregue', 'pago'].includes(recentOrder.status))) && confirmState === 'none';
 
         // A IA chama o dono quando não sabe responder (conversa de venda; a de entrega tem regras próprias).
         // Ligado por padrão; o dono desliga em "Vigia e avisos". Erro ao ler a configuração = desligado.
@@ -1146,7 +1157,7 @@ async function handleWebhookLogic(body: any, correlationId: string, isRetry: boo
         // insistir, sai uma pergunta pronta pedindo o que falta.
         const orderRegistered = wasBuyerAtStart || (gate !== null && gate.status !== 'missing' && gate.status !== 'blocked');
         const checkReply = (text: string) => ({
-            problems: !orderRegistered && isOrderSummary(text)
+            problems: !orderRegistered && (ownWay ? isFullSummary(text) : isOrderSummary(text))
                 ? summaryProblems(text, { ...productOptions, history: formattedHistory })
                 : [],
             falseConfirm: !orderRegistered && !deliveryTopic && claimsOrderConfirmed(text),
@@ -1447,7 +1458,7 @@ async function handleWebhookLogic(body: any, correlationId: string, isRetry: boo
 
         // A cliente fala como quem já comprou ("tô aguardando", "quando chega?"), mas não tem
         // pedido no CRM (caso Michele, 14/12): o dono é avisado. Mesmo interruptor do aviso acima.
-        if (!deliveryOrder && askOwnerOn && !wasBuyerAtStart && saleMode === 'entrega'
+        if (!deliveryOrder && askOwnerOn && !wasBuyerAtStart && (saleMode === 'entrega' || ownWay)
             && thinksOrderPlaced(textMessage) && priceTalked(formattedHistory)) {
             try {
                 const { data: anyOrder } = await supabase.from('orders').select('id')
@@ -1669,7 +1680,7 @@ async function handleWebhookLogic(body: any, correlationId: string, isRetry: boo
                     const noted = await OrderService.appendNoteToPending(contact.id, `✏️ Depois de confirmar, a cliente pediu: "${textMessage.slice(0, 200)}"`);
                     console.log(`[ORDER_CHANGE] [${correlationId}] Cliente que já comprou pediu mudança | anotado no pedido=${noted}`);
                     if (profile.sale_notifications_enabled && profile.notification_whatsapp) {
-                        const alertText = formatChangeRequestAlert(phone, contact.name || null, textMessage, chatPageUrl(contact.id));
+                        const alertText = formatChangeRequestAlert(phone, contact.name || null, textMessage, chatPageUrl(contact.id), { ownWay });
                         await NotificationService.sendSaleNotification(alertChannel, alertText, profile.notification_whatsapp, 'Alerta de mudança no pedido');
                     }
                 }

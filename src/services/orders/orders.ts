@@ -23,6 +23,8 @@ interface CreateOrderInput {
     customerPhone: string;
     order: OrderData;
     usedPromo: boolean;
+    /** Só em "Do meu jeito" ('livre'). Vazio = o padrão da tabela ('entrega'). */
+    saleType?: 'livre';
 }
 
 export class OrderService {
@@ -58,6 +60,7 @@ export class OrderService {
             delivery_preference: o.preferencia_entrega,
             notes: o.observacoes,
             raw_data: o,
+            ...(input.saleType ? { sale_type: input.saleType } : {}),
         }).select('id').single();
 
         if (!error && data) return { id: data.id, duplicated: false };

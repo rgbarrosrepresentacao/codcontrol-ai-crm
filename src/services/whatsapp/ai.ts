@@ -1,4 +1,5 @@
-import { LANGUAGE_GUARD, CONDUCT_GUARD, ORDER_CLOSING_GUARD, LINK_CLOSING_GUARD, QUOTE_CLOSING_GUARD, humanSalesGuardFor } from '@/lib/constants';
+import { LANGUAGE_GUARD, closingGuardFor, conductGuardFor, humanSalesGuardFor } from '@/lib/constants';
+import type { SaleMode } from '@/services/whatsapp/product-sheet';
 import { sanitizeClassifierTag } from '@/services/whatsapp/rules';
 import { chatCompletion } from '@/lib/openai-chat';
 
@@ -27,14 +28,14 @@ export class AIService {
     /**
      * Extrai dados de pedido da conversa
      */
-    static async extractOrderData(messages: any[], openaiKey: string): Promise<any> {
+    static async extractOrderData(messages: any[], openaiKey: string, options: { ownWay?: boolean } = {}): Promise<any> {
         try {
             const conversationText = messages.map(m => `${m.role === 'assistant' ? 'IA' : 'Cliente'}: ${m.content}`).join('\n');
             const response = await chatCompletion(openaiKey, {
                 messages: [
                         {
                             role: 'system',
-                            content: `Você é um extrator de dados de pedidos (venda com pagamento na entrega). Leia a conversa e preencha o formulário.
+                            content: `Você é um extrator de dados de pedidos (${options.ownWay ? 'venda do jeito do dono da loja' : 'venda com pagamento na entrega'}). Leia a conversa e preencha o formulário.
                             Retorne APENAS um JSON com estas chaves (use null quando o dado não aparecer; nunca invente):
                             nome, cpf, cep, rua, numero, complemento, bairro, cidade, estado, ponto_referencia,
                             produto, variacao (tamanho e/ou cor escolhidos, ex: "M, Preto"), quantidade (número inteiro, padrão 1),
@@ -45,7 +46,7 @@ export class AIService {
                             REGRAS:
                             - Os dados do último "Resumo do pedido" que o cliente confirmou são os definitivos. O que faltar nele, pegue da conversa.
                             - Se o cliente corrigiu algum dado, use o valor corrigido mais recente (ex: se mandou vários CEPs, vale o último que a IA aceitou).
-                            - Deduza o estado (ex: SP) pela cidade se necessário.`
+                            - Deduza o estado (ex: SP) pela cidade se necessário.${options.ownWay ? '\n                            - Em observacoes, anote os outros dados do resumo confirmado que não têm campo próprio (ex: "Nome no bordado: Ana"). Não repita ali pagamento, endereço, produto nem valor.' : ''}`
                         },
                         { role: 'user', content: `Extraia os dados desta conversa:\n\n${conversationText}` }
                     ],
@@ -173,7 +174,7 @@ Retorne APENAS um JSON com: rua, numero, bairro, cidade, uf.
         funnelContext: string = '',
         catalogueContext: string = '',
         leadIntelligence: any = null,
-        options: { saleMode?: 'entrega' | 'link' | 'orcamento' } = {}
+        options: { saleMode?: SaleMode } = {}
     ): Promise<string | null> {
         try {
             // Prepara o contexto do funil se existir
@@ -196,26 +197,33 @@ Retorne APENAS um JSON com: rua, numero, bairro, cidade, uf.
             console.log('[LANGUAGE_GUARD] Idioma aplicado: pt-BR | Prompt: generateResponse');
             // Identidade isolada por produto: com manual de campanha ativo, nome da
             // atendente e da loja vêm SÓ do manual/ficha (nunca de outro negócio).
+            // "Do meu jeito": o que o dono escreveu nas instruções é o roteiro da venda.
+            const ownWay = options.saleMode === 'livre';
             const identity = campaignPrompt
                 ? `Você é a atendente virtual desta loja no WhatsApp.
 IDENTIDADE: use o nome da atendente, o nome da loja e o produto definidos no MANUAL DA CAMPANHA e na FICHA abaixo. Se o manual não der um nome para você, apresente-se apenas como "assistente virtual da loja". Nunca cite nome de atendente, empresa ou produto que não esteja no manual ou na ficha.`
-                : `Você é ${aiConfig.bot_name}.`;
+                : ownWay
+                    ? `Você é a atendente virtual desta loja no WhatsApp. Se as INSTRUÇÕES DO DONO derem um nome para você, use esse nome; se não derem, o seu nome é ${aiConfig.bot_name}.`
+                    : `Você é ${aiConfig.bot_name}.`;
+            const rulesTitle = ownWay
+                ? `INSTRUÇÕES DO DONO (é o seu roteiro de venda: siga à risca${campaignPrompt ? '; se o manual ou a ficha deste produto disserem diferente, vale o deste produto, e os nomes de atendente/loja daqui NÃO valem' : ''})`
+                : `REGRAS GERAIS E CONDUTA${campaignPrompt ? ' (valem só no que não contradizer o manual da campanha e a ficha; nomes de atendente/loja daqui NÃO valem)' : ''}`;
             const systemContent = `
 ${identity}
 
 ${LANGUAGE_GUARD}
 
-${CONDUCT_GUARD}
+${conductGuardFor(options.saleMode)}
 
 ${humanSalesGuardFor(options.saleMode)}
 
-${options.saleMode === 'link' ? LINK_CLOSING_GUARD : options.saleMode === 'orcamento' ? QUOTE_CLOSING_GUARD : ORDER_CLOSING_GUARD}
+${closingGuardFor(options.saleMode)}
 
 - Mantenha o tom de voz e a personalidade definidos abaixo.
 
 ${catalogueContext ? `PRODUTOS QUE VOCÊ REPRESENTA (CATÁLOGO):\n${catalogueContext}\n` : ''}
 
-REGRAS GERAIS E CONDUTA${campaignPrompt ? ' (valem só no que não contradizer o manual da campanha e a ficha; nomes de atendente/loja daqui NÃO valem)' : ''}:
+${rulesTitle}:
 ${aiConfig.system_prompt || ''}
 
 FORMATAÇÃO DO WHATSAPP: negrito é com UM asterisco (*assim*), nunca **assim**. Não use títulos com #, nem tabelas, nem links em formato [texto](link).
@@ -243,13 +251,13 @@ QUANDO o cliente pedir para VER uma imagem, foto, vídeo ou resultado, você DEV
 ` : ''}
 
 CONTEXTO DA CAMPANHA E PRODUTO (MANUAL DE VENDAS ATIVO):
-${campaignPrompt || 'Nenhuma campanha específica ativa no momento. Siga as regras gerais de atendimento.'}
+${campaignPrompt || (ownWay ? 'Nenhuma campanha específica ativa no momento. Siga as INSTRUÇÕES DO DONO.' : 'Nenhuma campanha específica ativa no momento. Siga as regras gerais de atendimento.')}
 
 INSTRUÇÃO DE VENDA DO PRODUTO ATUAL (PRIORIDADE MÁXIMA):
 ${leadContext}
 - Responda de forma natural, humana e empática.
 - Use emojis de forma moderada e estratégica.
-- ANTI-ALUCINAÇÃO: Se o cliente perguntar algo sobre preço ou características que não estejam na ficha ou nos manuais acima, diga com sinceridade que essa informação você não tem aqui agora (nunca diga que vai verificar e voltar depois). NUNCA invente informações.
+- ANTI-ALUCINAÇÃO: Se o cliente perguntar algo sobre preço ou características que não estejam ${ownWay ? 'nas instruções do dono, ' : ''}na ficha ou nos manuais acima, diga com sinceridade que essa informação você não tem aqui agora (nunca diga que vai verificar e voltar depois). NUNCA invente informações.
 - RIGIDEZ DE IDIOMA: Não mude de idioma em hipótese alguma.
 - FOCO EM CONVERSÃO: Use os dados do manual ativo para direcionar o cliente ao fechamento da venda.
 `.trim();

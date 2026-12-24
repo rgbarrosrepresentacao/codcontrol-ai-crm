@@ -51,6 +51,7 @@ export default async function DashboardPage() {
     // "Como você vende?": vazio = ainda não respondeu (erro ao ler = não mostra a pergunta).
     const businessType: string | null = bizRes.error ? 'entrega' : (bizRes.data?.business_type ?? null)
     const usesDelivery = businessType === null || businessType === 'entrega'
+    const ownWay = businessType === 'livre'
 
     // ─── Vendas ───────────────────────────────────────────────────────────────
     const sales = salesSummary((ordersRes.data || []) as DashOrder[], now)
@@ -154,10 +155,10 @@ export default async function DashboardPage() {
                         value={conversion === null ? '—' : `${conversion}%`} icon={Percent}
                         tone="violet"
                         description={`${sales.todayCount} de ${tConvs} conversas · ontem ${yConversion === null ? '—' : `${yConversion}%`}`} />
-                    {usesDelivery
-                        ? <MetricCard label="A lançar na Logzz" value={toLaunch} icon={Truck}
+                    {usesDelivery || ownWay
+                        ? <MetricCard label={ownWay ? 'A enviar' : 'A lançar na Logzz'} value={toLaunch} icon={Truck}
                             tone={toLaunch > 0 ? 'amber' : 'slate'}
-                            description={toLaunch > 0 ? 'Clique para lançar' : 'Tudo lançado'} href="/dashboard/pedidos" />
+                            description={toLaunch > 0 ? (ownWay ? 'Clique para ver' : 'Clique para lançar') : (ownWay ? 'Tudo enviado' : 'Tudo lançado')} href="/dashboard/pedidos" />
                         : <MetricCard label="Conversas em aberto" value={openConversations} icon={MessageCircle}
                             tone={openConversations > 0 ? 'amber' : 'slate'}
                             description="Clique para ver as conversas" href="/dashboard/chat" />}

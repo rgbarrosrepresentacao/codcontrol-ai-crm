@@ -63,7 +63,7 @@ const CEP_RE = /(^|\D)\d{5}-?\d{3}(\D|$)/;
  * → o próximo passo é o CEP (cor, modelo e quantidade ficam para depois).
  */
 export function salesStageHint(p: { rows: HistoryRow[]; hasCep: boolean; saleMode: string | null | undefined; isBuyer: boolean }): string | null {
-    if (p.isBuyer || p.saleMode === 'link' || p.saleMode === 'orcamento' || p.hasCep) return null;
+    if (p.isBuyer || p.saleMode === 'link' || p.saleMode === 'orcamento' || p.saleMode === 'livre' || p.hasCep) return null;
     const priceShown = p.rows.some(r => r.from_me && PRICE_RE.test(r.content || ''));
     if (!priceShown) return null;
     if (p.rows.some(r => !r.from_me && CEP_RE.test(r.content || ''))) return null;

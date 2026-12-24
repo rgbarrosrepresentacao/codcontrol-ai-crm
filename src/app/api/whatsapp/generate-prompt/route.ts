@@ -15,7 +15,13 @@ export async function POST(req: NextRequest) {
         }
 
         const body = await req.json()
-        const { productName, productResolves, benefits, prices, commonObjections, sellerName, tone } = body
+        const { productName, productResolves, benefits, prices, commonObjections, sellerName, tone, closing, saleMode } = body
+        const howItSells = ({
+            entrega: 'entrega com pagamento na entrega',
+            link: 'link de pagamento',
+            orcamento: 'orçamento ou atendimento (a equipe passa o preço)',
+            livre: 'do jeito do dono',
+        } as Record<string, string>)[saleMode] || 'não informado'
         
         // Buscar a chave da OpenAI do perfil do usuário
         const { data: profile } = await supabase
@@ -42,6 +48,8 @@ DADOS DA ESTRATÉGIA:
 - Objeções para Quebrar: ${commonObjections}
 - Identidade: ${sellerName}
 - Tom de Voz: ${tone}
+- Como o negócio vende: ${howItSells}
+- Como o dono fecha a venda (siga à risca): ${closing || 'não informado'}
 
 DIRETRIZES DE COMPORTAMENTO "100% HUMANO" NO WHATSAPP:
 1. BLOQUEIO DE "TESTÃO": A IA deve ser instruída a NUNCA enviar blocos gigantes de texto. No WhatsApp, as pessoas falam em frases curtas. 
@@ -52,7 +60,7 @@ DIRETRIZES DE COMPORTAMENTO "100% HUMANO" NO WHATSAPP:
    - Prova Social: Sugira que ela mencione resultados de outros clientes de forma natural.
    - Técnica da Alternativa: No fechamento, sempre dê duas opções positivas (Kit 3 ou Kit 5?).
 5. CONTORNO DE OBJEÇÕES: Use os dados de "${commonObjections}" para criar roteiros de quebra de objeção que não sejam agressivos, mas sim consultivos.
-6. FLUXO DE FECHAMENTO: Quando o cliente decidir comprar, peça os dados (Nome, CPF, Endereço, CEP) um por um ou em pequenos grupos, sempre explicando por que precisa deles (ex: "para gerar sua nota e garantir o envio hoje").
+6. FLUXO DE FECHAMENTO: Feche a venda exatamente como o dono explicou acima. Peça SOMENTE os dados que esse jeito de vender exige (nada de CPF, CEP ou endereço se não precisar), no máximo dois por mensagem, explicando por que precisa deles. Nunca invente forma de pagamento, prazo, frete ou garantia.
 7. MEMÓRIA ABSOLUTA: Instrua a IA a ler o histórico e nunca repetir perguntas que já foram respondidas.
 
 ESTRUTURA DO SYSTEM PROMPT A SER GERADO:

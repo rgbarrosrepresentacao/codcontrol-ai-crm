@@ -346,7 +346,7 @@ function waitingEvaluation(w: WaitingFacts, ctx: RunCtx): Evaluation {
 
 /* ─── Pedidos e Logzz ───────────────────────────────────────────────────────── */
 
-interface OrderFacts { toLaunchCount: number; deliveriesToday: number; ev: Evaluation }
+interface OrderFacts { toLaunchCount: number; toSendCount: number; deliveriesToday: number; ev: Evaluation }
 
 async function orderFacts(acct: Account, ctx: RunCtx): Promise<OrderFacts | null> {
     const now = ctx.now.getTime();
@@ -354,7 +354,7 @@ async function orderFacts(acct: Account, ctx: RunCtx): Promise<OrderFacts | null
     const [hook, list, toLaunch] = await Promise.all([
         db().from('logzz_webhooks').select('user_id').eq('user_id', acct.userId).maybeSingle(),
         db().from('orders')
-            .select('id, status, created_at, customer_name, product_name, total_price, delivery_date, logzz_status_at')
+            .select('id, status, created_at, customer_name, product_name, total_price, delivery_date, logzz_status_at, sale_type')
             .eq('user_id', acct.userId).in('status', ['lancar', 'lancado'])
             .gte('created_at', iso(now - 30 * 86_400_000)).limit(2000),
         db().from('orders').select('id', { count: 'exact', head: true }).eq('user_id', acct.userId).eq('status', 'lancar'),
@@ -362,7 +362,7 @@ async function orderFacts(acct: Account, ctx: RunCtx): Promise<OrderFacts | null
     if (list.error) return null;
     const orders = (list.data || []) as {
         id: string; status: string; created_at: string; customer_name: string | null; product_name: string | null;
-        total_price: number | string | null; delivery_date: string | null; logzz_status_at: string | null;
+        total_price: number | string | null; delivery_date: string | null; logzz_status_at: string | null; sale_type: string | null;
     }[];
     const ev = emptyEvaluation();
     ev.evaluated.add(keyOf('pedido_para_lancar', '*'));
@@ -372,10 +372,11 @@ async function orderFacts(acct: Account, ctx: RunCtx): Promise<OrderFacts | null
     for (const o of orders) {
         const who = `${clip(o.customer_name, 30) || 'Cliente'} — ${clip(o.product_name, 30) || 'pedido'}`;
         const age = now - Date.parse(o.created_at);
-        if (usesLogzz && o.status === 'lancar' && age >= 2 * 3_600_000 && age <= 7 * 86_400_000) {
+        const logzzOrder = usesLogzz && o.sale_type !== 'livre';
+        if (logzzOrder && o.status === 'lancar' && age >= 2 * 3_600_000 && age <= 7 * 86_400_000) {
             ev.problems.push({ kind: 'pedido_para_lancar', ref: o.id, title: `${who} — ${brl(Number(o.total_price) || 0)} (${ago(o.created_at, ctx.now)})`, detail: '' });
         }
-        if (usesLogzz && o.status === 'lancado') {
+        if (logzzOrder && o.status === 'lancado') {
             const last = o.logzz_status_at || o.created_at;
             const late = o.delivery_date ? o.delivery_date <= twoDaysAgo : now - Date.parse(last) >= 5 * 86_400_000;
             if (late) {
@@ -384,8 +385,11 @@ async function orderFacts(acct: Account, ctx: RunCtx): Promise<OrderFacts | null
             }
         }
     }
+    // Pedidos "Do meu jeito" não vão para a Logzz: contam como "para enviar".
+    const toSendCount = orders.filter(o => o.status === 'lancar' && o.sale_type === 'livre').length;
     return {
-        toLaunchCount: toLaunch.count ?? orders.filter(o => o.status === 'lancar').length,
+        toLaunchCount: (toLaunch.count ?? orders.filter(o => o.status === 'lancar').length) - toSendCount,
+        toSendCount,
         deliveriesToday: orders.filter(o => o.status === 'lancado' && o.delivery_date === today).length,
         ev,
     };
@@ -784,6 +788,7 @@ async function buildSummary(acct: Account, ctx: RunCtx, facts: Facts): Promise<S
         canceled: distinct('cancelado'),
         deliveriesToday: facts.orders?.deliveriesToday ?? 0,
         toLaunch: facts.orders?.toLaunchCount ?? 0,
+        toSend: facts.orders?.toSendCount ?? 0,
         waitingForYou: facts.waiting?.waitingForYou ?? 0,
         aiMissed: facts.waiting?.aiMissed.length ?? 0,
         adsWithoutOrders: facts.adsList ?? [],

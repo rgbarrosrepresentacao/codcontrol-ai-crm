@@ -7,7 +7,7 @@
  */
 import { z } from 'zod';
 import { getSupabaseAdmin } from '@/lib/supabase-admin';
-import { CONDUCT_GUARD, HUMAN_SALES_GUARD, ORDER_CLOSING_GUARD } from '@/lib/constants';
+import { closingGuardFor, conductGuardFor, humanSalesGuardFor } from '@/lib/constants';
 import { formatProductSheet, isSheetActive, formatBRL, type Product } from '@/services/whatsapp/product-sheet';
 import { ToolInputError, type McpTool } from './protocol';
 import { McpConnectionService } from './connections';
@@ -57,8 +57,8 @@ export const saveProductSchema = z.object({
         link: z.string().url().max(500).regex(/^https:\/\//, 'o link precisa começar com https://').nullable().optional(),
     })).max(10).optional()
         .describe('Kits/ofertas, ex.: [{"label": "2 unidades", "price": 249.9}]. Na venda por link, cada oferta pode ter "link" (link de pagamento dela). Lista vazia apaga.'),
-    sale_mode: z.enum(['entrega', 'link', 'orcamento']).optional().describe('Como o produto é vendido: "entrega" = paga na entrega (a IA pega CEP, endereço e faz o resumo); "link" = a IA manda o link de pagamento (Kiwify, Hotmart...); "orcamento" = serviço ou orçamento (gráfica, clínica, loja física...): a IA tira dúvidas, pergunta o que a equipe precisa e avisa o dono para mandar o preço.'),
-    quote_questions: z.string().max(1000).nullable().optional().describe('Só no modo "orcamento": o que a IA pergunta antes de passar o pedido de orçamento (ex.: "qual produto, quantidade, tamanho e se já tem a arte"). null apaga.'),
+    sale_mode: z.enum(['entrega', 'link', 'orcamento', 'livre']).optional().describe('Como o produto é vendido: "entrega" = paga na entrega (a IA pega CEP, endereço e faz o resumo); "link" = a IA manda o link de pagamento (Kiwify, Hotmart...); "orcamento" = serviço ou orçamento (gráfica, clínica, loja física...): a IA tira dúvidas, pergunta o que a equipe precisa e avisa o dono para mandar o preço; "livre" = do jeito do dono (Correios, paga depois, retirada...): a IA segue as instruções e a ficha, faz o resumo e o pedido aparece em Pedidos.'),
+    quote_questions: z.string().max(1000).nullable().optional().describe('Modo "orcamento": o que a IA pergunta antes de passar o pedido de orçamento (ex.: "qual produto, quantidade, tamanho e se já tem a arte"). Modo "livre": o que pedir para fechar o pedido (ex.: "nome, endereço com CEP e CPF"). null apaga.'),
     checkout_url: z.string().url().max(500).regex(/^https:\/\//, 'o link precisa começar com https://').nullable().optional().describe('Venda por link: link de pagamento geral do produto. null apaga.'),
     sizes: optText(300, 'Tamanhos separados por vírgula (ex.: "P, M, G, GG"). Vazio = produto sem tamanho.'),
     colors: optText(300, 'Cores separadas por vírgula (ex.: "Preto, Nude"). Vazio = produto sem cor.'),
@@ -161,8 +161,15 @@ const verRegras: McpTool = {
     description: 'Mostra como a IA monta cada resposta e as regras fixas que valem sempre (verdade comercial, jeito de atender, fechamento do pedido). Leia antes de escrever ou mudar um manual de campanha, para não repetir nem contradizer essas regras.',
     inputSchema: toInputSchema(emptySchema),
     readOnly: true,
-    async run(args) {
+    async run(args, ctx) {
         parseArgs(emptySchema, args);
+        // "Do meu jeito" tem outro roteiro de fechamento; os demais veem as regras de sempre.
+        let accountType: string | null = null;
+        try {
+            const { data } = await db().from('profiles').select('business_type').eq('id', ctx.userId).maybeSingle();
+            accountType = (data as { business_type?: string | null } | null)?.business_type ?? null;
+        } catch { /* sem o perfil, mostra as regras padrão */ }
+        const mode = accountType === 'livre' ? 'livre' : 'entrega';
         return [
             'COMO A IA MONTA CADA RESPOSTA (de cima para baixo, a de cima manda mais):',
             '1. Regras fixas do sistema (abaixo). Valem sempre, para todos os produtos.',
@@ -174,13 +181,15 @@ const verRegras: McpTool = {
             'DICAS PARA UM BOM MANUAL:',
             '- Não repita preço, prazo, cidades ou garantia no manual: escreva na ficha. Assim, quando mudar, muda num lugar só.',
             '- Cada parágrafo da primeira mensagem vira um balão no WhatsApp. Prefira 2 ou 3 parágrafos curtos.',
-            '- O sistema já cuida do fechamento (CEP, tamanho/cor, nome, endereço, resumo e confirmação). O manual não precisa de roteiro de fechamento.',
+            mode === 'livre'
+                ? '- Esta conta vende "Do meu jeito": escreva nas instruções (ou no manual) como entrega, como o cliente paga, o que pedir para fechar e quando pedir. O sistema cuida do resumo e da confirmação.'
+                : '- O sistema já cuida do fechamento (CEP, tamanho/cor, nome, endereço, resumo e confirmação). O manual não precisa de roteiro de fechamento.',
             '- Nunca invente depoimentos, números de clientes, escassez ou prazos de promoção.',
             '',
             'REGRAS FIXAS DO SISTEMA:',
-            CONDUCT_GUARD.trim(),
-            HUMAN_SALES_GUARD.trim(),
-            ORDER_CLOSING_GUARD.trim(),
+            conductGuardFor(mode).trim(),
+            humanSalesGuardFor(mode).trim(),
+            closingGuardFor(mode).trim(),
         ].join('\n');
     },
 };
