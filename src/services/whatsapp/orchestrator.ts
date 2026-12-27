@@ -20,7 +20,7 @@ import { resolveSaleMode, scriptAsksCep } from '@/services/whatsapp/sale-mode';
 import { notifyUser } from '@/services/push/push';
 import { messagePush, handoffPush, salePush, questionPush, quotePush } from '@/services/push/push-content';
 import { ASK_OWNER_CONTEXT, isQuoteSummary, orderMissingText, ownerCallFrom, ownerCallText, priceTalked, quoteRequestText, quoteSummaryLines, recentlyAsked, thinksOrderPlaced } from '@/services/whatsapp/ask-owner';
-import { parseCoverageList, isCovered, extractCep, buildCepContext, hasCoverageRestriction } from '@/services/logistics/coverage';
+import { parseCoverageList, isCovered, extractCep, buildCepContext, hasCoverageRestriction, streetAlreadyAsked } from '@/services/logistics/coverage';
 import { lookupCep, searchCepByAddress } from '@/services/logistics/cep';
 import { isSocioMessage, handleSocioMessage } from '@/services/socio/socio';
 import { mentionsAddress, pickCep, shouldLookupAddress, spokenAddressContext, storedLookupValid } from '@/services/logistics/spoken-address';
@@ -911,7 +911,8 @@ async function handleWebhookLogic(body: any, correlationId: string, isRetry: boo
                 const lookup = await lookupCep(cepToCheck);
                 const covered = lookup.status === 'ok' ? isCovered(coverageList, lookup.address.city, lookup.address.uf) : null;
                 cepCovered = lookup.status === 'ok' && covered !== false;
-                const cepContext = buildCepContext(lookup, covered, coverageList, { ownWay });
+                const streetAsked = lookup.status === 'ok' && streetAlreadyAsked(formattedHistory, lookup.address.street);
+                const cepContext = buildCepContext(lookup, covered, coverageList, { ownWay, streetAsked });
                 if (cepContext) customLeadContext += `\n${cepContext}`;
                 console.log(`[CEP_CHECK] [${correlationId}] status=${lookup.status}${lookup.status === 'ok' ? ` cidade=${lookup.address.city}/${lookup.address.uf}` : ''} entrega=${covered === null ? 'sem restrição' : covered ? 'sim' : 'NÃO'}`);
 

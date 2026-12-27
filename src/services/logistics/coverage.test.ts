@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { parseCoverageList, isCovered, extractCep, buildCepContext, hasCoverageRestriction, type CepLookup } from './coverage';
+import { parseCoverageList, isCovered, extractCep, buildCepContext, hasCoverageRestriction, streetAlreadyAsked, type CepLookup } from './coverage';
 import { formatProductSheet, type Product } from '@/services/whatsapp/product-sheet';
 
 describe('lista de cidades atendidas', () => {
@@ -90,6 +90,15 @@ describe('o que a IA recebe depois da consulta', () => {
         const ctx = buildCepContext(rua, true);
         expect(ctx).toContain('UMA VEZ SÓ');
         expect(ctx).toContain('já confirmou essa rua, NÃO confirme de novo');
+    });
+    it('rua que a IA já falou não é perguntada de novo (27/12: repetia em toda mensagem)', () => {
+        const rua: CepLookup = { status: 'ok', address: { cep: '01001-000', street: 'Praça da Sé', neighborhood: 'Sé', city: 'São Paulo', uf: 'SP' } };
+        const history = [{ role: 'assistant', content: 'Esse CEP é da praça da se, certo?' }, { role: 'user', content: 'quero a preta' }];
+        expect(streetAlreadyAsked(history, 'Praça da Sé')).toBe(true);
+        expect(streetAlreadyAsked([{ role: 'user', content: 'Praça da Sé' }], 'Praça da Sé')).toBe(false);
+        const ctx = buildCepContext(rua, true, undefined, { streetAsked: true });
+        expect(ctx).toContain('NÃO pergunte de novo a rua');
+        expect(ctx).not.toContain('UMA VEZ SÓ');
     });
     it('CEP que não existe: pede para conferir', () => {
         expect(buildCepContext({ status: 'invalid', cep: '99999999' }, null)).toContain('NÃO existe nos Correios');

@@ -267,7 +267,9 @@ ${leadContext}
                         { role: 'system', content: systemContent },
                         ...messages
                     ],
-                temperature: 0.6, maxTokens: 500,
+                // Pensa um pouco antes de responder: sem isso o gpt-6-luna erra conta de data e prazo.
+                // O limite cobre o raciocínio e a resposta.
+                temperature: 0.6, maxTokens: 2000, effort: 'low',
             }, 30000); // 30s timeout
 
             await AIService.handleResponseStatus(response);

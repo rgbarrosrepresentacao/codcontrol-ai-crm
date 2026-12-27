@@ -81,6 +81,11 @@ describe('opt-out e pedido de atendente (P0.7)', () => {
 });
 
 describe('buildDateTimeContext (B8)', () => {
+    it('lista os próximos 7 dias com data, ano e quantos dias faltam (27/12: errava "sábado")', () => {
+        const ctx = buildDateTimeContext(new Date('2026-12-27T15:00:00Z'));
+        expect(ctx).toContain('segunda-feira, 28/12/2026 (faltam 1 dia)');
+        expect(ctx).toContain('sábado, 02/01/2027 (faltam 6 dias)');
+    });
     it('usa o fuso de São Paulo', () => {
         // 21:00 UTC = 18:00 em São Paulo
         const ctx = buildDateTimeContext(new Date('2026-12-05T21:00:00Z'));

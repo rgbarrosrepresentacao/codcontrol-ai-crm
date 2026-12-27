@@ -106,7 +106,11 @@ export function buildDateTimeContext(now: Date = new Date()): string {
     const weekday = now.toLocaleDateString('pt-BR', { timeZone: TIMEZONE_BR, weekday: 'long' });
     const tomorrow = brDayLabel(addDays(brToday(now), 1));
     const next = brDayLabel(nextBusinessDay(now));
-    return `\n[CONTEXTO TEMPORAL]\nData/Hora Atual: ${date} ${time}\nDia da Semana: ${weekday}\nAmanhã: ${tomorrow}\nPróximo dia útil (sem sábado, domingo e feriado nacional): ${next}. Use estes dias prontos; nunca calcule dia da semana por conta própria.\n`;
+    const week = Array.from({ length: 7 }, (_, i) => {
+        const day = addDays(brToday(now), i + 1);
+        return `${brDayLabel(day)}/${day.getUTCFullYear()} (faltam ${i + 1} dia${i ? 's' : ''})`;
+    }).join('; ');
+    return `\n[CONTEXTO TEMPORAL]\nData/Hora Atual: ${date} ${time}\nDia da Semana: ${weekday}\nAmanhã: ${tomorrow}\nPróximo dia útil (sem sábado, domingo e feriado nacional): ${next}.\nPróximos 7 dias (um dia da semana que a pessoa disser é o desta lista): ${week}.\nUse estes dias prontos; nunca calcule dia da semana por conta própria.\n`;
 }
 
 // ── Dias úteis (calendário de Brasília) ─────────────────────────────────────

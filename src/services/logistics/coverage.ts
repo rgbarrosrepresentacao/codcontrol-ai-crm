@@ -27,6 +27,13 @@ export type CepLookup =
     | { status: 'invalid'; cep: string }
     | { status: 'unavailable'; cep: string };
 
+/** A IA já falou essa rua nesta conversa? (então não pergunta "é essa rua?" de novo) */
+export function streetAlreadyAsked(history: { role: string; content: string | null }[], street: string | null | undefined): boolean {
+    const s = foldText(street || '');
+    if (s.length < 4) return false;
+    return history.some(m => m.role === 'assistant' && foldText(m.content || '').includes(s));
+}
+
 export function foldText(s: string): string {
     return s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
 }
@@ -112,7 +119,7 @@ export function coverageLabel(list: CoverageList | undefined): string {
 }
 
 /** Texto que entra no contexto da IA (prioridade máxima) depois da consulta. */
-export function buildCepContext(lookup: CepLookup, covered: boolean | null, coverage?: CoverageList, options: { ownWay?: boolean } = {}): string {
+export function buildCepContext(lookup: CepLookup, covered: boolean | null, coverage?: CoverageList, options: { ownWay?: boolean; streetAsked?: boolean } = {}): string {
     if (lookup.status === 'unavailable') return '';
     if (lookup.status === 'invalid') {
         return `[CONSULTA DE CEP] O CEP ${formatCep(lookup.cep)} NÃO existe nos Correios. Peça com gentileza para a cliente conferir o CEP. Não faça o resumo do pedido com esse CEP.`;
@@ -138,6 +145,8 @@ export function buildCepContext(lookup: CepLookup, covered: boolean | null, cove
     lines.push('Use estes dados oficiais no resumo (cidade e estado; rua e bairro se vierem). Se a cliente tiver dito outra cidade ou bairro, confirme com ela qual está certo.');
     if (generic) {
         lines.push('Este é um CEP geral da cidade (sem rua): peça rua, número e bairro normalmente.');
+    } else if (options.streetAsked) {
+        lines.push(`Este CEP é de uma rua só: ${a.street}${a.neighborhood ? `, bairro ${a.neighborhood}` : ''}. Você JÁ falou essa rua para ela nesta conversa: NÃO pergunte de novo a rua, o bairro nem o CEP; considere confirmados, a não ser que ela tenha dito que é outra rua (aí explique que esse CEP é da ${a.street} e peça para conferir o CEP). Peça só o que ainda falta.`);
     } else {
         lines.push(`Este CEP é de uma rua só: ${a.street}${a.neighborhood ? `, bairro ${a.neighborhood}` : ''}. NÃO pergunte a rua nem o bairro: confirme com ela UMA VEZ SÓ ("Esse CEP é da ${a.street}, certo?") e peça só o número da casa. Se no histórico ela já confirmou essa rua, NÃO confirme de novo: siga pedindo só o que ainda falta. Se ela disser outra rua, explique com gentileza que esse CEP é da ${a.street} e peça para conferir o CEP, porque o entregador se guia por ele. Se mesmo assim ela confirmar a outra rua, siga com o endereço dela.`);
     }

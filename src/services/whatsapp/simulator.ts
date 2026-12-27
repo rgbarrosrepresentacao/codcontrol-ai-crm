@@ -13,7 +13,7 @@ import { HANDOFF_MESSAGES } from '@/lib/constants';
 import { parseOptionList, formatBRL, type SaleMode } from '@/services/whatsapp/product-sheet';
 import { scriptAsksCep } from '@/services/whatsapp/sale-mode';
 import { ASK_OWNER_CONTEXT, isQuoteSummary, ownerCallFrom, priceTalked, thinksOrderPlaced } from '@/services/whatsapp/ask-owner';
-import { parseCoverageList, isCovered, extractCep, buildCepContext, hasCoverageRestriction } from '@/services/logistics/coverage';
+import { parseCoverageList, isCovered, extractCep, buildCepContext, hasCoverageRestriction, streetAlreadyAsked } from '@/services/logistics/coverage';
 import { lookupCep, searchCepByAddress } from '@/services/logistics/cep';
 import { pickCep, shouldLookupAddress, spokenAddressContext } from '@/services/logistics/spoken-address';
 import {
@@ -137,7 +137,8 @@ export async function simulateReply(s: SimScenario, history: SimMessage[], messa
         const lookup = await lookupCep(cepToCheck);
         const covered = lookup.status === 'ok' ? isCovered(coverageList, lookup.address.city, lookup.address.uf) : null;
         cepCovered = lookup.status === 'ok' && covered !== false;
-        const cepContext = buildCepContext(lookup, covered, coverageList, { ownWay });
+        const streetAsked = lookup.status === 'ok' && streetAlreadyAsked(formattedHistory, lookup.address.street);
+        const cepContext = buildCepContext(lookup, covered, coverageList, { ownWay, streetAsked });
         if (cepContext) ctx += `\n${cepContext}`;
         if (lookup.status === 'ok') {
             notes.push({
