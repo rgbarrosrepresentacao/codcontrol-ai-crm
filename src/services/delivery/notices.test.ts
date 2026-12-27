@@ -180,7 +180,7 @@ describe('envio da fila (cron) pelo número oficial', () => {
             conversation_id: 'conversa-1', instance_id: OFFICIAL, from_me: true, ai_generated: false, message_id: 'MSG1', content: TEXT,
             payload: { source: 'delivery_notice', kind: 'agendado', via: 'gratis' },
         }));
-        expect(final(calls)).toMatchObject({ status: 'enviado', detail: 'Grátis: a cliente falou com você nas últimas 24 horas.' });
+        expect(final(calls)).toMatchObject({ status: 'enviado', detail: 'Mensagem comum: a cliente falou com você nas últimas 24 horas.' });
     });
 
     it('conversa fechada: sai pelo modelo aprovado da Meta (pago)', async () => {

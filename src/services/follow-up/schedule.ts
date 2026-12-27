@@ -93,7 +93,7 @@ export interface TouchInput {
 export function touchWaitReason(i: TouchInput): string | null {
     if (!insideAllowedHours(i.now, i.start, i.end)) return 'Fora do horário permitido.';
     if (i.isMeta && !insideMetaWindow(i.now, i.clientLastAt)) {
-        return 'Janela de 24 h da Meta fechada: o follow-up grátis acabou para esta cliente.';
+        return 'Janela de 24 h da Meta fechada: o follow-up parou para esta cliente.';
     }
     let due: number;
     if (i.touchNumber <= 1) {

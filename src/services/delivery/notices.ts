@@ -357,7 +357,7 @@ async function deliver(a: {
 }
 
 const VIA_DETAIL: Record<Via, string> = {
-    gratis: 'Grátis: a cliente falou com você nas últimas 24 horas.',
+    gratis: 'Mensagem comum: a cliente falou com você nas últimas 24 horas.',
     modelo: 'Pelo modelo da Meta (pago).',
 };
 
@@ -572,7 +572,7 @@ export async function sendTestNotice(userId: string, kind: NoticeKind): Promise<
     });
     if (out.ok) return { ok: true, via: out.via };
     if (tpl.state !== 'aprovado') {
-        return { ok: false, error: 'A Meta ainda não aprovou esta mensagem. Para testar antes, mande um "oi" do seu celular para o número oficial e clique de novo: aí o teste sai de graça.' };
+        return { ok: false, error: 'A Meta ainda não aprovou esta mensagem. Para testar antes, mande um "oi" do seu celular para o número oficial e clique de novo: aí o teste vai como mensagem comum, sem precisar do modelo.' };
     }
     return { ok: false, error: `O teste não saiu: ${out.error}`.slice(0, 200) };
 }

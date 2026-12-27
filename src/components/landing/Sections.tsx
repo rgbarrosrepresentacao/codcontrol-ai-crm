@@ -98,11 +98,11 @@ export function FeatureBento() {
                         </Tile>
                     </Reveal>
                     <Reveal delay={120}><Tile className="h-full"><TileHead icon={QrCode} title="WhatsApp do seu jeito" text="API Oficial da Meta ou conexão por QR Code. Até 3 números na mesma conta." /></Tile></Reveal>
-                    <Reveal delay={160}><Tile className="h-full"><TileHead icon={Clock} title="Follow-up automático" text="Cliente sumiu? A Camila chama de volta no tempo certo, dentro das 24 horas em que a mensagem é grátis." /></Tile></Reveal>
+                    <Reveal delay={160}><Tile className="h-full"><TileHead icon={Clock} title="Follow-up automático" text="Cliente sumiu? A Camila chama de volta no tempo certo, antes de fechar as 24 horas da conversa." /></Tile></Reveal>
 
                     <Reveal className="sm:col-span-2">
                         <Tile className="h-full">
-                            <TileHead icon={Truck} title="Avisos de entrega" text="Entrega agendada, dia da entrega e remarcação, tudo no automático com a Logzz. Sai de graça quando a cliente falou com você nas últimas 24 horas." />
+                            <TileHead icon={Truck} title="Avisos de entrega" text="Entrega agendada, dia da entrega e remarcação, tudo no automático com a Logzz. A cliente fica sabendo sem você precisar digitar." />
                             <div className="mt-6 flex flex-wrap gap-2">
                                 {['📅 Agendado para sexta', '🚚 Hoje é o dia', '🔁 Vamos remarcar?'].map(t => <span key={t} className="rounded-full bg-[var(--lp-paper)] px-3 py-1.5 text-sm font-medium">{t}</span>)}
                             </div>
@@ -279,7 +279,7 @@ const FAQ = [
     { q: 'Preciso de cartão para testar?', a: 'Não. Você cria a conta, recebe um código no WhatsApp e usa tudo por 7 dias. Só paga se quiser continuar.' },
     { q: 'Funciona com o meu número de WhatsApp?', a: 'Sim. Você pode conectar pela API Oficial da Meta ou pelo QR Code, e ter até 3 números na mesma conta.' },
     { q: 'Como pago a inteligência artificial?', a: `A Camila gasta créditos de IA conforme conversa com as clientes. No teste você ganha R$ ${AI_TRIAL_BONUS_REAIS} de presente. Depois é só recarregar dentro do CodControl, a partir de R$ ${MENOR_RECARGA}, sem configurar nada, e você vê o saldo e quanto já gastou. Se preferir, pode colar a sua própria chave da OpenAI e pagar direto a eles.` },
-    { q: 'A Meta cobra alguma coisa?', a: 'Na API Oficial, responder a cliente nas 24 horas depois que ela falou com você é grátis. Mensagens fora desse prazo usam modelos aprovados pela Meta, que ela cobra à parte, direto de você.' },
+    { q: 'A Meta cobra alguma coisa?', a: 'Na API Oficial, cada número tem 1.000 respostas grátis por mês, para clientes que falaram com você nas últimas 24 horas. Passando disso, ou para mandar mensagem depois das 24 horas, a Meta cobra por mensagem, direto de você. Conversas que começam por anúncio de clique para o WhatsApp têm um período sem cobrança. Pelo QR Code não tem cobrança da Meta.' },
     { q: 'Como funciona a conexão com o Claude?', a: 'Você cria um link em “Conectar Claude” e cola no Claude, em Configurações → Conectores. Aí é só pedir em português. Você escolhe se ele só vê, se também edita ou se tem acesso total. É preciso ter uma conta no Claude.' },
     { q: 'Serve para o meu negócio?', a: 'Serve para quem atende pelo WhatsApp: loja, gráfica, clínica, salão, prestador de serviço, produto digital e venda com pagamento na entrega. Em cada produto ou serviço você escolhe como a IA trabalha: fecha o pedido na entrega, manda o link de pagamento ou tira as dúvidas e junta o que você precisa para passar o orçamento.' },
     { q: 'Funciona com a Logzz?', a: 'Sim. Com a Logzz conectada, o status de cada pedido se atualiza sozinho e a cliente recebe os avisos de entrega automaticamente.' },

@@ -1741,7 +1741,7 @@ export default function FollowUpPage() {
                             <label className="block text-sm font-semibold text-slate-900 flex items-center gap-1.5">
                                 <Sliders className="w-4 h-4 text-slate-500" /> Máximo de lembretes
                             </label>
-                            <p className="text-xs text-muted-foreground">O 2º lembrete sai cerca de 20 h depois da última mensagem da cliente, antes de fechar as 24 h. Na API Oficial, depois de 24 h o follow-up para (só mensagens grátis).</p>
+                            <p className="text-xs text-muted-foreground">O 2º lembrete sai cerca de 20 h depois da última mensagem da cliente, antes de fechar as 24 h. Na API Oficial, depois de 24 h o follow-up para: ele nunca usa os modelos pagos. Cada lembrete conta nas 1.000 mensagens grátis do mês do número; passando disso, a Meta cobra.</p>
                             <select
                                 value={settings.max_attempts}
                                 onChange={(e) => setSettings({ ...settings, max_attempts: Number(e.target.value) })}

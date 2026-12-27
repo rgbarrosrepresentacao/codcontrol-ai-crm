@@ -143,7 +143,7 @@ export default function DeliveryNoticesCard() {
       const d = await res.json().catch(() => ({}))
       if (!res.ok) throw new Error(d.error || 'O teste não saiu.')
       toast.success(d.via === 'gratis'
-        ? 'Teste enviado para o seu WhatsApp de avisos (grátis).'
+        ? 'Teste enviado para o seu WhatsApp de avisos (mensagem comum, sem modelo pago).'
         : 'Teste enviado para o seu WhatsApp de avisos pelo modelo da Meta.')
     } catch (err) {
       toast.error(friendly(err, 'O teste não saiu.'))
@@ -197,7 +197,7 @@ export default function DeliveryNoticesCard() {
       <div className="flex gap-2 text-sm bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-lg px-3 py-2 max-w-3xl">
         <ShieldCheck className="w-4 h-4 shrink-0 mt-0.5" />
         <span>
-          <b>Para gastar menos:</b> se a cliente falou com você nas últimas 24 horas, a mensagem sai <b>de graça</b>. Senão, sai pelo modelo aprovado da Meta, que a Meta cobra (centavos por mensagem, no cartão da sua conta da Meta).
+          <b>Para gastar menos:</b> se a cliente falou com você nas últimas 24 horas, o aviso vai como <b>mensagem comum</b>, que entra nas 1.000 grátis do mês do seu número. Senão, sai pelo modelo aprovado da Meta, que ela cobra (centavos por mensagem, no cartão da sua conta da Meta).
         </span>
       </div>
 

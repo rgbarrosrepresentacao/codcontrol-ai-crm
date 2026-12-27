@@ -125,7 +125,7 @@ export function EasyConnectCard({ settings, onConnected }: { settings: EasyConne
             </div>
             <p className="text-xs text-slate-500 flex items-start gap-1.5">
                 <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 mt-0.5 shrink-0" />
-                Responder quem te chamou é grátis. Só as mensagens que você manda depois de 24 horas sem conversa são cobradas pela Meta, no cartão que você cadastra no Gerenciador do WhatsApp.
+                A Meta dá 1.000 respostas grátis por mês em cada número. Passando disso, ou para mandar mensagem depois de 24 horas sem conversa, ela cobra por mensagem, no cartão que você cadastra no Gerenciador do WhatsApp.
             </p>
         </div>
     )

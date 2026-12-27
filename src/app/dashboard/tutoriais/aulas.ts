@@ -170,7 +170,7 @@ export const MODULOS: Modulo[] = [
                     "No menu, em Marketing, clique em Follow-up.",
                     "Os lembretes saem só pelo número oficial da Meta. Aqui você vê quantos foram enviados, quantas clientes responderam e se teve alguma falha.",
                     "Para começar, abra Configurações e ligue a chave Ativar Follow-up Automático.",
-                    "Escolha quanto tempo esperar antes do primeiro lembrete, e quantos lembretes no máximo. Eles saem sempre dentro das 24 horas, que é quando a mensagem é de graça.",
+                    "Escolha quanto tempo esperar antes do primeiro lembrete, e quantos lembretes no máximo. Eles saem sempre dentro das 24 horas da última mensagem da cliente, que é quando a Meta deixa mandar mensagem livre.",
                     "Escolha o horário e os dias permitidos, para não acordar ninguém. Se quiser, marque só algumas etapas do CRM.",
                     "Depois escolha o tom da conversa e o objetivo, por exemplo: consultivo, para recuperar a venda."
                 ]
@@ -311,7 +311,7 @@ export const MODULOS: Modulo[] = [
                     "Escolha um dos dois jeitos. Usar o número do meu WhatsApp Business: o número continua no app do celular, e a IA atende junto.",
                     "Ou Usar um número novo: um número que não está em nenhum WhatsApp, só para a API Oficial.",
                     "Vai abrir uma janela do Facebook. Entre, escolha a empresa e o número, e confirme com o código que chega por SMS ou ligação. Não precisa copiar código nenhum.",
-                    "Responder quem te chamou é grátis. Só as mensagens que você manda depois de 24 horas sem conversa são cobradas pela Meta.",
+                    "Sobre o custo (correção do que o vídeo diz): a Meta dá 1.000 respostas grátis por mês em cada número. Passando disso, ou depois de 24 horas sem conversa, ela cobra por mensagem.",
                     "Já tem um aplicativo próprio na Meta? Use o Modo avançado. Se você não sabe o que é isso, pode ignorar."
                 ]
             },
