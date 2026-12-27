@@ -8,7 +8,7 @@ import {
     Bot, LayoutDashboard, Smartphone, Brain, Users, Settings, LogOut, Shield, X, Menu,
     CreditCard, LifeBuoy, MessageSquare, Filter, PlayCircle, BookOpen, Megaphone, Phone,
     Rocket, MessageCircleCode, Building2, Clock, Package, ShoppingBag,
-    PanelLeftClose, PanelLeftOpen, Download, TrendingUp, type LucideIcon, Coins, ShieldCheck, History, FileText, Share2 } from 'lucide-react'
+    PanelLeftClose, PanelLeftOpen, Download, TrendingUp, type LucideIcon, Coins, ShieldCheck, History, FileText, Share2, FlaskConical } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { canUseMetaAPI } from '@/lib/plan-features'
 import { AnnouncementBanner } from '@/components/AnnouncementBanner'
@@ -33,6 +33,7 @@ function buildGroups(isAdmin: boolean, metaAllowed: boolean): NavGroup[] {
             title: 'Inteligência Artificial',
             items: [
                 { href: '/dashboard/ia', label: 'Atendente IA', icon: Brain },
+                { href: '/dashboard/ia/testar', label: 'Testar minha IA', icon: FlaskConical },
                 { href: '/dashboard/produtos', label: 'Produtos', icon: Package },
                 { href: '/dashboard/ia/campanhas', label: 'Campanhas', icon: Megaphone },
                 { href: '/dashboard/conhecimento', label: 'Conhecimento', icon: BookOpen },

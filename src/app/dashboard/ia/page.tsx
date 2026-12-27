@@ -1,8 +1,9 @@
 'use client'
 import { useState, useEffect } from 'react'
+import Link from 'next/link'
 import { supabase } from '@/lib/supabase'
 import { toast } from 'sonner'
-import { Brain, Save, Loader2, Plus, Trash2, ToggleLeft, ToggleRight, Eye, EyeOff, Sparkles, X, Target, Heart, Tag, Info, UserPen, Settings } from 'lucide-react'
+import { Brain, Save, Loader2, Plus, Trash2, ToggleLeft, ToggleRight, Eye, EyeOff, Sparkles, X, Target, Heart, Tag, Info, UserPen, Settings, FlaskConical } from 'lucide-react'
 import { isInstanceOnline } from '@/lib/dashboard-metrics'
 import { PageShell, PageHeader, cardClass, buttonClass } from '@/components/ui/page'
 import { SaleModePicker, OWN_WAY_TEMPLATE, useSaleMode } from '../components/BusinessTypeCard'
@@ -282,6 +283,11 @@ export default function IAPage() {
             <PageHeader
                 title="Atendente IA"
                 description="Como a IA conversa com seus clientes: nome, jeito de falar, voz e instruções. Dá para ter uma configuração para cada WhatsApp."
+                actions={
+                    <Link href="/dashboard/ia/testar" className={buttonClass.secondary}>
+                        <FlaskConical className="w-4 h-4" /> Testar minha IA
+                    </Link>
+                }
             />
 
             {/* Como a IA é paga: Créditos CodControl ou chave própria (tela Créditos de IA) */}
