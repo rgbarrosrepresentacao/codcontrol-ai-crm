@@ -18,7 +18,9 @@ import { ProductService } from '@/services/whatsapp/products';
 import { parseOptionList, formatBRL, type SaleMode } from '@/services/whatsapp/product-sheet';
 import { resolveSaleMode, scriptAsksCep } from '@/services/whatsapp/sale-mode';
 import { notifyUser } from '@/services/push/push';
-import { messagePush, handoffPush, salePush, questionPush, quotePush, bookingPush } from '@/services/push/push-content';
+import { messagePush, handoffPush, salePush, questionPush, quotePush, bookingPush, agendaPush } from '@/services/push/push-content';
+import { actionDetails, agendaAlertText, agendaContext, bookingFailedReply, claimsUnmarked, takeAgendaMarkers, BOOKING_FALLBACK_QUESTION, FALSE_BOOKING_INSTRUCTION, CHANGE_TITLES, changeDetails, type AgendaChange } from '@/services/agenda/agenda';
+import { agendaStore, applyAgendaActions, loadAgenda } from '@/services/agenda/agenda-db';
 import { ASK_OWNER_CONTEXT, bookingDetails, isBookingCall, isBookingScript, isQuoteSummary, orderMissingText, ownerCallFrom, ownerCallText, priceTalked, quoteRequestText, quoteSummaryLines, recentlyAsked, thinksOrderPlaced } from '@/services/whatsapp/ask-owner';
 import { parseCoverageList, isCovered, extractCep, buildCepContext, hasCoverageRestriction, streetAlreadyAsked } from '@/services/logistics/coverage';
 import { lookupCep, searchCepByAddress } from '@/services/logistics/cep';
@@ -1102,6 +1104,9 @@ async function handleWebhookLogic(body: any, correlationId: string, isRetry: boo
             askOwnerOn = !watchErr && watchRow?.ask_owner_on !== false;
             if (askOwnerOn) customLeadContext += `\n${ASK_OWNER_CONTEXT}`;
         }
+        // Agenda ligada: a IA vê os horários livres e marca de verdade (só em conversa de venda).
+        const agenda = !deliveryOrder && !crisis ? await loadAgenda(supabase, profile.id, contact.id, phone) : null;
+        if (agenda) customLeadContext += `\n${agendaContext({ ...agenda, now: new Date() })}`;
         if (crisis) customLeadContext += `\n${crisisContext(crisis)}`;
         if (funnelNote) customLeadContext += `\n${funnelNote}`;
 
@@ -1162,13 +1167,15 @@ async function handleWebhookLogic(body: any, correlationId: string, isRetry: boo
                 ? summaryProblems(text, { ...productOptions, history: formattedHistory })
                 : [],
             falseConfirm: !orderRegistered && !deliveryTopic && claimsOrderConfirmed(text),
+            falseBooking: !!agenda && !takeAgendaMarkers(text, new Date()).actions.length && claimsUnmarked(text, agenda.upcoming),
         });
         let replyCheck = checkReply(reply);
-        if (replyCheck.problems.length || replyCheck.falseConfirm) {
-            console.log(`[REPLY_CHECK] [${correlationId}] Refazendo a resposta | resumo_faltando=${replyCheck.problems.join(', ') || 'nada'} | disse_confirmado_sem_registro=${replyCheck.falseConfirm}`);
+        if (replyCheck.problems.length || replyCheck.falseConfirm || replyCheck.falseBooking) {
+            console.log(`[REPLY_CHECK] [${correlationId}] Refazendo a resposta | resumo_faltando=${replyCheck.problems.join(', ') || 'nada'} | disse_confirmado_sem_registro=${replyCheck.falseConfirm} | disse_marcado_sem_marcar=${replyCheck.falseBooking}`);
             const fixes = [
                 replyCheck.problems.length ? summaryRetryInstruction(replyCheck.problems) : null,
                 replyCheck.falseConfirm ? FALSE_CONFIRMATION_INSTRUCTION : null,
+                replyCheck.falseBooking ? FALSE_BOOKING_INSTRUCTION : null,
             ].filter(Boolean).join('\n');
             const retry = await AIService.generateResponse(
                 formattedHistory,
@@ -1184,10 +1191,11 @@ async function handleWebhookLogic(body: any, correlationId: string, isRetry: boo
             );
             if (retry) reply = retry;
             replyCheck = checkReply(reply);
-            if (replyCheck.problems.length || replyCheck.falseConfirm) {
+            if (replyCheck.problems.length || replyCheck.falseConfirm || replyCheck.falseBooking) {
                 const fallback = replyCheck.problems.length
                     ? missingDataQuestion(replyCheck.problems)
-                    : gate?.status === 'missing' ? missingDataQuestion(gate.missing) : null;
+                    : replyCheck.falseBooking ? BOOKING_FALLBACK_QUESTION
+                        : gate?.status === 'missing' ? missingDataQuestion(gate.missing) : null;
                 if (fallback) reply = fallback;
                 console.warn(`[REPLY_CHECK] [${correlationId}] A IA repetiu o erro | ${fallback ? 'enviada pergunta pronta' : 'enviada a resposta refeita'} | resumo_faltando=${replyCheck.problems.join(', ') || 'nada'} | disse_confirmado_sem_registro=${replyCheck.falseConfirm}`);
             }
@@ -1221,6 +1229,40 @@ async function handleWebhookLogic(body: any, correlationId: string, isRetry: boo
         }
 
         if (!(await isStillLatest('antes de enviar'))) return;
+
+        // Agenda: marca, remarca ou desmarca ANTES de a resposta sair (se o horário sumiu, a resposta muda).
+        let agendaDone: AgendaChange[] = [];
+        if (agenda) {
+            const taken = takeAgendaMarkers(reply, new Date());
+            reply = taken.text;
+            if (taken.actions.length) {
+                try {
+                    const outcome = await applyAgendaActions(agendaStore(supabase, profile.id), agenda, taken.actions, {
+                        contactId: contact.id, name: contact.name || body.data?.pushName || null, phone,
+                    });
+                    agendaDone = outcome.done;
+                    if (outcome.failure) reply = bookingFailedReply(outcome.failure.problem, outcome.failure.suggestions);
+                    console.log(`[AGENDA] [${correlationId}] ${outcome.done.map(d => d.kind).join(', ') || 'nada marcado'}${outcome.failure ? ` | não deu: ${outcome.failure.problem}` : ''}`);
+                } catch (agendaErr: unknown) {
+                    console.warn(`[AGENDA] [${correlationId}] Falha ao marcar:`, agendaErr instanceof Error ? agendaErr.message : agendaErr);
+                    // Não diz que marcou; o marcador abaixo manda o pedido para o dono.
+                    reply = `Só um instante: vou confirmar esse horário com a equipe e já te respondo por aqui. 😊 [AVISAR_DONO: PEDIDO DE HORÁRIO - ${actionDetails(taken.actions[0])}]`;
+                }
+            }
+            // O dono fica sabendo mesmo que a resposta seja cancelada: o horário já está gravado.
+            for (const change of agendaDone) {
+                const customerName = change.name || contact.name || body.data?.pushName || null;
+                void notifyUser(profile.id, 'message', agendaPush(contact.id, CHANGE_TITLES[change.kind], customerName, phone, changeDetails(change)));
+                if (profile.notification_whatsapp) {
+                    void NotificationService.sendSaleNotification(alertChannel, agendaAlertText({ ...change, name: customerName }, { phone, chatUrl: chatPageUrl(contact.id) }), profile.notification_whatsapp, 'Agenda')
+                        .catch(err => console.warn(`[AGENDA] [${correlationId}] Falha no aviso ao dono:`, err instanceof Error ? err.message : err));
+                }
+            }
+            if (agendaDone.some(c => c.kind !== 'desmarcado')) {
+                const blocked = ['COMPRADOR', 'FECHADO', 'PROPOSTA_ENVIADA', 'LEAD_QUALIFICADO', ...PROTECTED_TAGS].join(',');
+                await supabase.from('contacts').update({ ai_tag: 'LEAD_QUALIFICADO' }).eq('id', contact.id).or(`ai_tag.is.null,ai_tag.not.in.(${blocked})`);
+            }
+        }
 
         // Marcadores da Camila para avisar o dono ou chamar uma pessoa: a cliente nunca vê.
         const deliveryMarks = takeDeliveryMarkers(reply);
@@ -1428,9 +1470,9 @@ async function handleWebhookLogic(body: any, correlationId: string, isRetry: boo
         // Conversa de venda: a IA não soube responder (avisa o dono e continua) ou chamou uma
         // pessoa (avisa o dono e pausa). Nunca trava o atendimento.
         if (!deliveryOrder) {
-            const rawCall = ownerCallFrom(deliveryMarks, reply, { booking: isBookingScript(aiConfig.system_prompt, campaignPrompt) });
-            // O pedido de orçamento já avisou o dono: sem segundo aviso de "a IA não soube".
-            const call = rawCall?.kind === 'perguntar' && saleMode === 'orcamento' && isQuoteSummary(reply) ? null : rawCall;
+            const rawCall = ownerCallFrom(deliveryMarks, reply, { booking: !agenda && isBookingScript(aiConfig.system_prompt, campaignPrompt) });
+            // O pedido de orçamento (ou o horário marcado pela agenda) já avisou o dono: sem segundo aviso.
+            const call = rawCall?.kind === 'perguntar' && ((saleMode === 'orcamento' && isQuoteSummary(reply)) || (agendaDone.length > 0 && isBookingCall(rawCall.reason))) ? null : rawCall;
             // Na crise o dono já recebeu o alerta de crise: sem segundo aviso.
             // Pedido de horário é o próprio atendimento: avisa mesmo com o aviso de dúvidas desligado.
             const booking = call?.kind === 'perguntar' && isBookingCall(call.reason);

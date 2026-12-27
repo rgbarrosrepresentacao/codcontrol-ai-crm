@@ -42,6 +42,11 @@ export function bookingPush(contactId: string, contactName: string | null, phone
     return { title: '📅 Pedido de horário', body: `${contactName?.trim() || phone} — ${details}`.slice(0, 160), url: chatPath(contactId), tag: `chat-${contactId}` };
 }
 
+/** Agenda: a IA marcou, remarcou ou desmarcou um horário. */
+export function agendaPush(contactId: string, title: string, contactName: string | null, phone: string, details: string): PushPayload {
+    return { title, body: `${contactName?.trim() || phone} — ${details}`.slice(0, 160), url: chatPath(contactId), tag: `chat-${contactId}` };
+}
+
 /** Venda fechada pela IA. */
 export function salePush(orderId: string, customerName: string | null, product: string | null, valueText: string | null): PushPayload {
     const parts = [customerName?.trim() || 'Cliente', product?.trim() || null, valueText || null].filter(Boolean);

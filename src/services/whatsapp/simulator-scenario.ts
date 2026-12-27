@@ -2,6 +2,7 @@
  * "Testar minha IA": junta do banco o mesmo que o atendimento usa para responder
  * (regras gerais, campanha, ficha, arquivos, catálogo). Só lê, e só dados do dono.
  */
+import { loadAgenda } from '@/services/agenda/agenda-db';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { CampaignService } from '@/services/whatsapp/campaigns';
 import { ProductService } from '@/services/whatsapp/products';
@@ -132,6 +133,7 @@ export async function loadScenario(supabase: SupabaseClient, input: ScenarioInpu
             knowledge,
             catalogue,
             askOwnerOn: !watchErr && watch?.ask_owner_on !== false,
+            agenda: await loadAgenda(supabase, userId, null),
         },
         teach: campaignId && campaignName
             ? { table: 'campaigns', id: campaignId, name: `Manual da campanha "${campaignName}"` }

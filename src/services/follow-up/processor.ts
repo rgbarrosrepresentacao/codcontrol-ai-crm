@@ -7,6 +7,7 @@ import type { Product } from '@/services/whatsapp/product-sheet';
 import { FollowUpAIService } from './ai';
 import { followUpChannelSkip } from './channel';
 import { deliveryFollowUpBlock } from '@/services/delivery/guards';
+import { hasUpcomingBooking } from '@/services/agenda/agenda-db';
 import { keyForFeature } from '@/services/ai-credits/wallet';
 
 const MAX_ATTEMPTS_TO_PROCESS = 10;
@@ -172,6 +173,11 @@ export class FollowUpProcessor {
                     if (!skipReason) {
                         const ownerSkip = await ownerFollowUpSkip(supabase, attempt.conversation_id);
                         if (ownerSkip) skipReason = ownerSkip;
+                    }
+
+                    // Quem já tem horário marcado na Agenda não recebe lembrete de venda.
+                    if (!skipReason && await hasUpcomingBooking(supabase, attempt.user_id, attempt.contact_id, contact?.phone ?? null)) {
+                        skipReason = 'A cliente já tem horário marcado na Agenda.';
                     }
 
                     // 8. Validar regras de negócio adicionais com base nos dados carregados

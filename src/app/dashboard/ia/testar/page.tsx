@@ -46,6 +46,7 @@ export default function TestarIaPage() {
     const [instanceId, setInstanceId] = useState('')
     const [campaign, setCampaign] = useState('auto')
     const [suggestions, setSuggestions] = useState(SUGGESTIONS)
+    const [bookingTip, setBookingTip] = useState(false)
     const [loading, setLoading] = useState(true)
     const [turns, setTurns] = useState<Turn[]>([])
     const [input, setInput] = useState('')
@@ -72,6 +73,7 @@ export default function TestarIaPage() {
             // Vindo de "Modelos prontos": o número escolhido lá e as perguntas do tipo de negócio.
             const params = new URLSearchParams(window.location.search)
             setSuggestions(templateById(params.get('modelo'))?.tests ?? SUGGESTIONS)
+            setBookingTip(['salao', 'clinica'].includes(params.get('modelo') || ''))
             const asked = list.find(n => n.id === params.get('numero'))
             // Começa no número que tem campanha ligada (é onde a IA trabalha).
             setInstanceId((asked || list.find(n => all.some(c => c.instance_id === n.id && c.is_active)) || list[0])?.id || '')
@@ -173,6 +175,12 @@ export default function TestarIaPage() {
                     </button>
                 }
             />
+
+            {bookingTip && (
+                <p className="text-sm text-slate-600 bg-emerald-50 border border-emerald-100 rounded-lg px-3 py-2">
+                    Quer que a IA marque o horário sozinha? <Link href="/dashboard/agenda" className="font-medium text-emerald-700 hover:underline">Configure a Agenda</Link> e ligue.
+                </p>
+            )}
 
             {loading ? (
                 <div className="flex justify-center py-16"><Loader2 className="w-6 h-6 animate-spin text-slate-400" /></div>

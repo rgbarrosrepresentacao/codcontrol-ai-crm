@@ -122,7 +122,7 @@ export const BUSINESS_TEMPLATES: BusinessTemplate[] = [
     {
         id: 'salao',
         title: 'Salão e barbearia',
-        hint: 'A IA passa os preços e anota o pedido de horário. Você confirma.',
+        hint: 'A IA passa os preços e marca o horário na Agenda (ou anota o pedido para você confirmar).',
         saleMode: 'livre',
         fields: [
             { id: 'nome', label: 'Nome do salão', placeholder: 'Ex.: Studio Bella', required: true },
@@ -145,7 +145,7 @@ export const BUSINESS_TEMPLATES: BusinessTemplate[] = [
     {
         id: 'clinica',
         title: 'Clínica e consultório',
-        hint: 'A IA tira dúvidas e anota o pedido de consulta. Nunca dá diagnóstico.',
+        hint: 'A IA tira dúvidas e marca a consulta na Agenda. Nunca dá diagnóstico.',
         saleMode: 'livre',
         fields: [
             { id: 'nome', label: 'Nome da clínica', placeholder: 'Ex.: Clínica Vida', required: true },

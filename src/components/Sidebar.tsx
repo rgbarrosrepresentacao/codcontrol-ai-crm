@@ -8,7 +8,7 @@ import {
     Bot, LayoutDashboard, Smartphone, Brain, Users, Settings, LogOut, Shield, X, Menu,
     CreditCard, LifeBuoy, MessageSquare, Filter, PlayCircle, BookOpen, Megaphone, Phone,
     Rocket, MessageCircleCode, Building2, Clock, Package, ShoppingBag,
-    PanelLeftClose, PanelLeftOpen, Download, TrendingUp, type LucideIcon, Coins, ShieldCheck, History, FileText, Share2, FlaskConical } from 'lucide-react'
+    PanelLeftClose, PanelLeftOpen, Download, TrendingUp, type LucideIcon, Coins, ShieldCheck, History, FileText, Share2, FlaskConical, CalendarDays } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { canUseMetaAPI } from '@/lib/plan-features'
 import { AnnouncementBanner } from '@/components/AnnouncementBanner'
@@ -25,6 +25,7 @@ function buildGroups(isAdmin: boolean, metaAllowed: boolean): NavGroup[] {
             title: 'Vendas',
             items: [
                 { href: '/dashboard/pedidos', label: 'Pedidos', icon: ShoppingBag },
+                { href: '/dashboard/agenda', label: 'Agenda', icon: CalendarDays },
                 { href: '/dashboard/chat', label: 'Chat ao Vivo', icon: MessageSquare },
                 { href: '/dashboard/crm', label: 'CRM', icon: Users },
             ],

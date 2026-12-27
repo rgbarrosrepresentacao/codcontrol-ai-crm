@@ -4,6 +4,7 @@ import { getSupabaseAdmin } from '@/lib/supabase-admin';
 import { keyForFeature } from '@/services/ai-credits/wallet';
 import { simulateReply, type SimMessage } from '@/services/whatsapp/simulator';
 import { loadScenario } from '@/services/whatsapp/simulator-scenario';
+import { testBookings } from '@/services/agenda/agenda-db';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
@@ -53,7 +54,7 @@ export async function POST(req: NextRequest) {
             { ...loaded.scenario, aiKey: ai.key },
             history,
             message,
-            { orderRegistered: body?.state?.orderRegistered === true },
+            { orderRegistered: body?.state?.orderRegistered === true, booked: testBookings(body?.state?.booked) },
         );
 
         return NextResponse.json({

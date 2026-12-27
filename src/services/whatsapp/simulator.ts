@@ -6,6 +6,8 @@
  * Se uma regra do orchestrator mudar, mude aqui também.
  */
 import { AIService } from '@/services/whatsapp/ai';
+import { agendaContext, bookingFailedReply, claimsUnmarked, takeAgendaMarkers, changeDetails, CHANGE_TITLES, BOOKING_FALLBACK_QUESTION, FALSE_BOOKING_INSTRUCTION, type Appointment } from '@/services/agenda/agenda';
+import { applyAgendaActions, dryStore, type Agenda } from '@/services/agenda/agenda-db';
 import { KnowledgeService } from '@/services/whatsapp/knowledge';
 import { historyForAI, salesStageHint, skipRepeatedEmoji, type HistoryRow } from '@/services/whatsapp/sales-flow';
 import { buildDateTimeContext, isOptOut, isHumanRequest, toWhatsAppFormat, splitIntoBubbles, stripBotMarkers } from '@/services/whatsapp/rules';
@@ -41,9 +43,11 @@ export interface SimScenario {
     catalogue: string;
     askOwnerOn: boolean;
     aiKey: string;
+    /** Agenda ligada: mesmos horários livres do atendimento; no teste nada é gravado. */
+    agenda?: Agenda | null;
 }
 
-export interface SimState { orderRegistered: boolean }
+export interface SimState { orderRegistered: boolean; /** Horários que o teste já "marcou". */ booked?: Appointment[] }
 
 export interface SimNote { tone: 'info' | 'aviso' | 'venda'; text: string }
 
@@ -201,6 +205,11 @@ export async function simulateReply(s: SimScenario, history: SimMessage[], messa
         if (gateContext) ctx += `\n${gateContext}`;
     }
     if (s.askOwnerOn) ctx += `\n${ASK_OWNER_CONTEXT}`;
+    const booked = state.booked || [];
+    const agenda = s.agenda && !crisis
+        ? { ...s.agenda, appointments: [...s.agenda.appointments, ...booked], upcoming: booked.filter(a => new Date(a.starts_at) > new Date()) }
+        : null;
+    if (agenda) ctx += `\n${agendaContext({ ...agenda, now: new Date() })}`;
     if (crisis) ctx += `\n${crisisContext(crisis)}`;
 
     // ── Resposta e conferências (iguais às do atendimento) ──
@@ -217,22 +226,25 @@ export async function simulateReply(s: SimScenario, history: SimMessage[], messa
             ? summaryProblems(text, { ...productOptions, history: formattedHistory })
             : [],
         falseConfirm: !orderRegistered && claimsOrderConfirmed(text),
+        falseBooking: !!agenda && !takeAgendaMarkers(text, new Date()).actions.length && claimsUnmarked(text, agenda.upcoming),
     });
     let check = checkReply(reply);
-    if (check.problems.length || check.falseConfirm) {
+    if (check.problems.length || check.falseConfirm || check.falseBooking) {
         const fixes = [
             check.problems.length ? summaryRetryInstruction(check.problems) : null,
             check.falseConfirm ? FALSE_CONFIRMATION_INSTRUCTION : null,
+            check.falseBooking ? FALSE_BOOKING_INSTRUCTION : null,
         ].filter(Boolean).join('\n');
         reply = (await generate(fixes)) || reply;
         check = checkReply(reply);
-        if (check.problems.length || check.falseConfirm) {
+        if (check.problems.length || check.falseConfirm || check.falseBooking) {
             const fallback = check.problems.length
                 ? missingDataQuestion(check.problems)
-                : gate?.status === 'missing' ? missingDataQuestion(gate.missing) : null;
+                : check.falseBooking ? BOOKING_FALLBACK_QUESTION
+                    : gate?.status === 'missing' ? missingDataQuestion(gate.missing) : null;
             if (fallback) reply = fallback;
         }
-        notes.push({ tone: 'info', text: 'O sistema corrigiu a resposta antes de mandar (faltava dado no resumo ou ela falou em pedido confirmado cedo demais).' });
+        notes.push({ tone: 'info', text: 'O sistema corrigiu a resposta antes de mandar (faltava dado no resumo ou ela falou em pedido ou horário confirmado cedo demais).' });
     }
 
     if (saleMode === 'link') {
@@ -243,6 +255,24 @@ export async function simulateReply(s: SimScenario, history: SimMessage[], messa
             invented = unknownLinks(reply, allowed);
             if (invented.length) reply = stripLinks(reply, invented);
             notes.push({ tone: 'info', text: 'A IA escreveu um link que não está cadastrado; o sistema tirou antes de mandar.' });
+        }
+    }
+
+    // Agenda: faz de conta que marcou (nada é gravado) e mostra o que aconteceria.
+    let nextBooked = booked;
+    let agendaDone = 0;
+    if (agenda) {
+        const taken = takeAgendaMarkers(reply, new Date());
+        reply = taken.text;
+        if (taken.actions.length) {
+            const outcome = await applyAgendaActions(dryStore, agenda, taken.actions, { contactId: null, name: null, phone: 'teste' });
+            nextBooked = agenda.upcoming;
+            agendaDone = outcome.done.length;
+            for (const change of outcome.done) notes.push({ tone: 'venda', text: `${CHANGE_TITLES[change.kind]}: ${changeDetails(change)}. No WhatsApp, iria para a tela Agenda e você receberia o aviso.` });
+            if (outcome.failure) {
+                reply = bookingFailedReply(outcome.failure.problem, outcome.failure.suggestions);
+                notes.push({ tone: 'info', text: 'A IA escolheu um horário que não está livre; o sistema respondeu com os horários livres de verdade.' });
+            }
         }
     }
 
@@ -267,8 +297,8 @@ export async function simulateReply(s: SimScenario, history: SimMessage[], messa
     const quoteReady = saleMode === 'orcamento' && isQuoteSummary(reply);
     if (quoteReady) notes.push({ tone: 'venda', text: 'Pedido de orçamento pronto: você receberia o aviso para mandar o preço.' });
 
-    const rawCall = ownerCallFrom(marks, reply, { booking: isBookingScript(s.aiConfig.system_prompt, s.campaignPrompt) });
-    const call = rawCall?.kind === 'perguntar' && quoteReady ? null : rawCall;
+    const rawCall = ownerCallFrom(marks, reply, { booking: !agenda && isBookingScript(s.aiConfig.system_prompt, s.campaignPrompt) });
+    const call = rawCall?.kind === 'perguntar' && (quoteReady || (agendaDone > 0 && isBookingCall(rawCall.reason))) ? null : rawCall;
     const booking = call?.kind === 'perguntar' && isBookingCall(call.reason);
     if (call && !crisis && (call.kind === 'chamar' || s.askOwnerOn || booking)) {
         if (call.kind === 'chamar') {
@@ -301,6 +331,6 @@ export async function simulateReply(s: SimScenario, history: SimMessage[], messa
         history: item ? [...bubbles, `[MÍDIA ENVIADA: ${item.id} | ${item.name}]`] : bubbles,
         notes,
         paused,
-        state: { orderRegistered: state.orderRegistered || gate?.status === 'created' },
+        state: { orderRegistered: state.orderRegistered || gate?.status === 'created', booked: nextBooked },
     };
 }
