@@ -12,7 +12,7 @@ import { buildDateTimeContext, isOptOut, isHumanRequest, toWhatsAppFormat, split
 import { HANDOFF_MESSAGES } from '@/lib/constants';
 import { parseOptionList, formatBRL, type SaleMode } from '@/services/whatsapp/product-sheet';
 import { scriptAsksCep } from '@/services/whatsapp/sale-mode';
-import { ASK_OWNER_CONTEXT, isQuoteSummary, ownerCallFrom, priceTalked, thinksOrderPlaced } from '@/services/whatsapp/ask-owner';
+import { ASK_OWNER_CONTEXT, bookingDetails, isBookingCall, isBookingScript, isQuoteSummary, ownerCallFrom, priceTalked, thinksOrderPlaced } from '@/services/whatsapp/ask-owner';
 import { parseCoverageList, isCovered, extractCep, buildCepContext, hasCoverageRestriction, streetAlreadyAsked } from '@/services/logistics/coverage';
 import { lookupCep, searchCepByAddress } from '@/services/logistics/cep';
 import { pickCep, shouldLookupAddress, spokenAddressContext } from '@/services/logistics/spoken-address';
@@ -267,12 +267,15 @@ export async function simulateReply(s: SimScenario, history: SimMessage[], messa
     const quoteReady = saleMode === 'orcamento' && isQuoteSummary(reply);
     if (quoteReady) notes.push({ tone: 'venda', text: 'Pedido de orçamento pronto: você receberia o aviso para mandar o preço.' });
 
-    const rawCall = ownerCallFrom(marks, reply);
+    const rawCall = ownerCallFrom(marks, reply, { booking: isBookingScript(s.aiConfig.system_prompt, s.campaignPrompt) });
     const call = rawCall?.kind === 'perguntar' && quoteReady ? null : rawCall;
-    if (call && !crisis && (call.kind === 'chamar' || s.askOwnerOn)) {
+    const booking = call?.kind === 'perguntar' && isBookingCall(call.reason);
+    if (call && !crisis && (call.kind === 'chamar' || s.askOwnerOn || booking)) {
         if (call.kind === 'chamar') {
             paused = true;
             notes.push({ tone: 'aviso', text: `Ela chamaria você e pararia nesta conversa. Motivo: ${call.reason}.` });
+        } else if (booking) {
+            notes.push({ tone: 'venda', text: `Você receberia um pedido de horário: ${bookingDetails(call.reason)}.` });
         } else {
             notes.push({ tone: 'aviso', text: `Você receberia um aviso com a pergunta: ${call.reason}.` });
         }

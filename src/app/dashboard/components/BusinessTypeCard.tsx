@@ -1,6 +1,7 @@
 'use client'
 import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
+import Link from 'next/link'
 import { toast } from 'sonner'
 import { Truck, Link2, MessagesSquare, PenLine, Loader2 } from 'lucide-react'
 import { supabase } from '@/lib/supabase'
@@ -47,6 +48,10 @@ export function BusinessTypeCard({ userId }: { userId: string }) {
                     </button>
                 ))}
             </div>
+            <p className="text-xs text-slate-500 mt-4">
+                Prefere começar pronto?{' '}
+                <Link href="/dashboard/ia/modelos" className="font-medium text-emerald-700 hover:underline">Use um modelo de loja, salão, clínica ou gráfica</Link>.
+            </p>
         </section>
     )
 }

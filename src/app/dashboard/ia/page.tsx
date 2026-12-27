@@ -3,10 +3,11 @@ import { useState, useEffect } from 'react'
 import Link from 'next/link'
 import { supabase } from '@/lib/supabase'
 import { toast } from 'sonner'
-import { Brain, Save, Loader2, Plus, Trash2, ToggleLeft, ToggleRight, Eye, EyeOff, Sparkles, X, Target, Heart, Tag, Info, UserPen, Settings, FlaskConical } from 'lucide-react'
+import { Brain, Save, Loader2, Plus, Trash2, ToggleLeft, ToggleRight, Eye, EyeOff, Sparkles, X, Target, Heart, Tag, Info, UserPen, Settings, FlaskConical, LayoutTemplate } from 'lucide-react'
 import { isInstanceOnline } from '@/lib/dashboard-metrics'
 import { PageShell, PageHeader, cardClass, buttonClass } from '@/components/ui/page'
 import { SaleModePicker, OWN_WAY_TEMPLATE, useSaleMode } from '../components/BusinessTypeCard'
+import { DEFAULT_INSTRUCTIONS } from '@/services/templates/business-templates'
 
 interface AiConfig {
     id?: string
@@ -35,15 +36,6 @@ const tones = [
     { value: 'casual', label: '😎 Casual', desc: 'Descontraído e informal' },
     { value: 'formal', label: '🎩 Formal', desc: 'Muito formal e respeitoso' },
 ]
-
-const defaultPrompt = `Você é um assistente virtual prestativo e eficiente. Seu objetivo é ajudar os clientes com suas dúvidas e necessidades de forma clara e objetiva.
-
-Diretrizes:
-- Seja sempre educado e respeitoso
-- Responda de forma clara e concisa
-- Se não souber algo, diga honestamente
-- Encaminhe para um humano quando necessário
-- Mantenha o contexto da conversa`
 
 export default function IAPage() {
     const [instances, setInstances] = useState<Instance[]>([])
@@ -119,7 +111,7 @@ export default function IAPage() {
         return existing || {
             instance_id: instanceId,
             bot_name: 'Assistente IA',
-            system_prompt: defaultPrompt,
+            system_prompt: DEFAULT_INSTRUCTIONS,
             tone: 'professional',
             language: 'pt-BR',
             is_active: true,
@@ -284,9 +276,14 @@ export default function IAPage() {
                 title="Atendente IA"
                 description="Como a IA conversa com seus clientes: nome, jeito de falar, voz e instruções. Dá para ter uma configuração para cada WhatsApp."
                 actions={
-                    <Link href="/dashboard/ia/testar" className={buttonClass.secondary}>
-                        <FlaskConical className="w-4 h-4" /> Testar minha IA
-                    </Link>
+                    <>
+                        <Link href="/dashboard/ia/modelos" className={buttonClass.secondary}>
+                            <LayoutTemplate className="w-4 h-4" /> Modelos prontos
+                        </Link>
+                        <Link href="/dashboard/ia/testar" className={buttonClass.secondary}>
+                            <FlaskConical className="w-4 h-4" /> Testar minha IA
+                        </Link>
+                    </>
                 }
             />
 
@@ -499,7 +496,7 @@ export default function IAPage() {
                         value={currentConfig.system_prompt}
                         onChange={(e) => updateConfig('system_prompt', e.target.value)}
                         rows={10}
-                        placeholder={defaultPrompt}
+                        placeholder={DEFAULT_INSTRUCTIONS}
                         className="w-full bg-slate-50 border border-slate-200 rounded-lg px-3 py-3 text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 focus:bg-white text-sm font-mono leading-relaxed resize-y"
                     />
                     <p className="text-xs text-slate-400 mt-1.5 text-right tabular-nums">{currentConfig.system_prompt.length} caracteres</p>

@@ -37,11 +37,31 @@ export function saysDoesNotKnow(reply: string | null | undefined): boolean {
         || /\bnao tenho (?:isso |essa parte )?aqui\b/.test(t);
 }
 
+/* ─── Pedido de horário (modelos de salão e clínica) ────────────────────── */
+
+/** As instruções mandam anotar pedido de horário? (modelos de salão e clínica) */
+export function isBookingScript(...texts: (string | null | undefined)[]): boolean {
+    return texts.some(t => foldText(t || '').includes('[avisar_dono: pedido de horario'));
+}
+
+export function isBookingCall(reason: string | null | undefined): boolean {
+    return /^\s*pedido de horario/.test(foldText(reason || ''));
+}
+
+/** "PEDIDO DE HORÁRIO - Corte, sábado 14h, Ana" → "Corte, sábado 14h, Ana". */
+export function bookingDetails(reason: string): string {
+    return reason.replace(/^\s*pedido de hor[aá]rio\s*[-–—:]?\s*/i, '').trim() || 'veja os detalhes na conversa';
+}
+
 /** O que fazer depois da resposta da IA. Chamar uma pessoa vence perguntar. */
-export function ownerCallFrom(marks: { alert: string | null; handoff: string | null }, reply: string): OwnerCall {
+export function ownerCallFrom(marks: { alert: string | null; handoff: string | null }, reply: string, options: { booking?: boolean } = {}): OwnerCall {
     if (marks.handoff) return { kind: 'chamar', reason: marks.handoff };
     if (saysWillCallPerson(reply)) return { kind: 'chamar', reason: 'a IA disse que ia chamar uma pessoa' };
     if (marks.alert) return { kind: 'perguntar', reason: marks.alert };
+    // Salão/clínica: ela disse que vai confirmar o horário e esqueceu o marcador.
+    if (options.booking && saysWillAskTeam(reply) && /\bconfirmar\b.{0,20}\bhorario\b(?!\s+de\s+(?:funcionamento|atendimento))/.test(norm(reply))) {
+        return { kind: 'perguntar', reason: 'PEDIDO DE HORÁRIO' };
+    }
     if (saysWillAskTeam(reply)) return { kind: 'perguntar', reason: 'a IA disse que ia perguntar para a equipe' };
     if (saysDoesNotKnow(reply)) return { kind: 'perguntar', reason: 'a IA disse que não tem essa informação' };
     return null;
@@ -53,7 +73,7 @@ const REPEAT_MS = 2 * 60 * 60 * 1000;
 const sent = new Map<string, number>();
 
 /** Mesmo cliente e mesmo tipo de aviso nas últimas 2 horas? (chamar uma pessoa sempre avisa) */
-export function recentlyAsked(contactId: string, kind: 'perguntar' | 'chamar' | 'pedido' | 'orcamento', now: number = Date.now()): boolean {
+export function recentlyAsked(contactId: string, kind: 'perguntar' | 'chamar' | 'pedido' | 'orcamento' | `horario:${string}`, now: number = Date.now()): boolean {
     for (const [k, at] of sent) if (now - at > REPEAT_MS) sent.delete(k);
     if (kind === 'chamar') return false;
     const key = `${contactId}|${kind}`;
@@ -117,7 +137,8 @@ export function ownerCallText(o: {
     question: string;
     chatUrl: string | null;
 }): string {
-    const header = o.kind === 'chamar' ? '🙋 *A IA chamou você numa conversa*' : '❓ *A IA não soube responder*';
+    const booking = o.kind === 'perguntar' && isBookingCall(o.reason);
+    const header = o.kind === 'chamar' ? '🙋 *A IA chamou você numa conversa*' : booking ? '📅 *Pedido de horário*' : '❓ *A IA não soube responder*';
     const question = o.question.replace(/\s+/g, ' ').trim().slice(0, 300);
     return [
         header,
@@ -125,10 +146,12 @@ export function ownerCallText(o: {
         `👤 *Cliente:* ${o.name?.trim() || 'Não informado'}`,
         `📱 *WhatsApp:* ${o.phone}`,
         question ? `💬 *Ela disse:* "${question}"` : null,
-        `📝 *${o.kind === 'chamar' ? 'Motivo' : 'O que ela quer saber'}:* ${o.reason}`,
+        booking ? `🗓️ *Pedido:* ${bookingDetails(o.reason)}` : `📝 *${o.kind === 'chamar' ? 'Motivo' : 'O que ela quer saber'}:* ${o.reason}`,
         o.chatUrl ? `🔗 ${o.chatUrl}` : null,
         '',
-        o.kind === 'chamar'
+        booking
+            ? 'A IA disse que vai confirmar com a equipe. Veja a sua agenda e confirme o horário pelo chat do CRM.'
+            : o.kind === 'chamar'
             ? 'A IA parou de responder nesta conversa. Responda você pelo chat do CRM.'
             : 'A IA continua atendendo. Responda essa dúvida você mesmo pela conversa. Dica: coloque a resposta na ficha do produto (Perguntas frequentes) e a IA passa a saber da próxima vez.',
     ].filter((l): l is string => l !== null).join('\n');

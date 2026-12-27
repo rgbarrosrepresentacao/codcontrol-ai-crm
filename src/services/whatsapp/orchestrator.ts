@@ -18,8 +18,8 @@ import { ProductService } from '@/services/whatsapp/products';
 import { parseOptionList, formatBRL, type SaleMode } from '@/services/whatsapp/product-sheet';
 import { resolveSaleMode, scriptAsksCep } from '@/services/whatsapp/sale-mode';
 import { notifyUser } from '@/services/push/push';
-import { messagePush, handoffPush, salePush, questionPush, quotePush } from '@/services/push/push-content';
-import { ASK_OWNER_CONTEXT, isQuoteSummary, orderMissingText, ownerCallFrom, ownerCallText, priceTalked, quoteRequestText, quoteSummaryLines, recentlyAsked, thinksOrderPlaced } from '@/services/whatsapp/ask-owner';
+import { messagePush, handoffPush, salePush, questionPush, quotePush, bookingPush } from '@/services/push/push-content';
+import { ASK_OWNER_CONTEXT, bookingDetails, isBookingCall, isBookingScript, isQuoteSummary, orderMissingText, ownerCallFrom, ownerCallText, priceTalked, quoteRequestText, quoteSummaryLines, recentlyAsked, thinksOrderPlaced } from '@/services/whatsapp/ask-owner';
 import { parseCoverageList, isCovered, extractCep, buildCepContext, hasCoverageRestriction, streetAlreadyAsked } from '@/services/logistics/coverage';
 import { lookupCep, searchCepByAddress } from '@/services/logistics/cep';
 import { isSocioMessage, handleSocioMessage } from '@/services/socio/socio';
@@ -1428,21 +1428,26 @@ async function handleWebhookLogic(body: any, correlationId: string, isRetry: boo
         // Conversa de venda: a IA não soube responder (avisa o dono e continua) ou chamou uma
         // pessoa (avisa o dono e pausa). Nunca trava o atendimento.
         if (!deliveryOrder) {
-            const rawCall = ownerCallFrom(deliveryMarks, reply);
+            const rawCall = ownerCallFrom(deliveryMarks, reply, { booking: isBookingScript(aiConfig.system_prompt, campaignPrompt) });
             // O pedido de orçamento já avisou o dono: sem segundo aviso de "a IA não soube".
             const call = rawCall?.kind === 'perguntar' && saleMode === 'orcamento' && isQuoteSummary(reply) ? null : rawCall;
             // Na crise o dono já recebeu o alerta de crise: sem segundo aviso.
-            if (call && !crisis && (call.kind === 'chamar' || askOwnerOn)) {
+            // Pedido de horário é o próprio atendimento: avisa mesmo com o aviso de dúvidas desligado.
+            const booking = call?.kind === 'perguntar' && isBookingCall(call.reason);
+            if (call && !crisis && (call.kind === 'chamar' || askOwnerOn || booking)) {
                 try {
                     const customerName = contact.name || body.data?.pushName || null;
                     if (call.kind === 'chamar') {
                         await supabase.from('contacts').update({ ai_tag: 'HUMANO', is_funnel_active: false, funnel_status: 'TRANSBORDADO' })
                             .eq('id', contact.id).or('ai_tag.is.null,ai_tag.not.in.(OPT_OUT,PEDIDO_FECHADO)');
                     }
-                    if (!recentlyAsked(contact.id, call.kind)) {
+                    // Horário diferente avisa de novo; o mesmo pedido repetido não.
+                    if (!recentlyAsked(contact.id, booking ? `horario:${call.reason.toLowerCase()}` : call.kind)) {
                         void notifyUser(profile.id, 'message', call.kind === 'chamar'
                             ? handoffPush(contact.id, customerName, phone, 'A IA chamou você numa conversa')
-                            : questionPush(contact.id, customerName, phone, call.reason));
+                            : booking
+                                ? bookingPush(contact.id, customerName, phone, bookingDetails(call.reason))
+                                : questionPush(contact.id, customerName, phone, call.reason));
                         let sentWa = false;
                         if (profile.notification_whatsapp) {
                             sentWa = await NotificationService.sendSaleNotification(alertChannel, ownerCallText({

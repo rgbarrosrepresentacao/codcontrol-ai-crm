@@ -8,6 +8,7 @@ import { supabase } from '@/lib/supabase'
 import { cn } from '@/lib/utils'
 import { PageShell, PageHeader, cardClass, buttonClass } from '@/components/ui/page'
 import { addExample } from '@/services/whatsapp/teach'
+import { templateById } from '@/services/templates/business-templates'
 import type { SimMessage, SimNote, SimReply } from '@/services/whatsapp/simulator'
 import type { TeachTarget } from '@/services/whatsapp/simulator-scenario'
 
@@ -44,6 +45,7 @@ export default function TestarIaPage() {
     const [campaigns, setCampaigns] = useState<Campaign[]>([])
     const [instanceId, setInstanceId] = useState('')
     const [campaign, setCampaign] = useState('auto')
+    const [suggestions, setSuggestions] = useState(SUGGESTIONS)
     const [loading, setLoading] = useState(true)
     const [turns, setTurns] = useState<Turn[]>([])
     const [input, setInput] = useState('')
@@ -67,8 +69,12 @@ export default function TestarIaPage() {
             const all = (camps.data as Campaign[]) || []
             setNumbers(list)
             setCampaigns(all)
+            // Vindo de "Modelos prontos": o número escolhido lá e as perguntas do tipo de negócio.
+            const params = new URLSearchParams(window.location.search)
+            setSuggestions(templateById(params.get('modelo'))?.tests ?? SUGGESTIONS)
+            const asked = list.find(n => n.id === params.get('numero'))
             // Começa no número que tem campanha ligada (é onde a IA trabalha).
-            setInstanceId((list.find(n => all.some(c => c.instance_id === n.id && c.is_active)) || list[0])?.id || '')
+            setInstanceId((asked || list.find(n => all.some(c => c.instance_id === n.id && c.is_active)) || list[0])?.id || '')
             setLoading(false)
         })()
     }, [])
@@ -200,7 +206,7 @@ export default function TestarIaPage() {
                                 </div>
                                 <p className="font-medium text-slate-900">Mande a primeira mensagem, como um cliente faria</p>
                                 <div className="flex flex-wrap justify-center gap-2 mt-4">
-                                    {SUGGESTIONS.map(s => (
+                                    {suggestions.map(s => (
                                         <button key={s} type="button" onClick={() => send(s)}
                                             className="h-8 px-3 rounded-full text-sm bg-white ring-1 ring-slate-200 text-slate-600 hover:bg-emerald-50 hover:ring-emerald-200">
                                             {s}
