@@ -42,7 +42,7 @@ export default async function DashboardPage() {
             .order('created_at', { ascending: true }).limit(20000),
         supabase.from('whatsapp_instances')
             .select('id, display_name, instance_name, phone_number, status, provider_type, meta_status')
-            .eq('user_id', user.id).order('created_at', { ascending: false }),
+            .eq('user_id', user.id).neq('provider_type', 'INSTAGRAM').order('created_at', { ascending: false }),
         supabase.from('profiles').select('business_type').eq('id', user.id).maybeSingle(),
     ])
     if (dashRes.error) console.error('[DASHBOARD] RPC Error:', dashRes.error)

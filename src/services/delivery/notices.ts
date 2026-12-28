@@ -17,7 +17,7 @@ import {
     NOTICE_KINDS, NOTICE_LABEL, TEMPLATE_EXAMPLE, TEMPLATE_LANGUAGE, TEMPLATE_NAME, addDays, fillTemplate,
     isSendHour, spAt, spToday, templateBody, templateParams, type NoticeKind,
 } from './notice-text';
-import { checkBeforeSend, planOnEvent, type NoticeSwitches } from './plan';
+import { checkBeforeSend, noticeJid, planOnEvent, type NoticeSwitches } from './plan';
 
 const db = () => getSupabaseAdmin();
 
@@ -189,7 +189,7 @@ const ORDER_COLS = 'id, status, delivery_date, logzz_status, contact_id, custome
 
 /** Número para avisar o dono: o da Evolution conectado (como os avisos de venda); senão outro conectado. */
 async function ownerChannel(userId: string): Promise<AlertChannel | null> {
-    const { data } = await db().from('whatsapp_instances').select('id, user_id, instance_name, provider_type, status').eq('user_id', userId);
+    const { data } = await db().from('whatsapp_instances').select('id, user_id, instance_name, provider_type, status').eq('user_id', userId).neq('provider_type', 'INSTAGRAM');
     const connected = (data || []).filter(x => x.status === 'connected');
     const pick = connected.find(x => x.provider_type !== 'META') || connected[0];
     return pick ? { id: pick.id, user_id: pick.user_id, instance_name: pick.instance_name, provider_type: pick.provider_type } : null;
@@ -454,6 +454,13 @@ export async function processDueNotices(opts: { now?: Date; pauseMs?: () => numb
             : { data: null };
         const { data: sentToday } = await db().from('delivery_notices').select('id')
             .eq('order_id', order.id).eq('status', 'enviado').gte('sent_at', spAt(today, 0).toISOString()).limit(1);
+        const jid = noticeJid(contact?.whatsapp_id, order.customer_phone);
+        const fromInstagram = !!contact?.whatsapp_id?.endsWith('@instagram');
+        if (fromInstagram && !jid) {
+            await finish(n.id, 'pulado', 'Cliente do Instagram sem WhatsApp no pedido.');
+            res.skipped++;
+            continue;
+        }
 
         const check = checkBeforeSend({
             kind: n.kind,
@@ -465,7 +472,7 @@ export async function processDueNotices(opts: { now?: Date; pauseMs?: () => numb
             orderDeliveryDate: order.delivery_date,
             orderRaw: order.logzz_status,
             contactTag: contact?.ai_tag ?? null,
-            hasJid: !!contact?.whatsapp_id,
+            hasJid: !!jid,
             sentTodayForOrder: !!sentToday?.length,
             on: ctx.settings.on,
         });
@@ -502,7 +509,7 @@ export async function processDueNotices(opts: { now?: Date; pauseMs?: () => numb
             provider: ctx.provider,
             tpl,
             kind: n.kind,
-            jid: contact!.whatsapp_id,
+            jid: jid!,
             params,
             text,
             open,
@@ -512,7 +519,7 @@ export async function processDueNotices(opts: { now?: Date; pauseMs?: () => numb
             res.failed++;
             continue;
         }
-        await recordInChat(n.user_id, ctx.official.id, contact!.id, text, out.messageId, n.kind, out.via);
+        await recordInChat(n.user_id, ctx.official.id, contact!.id, fromInstagram ? `(Enviado no WhatsApp) ${text}` : text, out.messageId, n.kind, out.via);
         await finish(n.id, 'enviado', VIA_DETAIL[out.via], new Date().toISOString());
         res.sent++;
         if (out.via === 'gratis') res.free++;

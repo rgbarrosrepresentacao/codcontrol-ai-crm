@@ -39,7 +39,7 @@ export default function ModelosPage() {
             const { data: { user } } = await supabase.auth.getUser()
             if (!user) return
             const [nums, cfgs, camps] = await Promise.all([
-                supabase.from('whatsapp_instances').select('id, display_name, instance_name').eq('user_id', user.id).order('created_at'),
+                supabase.from('whatsapp_instances').select('id, display_name, instance_name').eq('user_id', user.id).neq('provider_type', 'INSTAGRAM').order('created_at'),
                 supabase.from('ai_configurations').select('id, instance_id, bot_name, system_prompt, is_active, audio_enabled, voice_id').eq('user_id', user.id),
                 supabase.from('campaigns').select('id', { count: 'exact', head: true }).eq('user_id', user.id).eq('is_active', true),
             ])

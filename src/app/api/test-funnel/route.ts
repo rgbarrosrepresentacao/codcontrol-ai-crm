@@ -52,6 +52,7 @@ export async function GET(req: NextRequest) {
         .from('whatsapp_instances')
         .select('instance_name, user_id')
         .eq('status', 'connected')
+        .neq('provider_type', 'INSTAGRAM')
         .limit(1)
         .maybeSingle();
 

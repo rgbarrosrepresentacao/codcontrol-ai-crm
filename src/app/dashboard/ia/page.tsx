@@ -67,7 +67,7 @@ export default function IAPage() {
             const { data: { user } } = await supabase.auth.getUser()
             if (!user) return
             const [instancesRes, configsRes, profileRes] = await Promise.all([
-                supabase.from('whatsapp_instances').select('*').eq('user_id', user.id),
+                supabase.from('whatsapp_instances').select('*').eq('user_id', user.id).neq('provider_type', 'INSTAGRAM'),
                 supabase.from('ai_configurations').select('*').eq('user_id', user.id),
                 supabase.from('profiles').select('openai_api_key').eq('id', user.id).single(),
             ])

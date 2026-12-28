@@ -99,6 +99,7 @@ export async function POST(req: NextRequest) {
         .select('id, instance_name, status, provider_type')
         .in('id', instanceIds)
         .eq('status', 'connected')
+        .neq('provider_type', 'INSTAGRAM')
 
     if (!instances || instances.length === 0) {
         return NextResponse.json({ error: 'Nenhuma instância conectada encontrada' }, { status: 400 })

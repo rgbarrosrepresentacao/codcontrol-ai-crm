@@ -28,7 +28,7 @@ export class AIService {
     /**
      * Extrai dados de pedido da conversa
      */
-    static async extractOrderData(messages: any[], openaiKey: string, options: { ownWay?: boolean } = {}): Promise<any> {
+    static async extractOrderData(messages: any[], openaiKey: string, options: { ownWay?: boolean; needPhone?: boolean } = {}): Promise<any> {
         try {
             const conversationText = messages.map(m => `${m.role === 'assistant' ? 'IA' : 'Cliente'}: ${m.content}`).join('\n');
             const response = await chatCompletion(openaiKey, {
@@ -41,7 +41,8 @@ export class AIService {
                             produto, variacao (tamanho e/ou cor escolhidos, ex: "M, Preto"), quantidade (número inteiro, padrão 1),
                             valor_total (número em reais, o valor FINAL combinado na conversa para o pedido inteiro),
                             usou_promocao (true se o valor final foi um preço promocional/condição especial liberada),
-                            preferencia_entrega (dia/horário que o cliente pediu, se pediu), observacoes,
+                            preferencia_entrega (dia/horário que o cliente pediu, se pediu), observacoes,${options.needPhone ? `
+                            telefone (número de WhatsApp com DDD que o cliente informou; null se não informou),` : ''}
                             cliente_confirmou (true SOMENTE se a IA enviou uma mensagem com "Resumo do pedido" e, DEPOIS dela, o cliente concordou — "sim", "pode", "isso", "confirmo", "tá certo" — sem pedir correção. Caso contrário, false).
                             REGRAS:
                             - Os dados do último "Resumo do pedido" que o cliente confirmou são os definitivos. O que faltar nele, pegue da conversa.

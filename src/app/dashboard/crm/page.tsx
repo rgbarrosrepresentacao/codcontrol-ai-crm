@@ -346,7 +346,7 @@ export default function CRMPage() {
                         </div>
                         <div>
                           <p className="font-medium text-slate-900 group-hover:text-emerald-700 transition-colors">{lead.name}</p>
-                          <p className="text-xs text-slate-500 font-medium">{lead.whatsapp_id.replace('@s.whatsapp.net', '')}</p>
+                          <p className="text-xs text-slate-500 font-medium">{lead.whatsapp_id.endsWith('@instagram') ? 'Direct do Instagram' : lead.whatsapp_id.replace('@s.whatsapp.net', '')}</p>
                         </div>
                       </div>
                     </td>

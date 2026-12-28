@@ -155,7 +155,8 @@ async function loadAccounts(settingsRows: Record<string, unknown>[]): Promise<Ac
     if (!ids.length) return [];
     const [profiles, instances, configs, open] = await Promise.all([
         db().from('profiles').select('id, is_admin, notification_whatsapp, openai_key_status').in('id', ids),
-        db().from('whatsapp_instances').select(INSTANCE_COLS).in('user_id', ids),
+        // O Instagram (Direct) não é um número de WhatsApp: o Vigia não confere.
+        db().from('whatsapp_instances').select(INSTANCE_COLS).in('user_id', ids).neq('provider_type', 'INSTAGRAM'),
         db().from('ai_configurations').select('user_id, instance_id, is_active, created_at').in('user_id', ids),
         db().from('owner_alerts').select('id, user_id, kind, ref, title, first_seen_at, alerted_at').in('user_id', ids).is('resolved_at', null),
     ]);

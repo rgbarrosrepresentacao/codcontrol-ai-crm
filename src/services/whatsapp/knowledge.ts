@@ -96,7 +96,9 @@ ${items.map(k => `- ID:${k.id} | Tipo:${k.media_type} | Nome:"${k.name}" | Descr
                     type: mType,
                     payload: { mediaUrl: item.media_url, knowledgeId: item.id, mediaName: item.name },
                     ai_generated: true,
-                    status: 'sent'
+                    status: 'sent',
+                    // Com o id, o CRM reconhece o "eco" do Instagram e atualiza entregue/lida.
+                    message_id: result.messageId
                 });
 
                 return true;

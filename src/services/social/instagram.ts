@@ -6,6 +6,8 @@ import { GRAPH_API_VERSION } from '@/lib/meta-graph';
 
 const GRAPH = `https://graph.instagram.com/${GRAPH_API_VERSION}`;
 const SCOPES = ['instagram_business_basic', 'instagram_business_content_publish'];
+/** Para a IA responder no Direct (precisa de aprovação da Meta para contas de clientes). */
+export const DIRECT_SCOPE = 'instagram_business_manage_messages';
 
 /** Só o domínio do site (APP_URL às vezes vem com um caminho, ex.: o do webhook). */
 export function siteOrigin(env: Record<string, string | undefined> = process.env): string {
@@ -21,9 +23,10 @@ export function instagramConfig(env: Record<string, string | undefined> = proces
     return { appId, appSecret, redirectUri: `${siteOrigin(env)}/api/social/instagram/callback`, ready: !!(appId && appSecret) };
 }
 
-export function authorizeUrl(state: string, env?: Record<string, string | undefined>): string {
+export function authorizeUrl(state: string, env?: Record<string, string | undefined>, direct = false): string {
     const c = instagramConfig(env);
-    const q = new URLSearchParams({ client_id: c.appId, redirect_uri: c.redirectUri, response_type: 'code', scope: SCOPES.join(','), state });
+    const scopes = direct ? [...SCOPES, DIRECT_SCOPE] : SCOPES;
+    const q = new URLSearchParams({ client_id: c.appId, redirect_uri: c.redirectUri, response_type: 'code', scope: scopes.join(','), state });
     return `https://www.instagram.com/oauth/authorize?${q.toString()}`;
 }
 
@@ -50,12 +53,12 @@ async function call(method: 'GET' | 'POST', url: string, params: Record<string, 
 }
 
 /** Código do login → token de 60 dias + dados da conta. */
-export async function exchangeCode(code: string): Promise<{ token: string; expiresAt: string; igUserId: string; username: string | null; picture: string | null }> {
+export async function exchangeCode(code: string): Promise<{ token: string; expiresAt: string; igUserId: string; username: string | null; picture: string | null; permissions: string[] }> {
     const c = instagramConfig();
     const short = await call('POST', 'https://api.instagram.com/oauth/access_token', {
         client_id: c.appId, client_secret: c.appSecret, grant_type: 'authorization_code', redirect_uri: c.redirectUri, code,
     });
-    const shortData = (Array.isArray(short.data) ? short.data[0] : short) as { access_token?: string };
+    const shortData = (Array.isArray(short.data) ? short.data[0] : short) as { access_token?: string; permissions?: string | string[] };
     if (!shortData?.access_token) throw new InstagramError('O Instagram não devolveu o acesso.');
     const long = await call('GET', 'https://graph.instagram.com/access_token', {
         grant_type: 'ig_exchange_token', client_secret: c.appSecret, access_token: shortData.access_token,
@@ -66,7 +69,8 @@ export async function exchangeCode(code: string): Promise<{ token: string; expir
     const me = await call('GET', `${GRAPH}/me`, { fields: 'user_id,username,profile_picture_url', access_token: token });
     const igUserId = String(me.user_id || me.id || '');
     if (!igUserId) throw new InstagramError('Não consegui ler a conta do Instagram.');
-    return { token, expiresAt, igUserId, username: (me.username as string) || null, picture: (me.profile_picture_url as string) || null };
+    const permissions = Array.isArray(shortData.permissions) ? shortData.permissions : String(shortData.permissions || '').split(',').filter(Boolean);
+    return { token, expiresAt, igUserId, username: (me.username as string) || null, picture: (me.profile_picture_url as string) || null, permissions };
 }
 
 export async function refreshToken(token: string): Promise<{ token: string; expiresAt: string }> {

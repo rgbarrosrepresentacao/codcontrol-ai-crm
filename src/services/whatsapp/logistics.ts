@@ -26,7 +26,8 @@ export class ContactService {
                 .from('contacts')
                 .update({
                     instance_id: instanceId,
-                    phone: phone,
+                    // Instagram não informa telefone (vem vazio): mantém o que já houver.
+                    phone: phone || existing.phone || null,
                     push_name: pushName || existing.push_name,
                     name: resolveContactName(existing, pushName, phone),
                     status: resolveContactStatus(existing.status),
@@ -48,9 +49,9 @@ export class ContactService {
             user_id: userId,
             instance_id: instanceId,
             whatsapp_id: remoteJid,
-            phone: phone,
+            phone: phone || null,
             push_name: pushName,
-            name: pushName || phone,
+            name: pushName || phone || null,
             status: 'active',
             last_message_at: new Date().toISOString(),
             followup_stage: 0

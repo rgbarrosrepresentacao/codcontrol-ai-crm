@@ -2,7 +2,7 @@ import { evolutionApi } from '@/lib/evolution';
 import { getSupabaseAdmin } from '@/lib/supabase-admin';
 import { chatCompletion } from '@/lib/openai-chat';
 import crypto from 'crypto';
-import { validateMediaBuffer, sanitizeStoragePath } from '@/lib/media-validator';
+import { validateMediaBuffer, sanitizeStoragePath, MEDIA_LIMITS } from '@/lib/media-validator';
 import { describeLocation } from '@/services/whatsapp/meta-normalize';
 import { fetchMediaBuffer } from '@/services/storage/chat-media';
 
@@ -50,8 +50,13 @@ export class ProcessorService {
         try {
             let audioBuffer: Buffer;
             let audioUrl = body.metaAudioUrl || body.data?.message?.audioMessage?.url || '';
+            // Meta e Instagram: o webhook já baixou o arquivo e guardou no Storage.
+            const stored = body.provider === 'meta' || body.provider === 'instagram';
+            // O Direct manda áudio em MP4/M4A: o Whisper reconhece o formato pelo nome do arquivo.
+            const ext = body.provider === 'instagram' ? (audioUrl.split('?')[0].split('.').pop() || 'm4a') : 'ogg';
+            const mime = ext === 'ogg' ? 'audio/ogg' : ext === 'mp3' ? 'audio/mpeg' : ext === 'wav' ? 'audio/wav' : 'audio/mp4';
 
-            if (body.provider === 'meta' && audioUrl) {
+            if (stored && audioUrl) {
                 console.log(`[ProcessorService] [META_AUDIO] Baixando áudio para transcrição: ${audioUrl}`);
                 audioBuffer = await fetchMediaBuffer(getSupabaseAdmin(), audioUrl);
             } else {
@@ -71,13 +76,16 @@ export class ProcessorService {
             }
 
             // ── Validação de tamanho do áudio recebido ──
-            const audioValidation = validateMediaBuffer(audioBuffer, 'audio/ogg', 'audio', `processor/${instanceName}`);
+            // Para o MP4 do Direct os primeiros bytes dizem "vídeo": nesse caso vale só o tamanho.
+            const audioValidation = ext === 'm4a' || ext === 'mp4'
+                ? { valid: audioBuffer.length <= MEDIA_LIMITS.audio, error: 'áudio grande demais' }
+                : validateMediaBuffer(audioBuffer, mime, 'audio', `processor/${instanceName}`);
             if (!audioValidation.valid) {
                 console.warn(`[MEDIA_REJECTED] [processor/${instanceName}] Áudio recebido rejeitado: ${audioValidation.error}`);
                 return { text: '[Audio muito grande para transcrever]', audioUrl: undefined };
             }
 
-            if (body.provider !== 'meta' || !audioUrl) {
+            if (!stored || !audioUrl) {
                 // Upload para Supabase Storage com path sanitizado
                 const supabase = getSupabaseAdmin();
                 const fileName = sanitizeStoragePath('audio', 'audio/ogg', `received-audios/${instanceName}`);
@@ -97,7 +105,7 @@ export class ProcessorService {
             }
 
             const formData = new FormData();
-            formData.append('file', new File([audioBuffer as any], 'audio.ogg', { type: 'audio/ogg' }));
+            formData.append('file', new File([audioBuffer as any], `audio.${ext}`, { type: mime }));
             formData.append('model', 'whisper-1');
             formData.append('language', 'pt');
 
@@ -130,8 +138,8 @@ export class ProcessorService {
     private static async analyzeImage(body: any, instanceName: string, openaiKey: string): Promise<string | null> {
         try {
             let base64Image: string | undefined;
-            if (body.provider === 'meta') {
-                // Meta: a foto já foi baixada pelo webhook e guardada no Storage.
+            if (body.provider === 'meta' || body.provider === 'instagram') {
+                // Meta e Instagram: a foto já foi baixada pelo webhook e guardada no Storage.
                 const url = body.metaMediaUrl || body.data?.message?.imageMessage?.url;
                 if (!url) return null;
                 const imgBuffer = await fetchMediaBuffer(getSupabaseAdmin(), url).catch(() => null);

@@ -3,7 +3,7 @@ import { useState } from 'react'
 import {
     Bot, UserCheck, ChevronLeft, Phone, Trash2, MoreVertical,
     Loader2, Command, Info, Flame, Snowflake, Eye, CheckCircle,
-    XCircle, MessageCircle, Wifi
+    XCircle, MessageCircle, Wifi, Instagram
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import React from 'react'
@@ -37,7 +37,7 @@ interface Props {
 const AI_ACTIVE_TAGS = new Set([null, undefined, 'INTERESSADO', 'POSSIVEL_COMPRADOR', 'LEAD_FRIO'])
 
 function displayName(c: Contact) {
-    return c.name || c.push_name || c.phone || c.whatsapp_id.split('@')[0]
+    return c.name || c.push_name || c.phone || (c.whatsapp_id.endsWith('@instagram') ? 'Cliente do Instagram' : c.whatsapp_id.split('@')[0])
 }
 
 function initials(name: string) {
@@ -209,8 +209,9 @@ export default function ChatHeader({
                         )}
                         {/* Origin badge */}
                         <span className="hidden lg:inline-flex items-center gap-1 text-[10px] px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 border border-slate-200 font-medium">
-                            <MessageCircle className="w-2.5 h-2.5" />
-                            WhatsApp
+                            {contact.whatsapp_id.endsWith('@instagram')
+                                ? <><Instagram className="w-2.5 h-2.5" /> Instagram</>
+                                : <><MessageCircle className="w-2.5 h-2.5" /> WhatsApp</>}
                         </span>
                         {/* Campaign badge */}
                         {contact.campaigns?.name && (
@@ -220,9 +221,11 @@ export default function ChatHeader({
                         )}
                     </div>
                     <div className="flex items-center gap-1.5 mt-0.5">
-                        <Phone className="w-3 h-3 text-slate-400 flex-shrink-0" />
+                        {contact.whatsapp_id.endsWith('@instagram')
+                            ? <Instagram className="w-3 h-3 text-slate-400 flex-shrink-0" />
+                            : <Phone className="w-3 h-3 text-slate-400 flex-shrink-0" />}
                         <span className="text-[11px] text-muted-foreground truncate">
-                            {contact.phone || contact.whatsapp_id.split('@')[0]}
+                            {contact.phone || (contact.whatsapp_id.endsWith('@instagram') ? 'Direct do Instagram' : contact.whatsapp_id.split('@')[0])}
                         </span>
                     </div>
                 </div>

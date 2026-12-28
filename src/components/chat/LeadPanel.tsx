@@ -479,7 +479,7 @@ export default function LeadPanel({ contact, conversationId, onClose, onUpdate, 
                                 <h2 className="mt-3 font-bold text-base tracking-tight truncate px-4">{name || 'Sem nome'}</h2>
                                 <p className="text-muted-foreground text-xs flex items-center justify-center gap-1.5 mt-0.5">
                                     <Phone className="w-3 h-3" />
-                                    {contact.phone || 'Sem telefone'}
+                                    {contact.phone || (contact.whatsapp_id.endsWith('@instagram') ? 'Direct do Instagram' : 'Sem telefone')}
                                 </p>
                                 {/* AI Tag badge */}
                                 {aiTagDisplay && (
@@ -552,7 +552,7 @@ export default function LeadPanel({ contact, conversationId, onClose, onUpdate, 
                                             <Clock className="w-3.5 h-3.5 text-primary" />
                                             <span className="text-[10px] font-bold uppercase tracking-wide text-muted-foreground">Origem</span>
                                         </div>
-                                        <p className="text-sm font-semibold mt-1.5">WhatsApp</p>
+                                        <p className="text-sm font-semibold mt-1.5">{contact.whatsapp_id.endsWith('@instagram') ? 'Instagram' : 'WhatsApp'}</p>
                                     </div>
                                 </div>
                             </div>

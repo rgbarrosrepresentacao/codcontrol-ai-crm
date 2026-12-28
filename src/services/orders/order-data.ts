@@ -29,6 +29,8 @@ export interface OrderData {
     preferencia_entrega: string | null;
     observacoes: string | null;
     cliente_confirmou: boolean;
+    /** WhatsApp informado pela cliente: só no Direct do Instagram, que não informa o número. */
+    telefone?: string | null;
 }
 
 function str(v: unknown): string | null {
@@ -44,12 +46,20 @@ function bool(v: unknown): boolean {
 }
 
 /** Normaliza o JSON devolvido pelo extrator (campos vazios viram null). */
+/** Só um WhatsApp com DDD vale (com 55 na frente, como os demais pedidos). */
+function whatsappDigits(value: string | null): string | null {
+    const d = (value || '').replace(/\D/g, '');
+    if (d.length === 10 || d.length === 11) return `55${d}`;
+    return d.startsWith('55') && (d.length === 12 || d.length === 13) ? d : null;
+}
+
 export function normalizeOrderData(raw: unknown): OrderData | null {
     if (!raw || typeof raw !== 'object') return null;
     const r = raw as Record<string, unknown>;
     const qty = Number.parseInt(String(r.quantidade ?? '1'), 10);
     const valor = typeof r.valor_total === 'number' ? r.valor_total : parseBRL(str(r.valor_total));
     const cepDigits = (str(r.cep) || '').replace(/\D/g, '');
+    const telefone = whatsappDigits(str(r.telefone));
     return {
         nome: str(r.nome),
         cpf: str(r.cpf),
@@ -69,6 +79,7 @@ export function normalizeOrderData(raw: unknown): OrderData | null {
         preferencia_entrega: str(r.preferencia_entrega),
         observacoes: str(r.observacoes),
         cliente_confirmou: bool(r.cliente_confirmou),
+        ...(telefone ? { telefone } : {}),
     };
 }
 
@@ -289,7 +300,7 @@ export function formatChangeRequestAlert(customerPhone: string, customerName: st
 }
 
 /** Linhas do resumo onde tamanho/cor NÃO são procurados ("Rosa" pode ser sobrenome). */
-const SUMMARY_SKIP_LINES = /^(?:nome|endereco|referencia|valor|pagamento|quantidade)\b/;
+const SUMMARY_SKIP_LINES = /^(?:nome|endereco|referencia|valor|pagamento|quantidade|whatsapp|telefone)\b/;
 /** Ordem em que a vendedora pede os dados: o que falta primeiro é pedido primeiro. */
 const PROBLEM_ORDER = ['tamanho', 'cor', 'nome completo', 'endereço', 'número da casa', 'ponto de referência'];
 const PLACEHOLDER_LABEL: Record<string, string> = {

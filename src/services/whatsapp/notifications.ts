@@ -4,6 +4,7 @@ import { toWhatsAppJid, toEvolutionNumber, phoneKey, isWithinServiceWindow, toTe
 import { MessageService } from '@/services/whatsapp/messages';
 import { MetaProvider, type MetaConfig } from '@/services/whatsapp/MetaProvider';
 import { supportInstance } from '@/services/signup/signup-code';
+import { labelInstagramContact } from '@/services/social/instagram-direct';
 
 /** Número que recebeu a mensagem da cliente (de onde o aviso sai primeiro). */
 export interface AlertChannel {
@@ -63,7 +64,8 @@ async function ownerWindowOpen(channel: AlertChannel, ownerPhone: string): Promi
  *    senão, o modelo aprovado "aviso_crm".
  * Nunca lança erro; devolve se algum caminho deu certo.
  */
-async function deliverToOwner(channel: AlertChannel, ownerPhone: string, message: string, kind: string): Promise<boolean> {
+async function deliverToOwner(channel: AlertChannel, ownerPhone: string, text: string, kind: string): Promise<boolean> {
+    const message = labelInstagramContact(text);
     if (await deliverOwnChannels(channel, ownerPhone, message, kind)) return true;
     return deliverViaSupport(channel, ownerPhone, message, kind);
 }
@@ -89,6 +91,8 @@ async function deliverViaSupport(channel: AlertChannel, ownerPhone: string, mess
 
 /** Tenta pelos números da própria conta. */
 async function deliverOwnChannels(channel: AlertChannel, ownerPhone: string, message: string, kind: string): Promise<boolean> {
+    // O Direct do Instagram não manda mensagem para telefone: sem WhatsApp na conta, vai pelo suporte.
+    if (channel.provider_type === 'INSTAGRAM') return false;
     if (channel.provider_type !== 'META') {
         const ok = await sendViaEvolution(channel.instance_name, ownerPhone, message);
         console.log(ok ? `[Notification] ✅ ${kind} enviado ao dono.` : `[Notification] ❌ Evolution não confirmou o envio (${kind}).`);

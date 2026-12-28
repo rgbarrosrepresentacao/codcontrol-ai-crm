@@ -63,7 +63,7 @@ export default function TestarIaPage() {
             const { data: { user } } = await supabase.auth.getUser()
             if (!user) return
             const [nums, camps] = await Promise.all([
-                supabase.from('whatsapp_instances').select('id, display_name, instance_name').eq('user_id', user.id).order('created_at'),
+                supabase.from('whatsapp_instances').select('id, display_name, instance_name').eq('user_id', user.id).neq('provider_type', 'INSTAGRAM').order('created_at'),
                 supabase.from('campaigns').select('id, name, instance_id, is_active').eq('user_id', user.id).order('created_at'),
             ])
             const list = (nums.data as Number_[]) || []

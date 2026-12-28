@@ -10,7 +10,7 @@ export default function PoliticaDePrivacidade() {
   return (
     <LegalLayout 
       title="Política de Privacidade" 
-      lastUpdated="17 de Dezembro de 2026"
+      lastUpdated="27 de Dezembro de 2026"
     >
       <section>
         <p>
@@ -26,15 +26,18 @@ export default function PoliticaDePrivacidade() {
           <li><strong>Operacionais:</strong> Dados técnicos e históricos de integrações com a API do WhatsApp para execução das automações.</li>
         </ul>
 
-        <h2 id="instagram">1.1 INSTAGRAM (POSTAGENS)</h2>
+        <h2 id="instagram">1.1 INSTAGRAM (POSTAGENS E DIRECT)</h2>
         <p>
           Quando o usuário conecta a conta profissional do Instagram em <strong>Redes sociais</strong>, recebemos da Meta, com a autorização dele: o identificador e o nome de usuário da conta, a foto de perfil e um token de acesso. Usamos as permissões <em>instagram_business_basic</em> e <em>instagram_business_content_publish</em> somente para mostrar qual conta está conectada e publicar as fotos, carrosséis e Reels que o próprio usuário criou ou agendou no CRM.
         </p>
+        <p>
+          Se o usuário ligar a <strong>IA no Direct</strong> (em Redes sociais), usamos também a permissão <em>instagram_business_manage_messages</em> para receber as mensagens que os clientes dele enviam à conta e responder em nome dele, inclusive com inteligência artificial. Recebemos: o texto e os anexos da mensagem, o identificador, o nome e o nome de usuário de quem escreveu e, quando a conversa começou em um anúncio, o título e o código do anúncio. Essas conversas aparecem no CRM do usuário e são usadas apenas para o atendimento (responder, registrar pedidos e avisar o usuário). Para escrever as respostas, o conteúdo é processado pelo provedor de inteligência artificial (OpenAI).
+        </p>
         <ul>
           <li>O token fica guardado criptografado e nunca é mostrado na tela nem compartilhado;</li>
-          <li>Não lemos mensagens, seguidores, comentários ou dados de outras pessoas pelo Instagram;</li>
+          <li>Não lemos seguidores nem comentários, e só recebemos mensagens do Direct se o usuário ligar essa função;</li>
           <li>As fotos e vídeos enviados para posts ficam guardados apenas para serem publicados;</li>
-          <li>O usuário pode desconectar a conta a qualquer momento no botão <strong>Desconectar</strong>: o token é apagado na hora e os posts agendados são cancelados. Também é possível remover o acesso pelo próprio Instagram em Configurações → Apps e sites.</li>
+          <li>O usuário pode desligar o Direct (botão <strong>Desligar</strong>) ou desconectar a conta (botão <strong>Desconectar</strong>) a qualquer momento: ao desconectar, o token é apagado na hora e os posts agendados são cancelados. As conversas já recebidas ficam no CRM até serem excluídas. Também é possível remover o acesso pelo próprio Instagram em Configurações → Apps e sites.</li>
         </ul>
 
         <h2>2. FINALIDADE</h2>
@@ -80,7 +83,7 @@ export default function PoliticaDePrivacidade() {
 
         <h2 id="exclusao-de-dados">5.1 COMO PEDIR A EXCLUSÃO DOS DADOS</h2>
         <p>
-          Para apagar os dados da sua conta, incluindo os dados recebidos do Instagram e da Meta, envie um e-mail para <strong>contato@codcontrolpro.bond</strong> com o assunto <strong>&quot;Exclusão de dados&quot;</strong> e o e-mail da sua conta no CodControl. Confirmamos o pedido e apagamos os dados em até 30 dias, guardando somente o que a lei obriga. Para apagar só os dados do Instagram, basta clicar em <strong>Desconectar</strong> em Redes sociais: o acesso é removido na hora.
+          Para apagar os dados da sua conta, incluindo os dados recebidos do Instagram e da Meta, envie um e-mail para <strong>contato@codcontrolpro.bond</strong> com o assunto <strong>&quot;Exclusão de dados&quot;</strong> e o e-mail da sua conta no CodControl. Confirmamos o pedido e apagamos os dados em até 30 dias, guardando somente o que a lei obriga. Para cortar o acesso ao Instagram, basta clicar em <strong>Desconectar</strong> em Redes sociais: o acesso é removido na hora. Para apagar também as conversas recebidas pelo Direct, envie o pedido para o mesmo e-mail. Clientes que conversaram pelo Direct com uma loja também podem pedir a exclusão pela loja ou por esse e-mail.
         </p>
 
         <h2>6. RETENÇÃO</h2>

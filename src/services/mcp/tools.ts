@@ -122,7 +122,7 @@ async function ownedCampaign(userId: string, id: string): Promise<Row | null> {
 }
 
 async function userInstances(userId: string): Promise<Row[]> {
-    const { data } = await db().from('whatsapp_instances').select('id, instance_name, display_name, status, provider_type').eq('user_id', userId);
+    const { data } = await db().from('whatsapp_instances').select('id, instance_name, display_name, status, provider_type').eq('user_id', userId).neq('provider_type', 'INSTAGRAM');
     return (data as Row[] | null) ?? [];
 }
 

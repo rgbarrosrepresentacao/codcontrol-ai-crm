@@ -22,6 +22,7 @@ export async function POST() {
             .from('whatsapp_instances')
             .select('id, instance_name, provider_type')
             .eq('user_id', user.id)
+            .neq('provider_type', 'INSTAGRAM')
 
         if (error) return NextResponse.json({ error: error.message }, { status: 500 })
 

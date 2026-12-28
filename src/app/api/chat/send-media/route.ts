@@ -5,6 +5,8 @@ import { resolveAccount } from '@/services/team/account'
 import { markAttendant } from '@/services/team/attendant'
 import { evolutionApi } from '@/lib/evolution'
 import { MetaProvider } from '@/services/whatsapp/MetaProvider'
+import { MessageService } from '@/services/whatsapp/messages'
+import { IG_PROVIDER, IG_UNSUPPORTED_FILE, instagramAttachmentType } from '@/services/social/instagram-direct'
 import { deliverableMediaUrl } from '@/services/storage/chat-media'
 import {
     validateMediaFile,
@@ -109,6 +111,11 @@ export async function POST(req: NextRequest) {
             `${account.accountId}/${conversationId}`
         )
 
+        // O Instagram aceita menos formatos (não aceita o áudio gravado aqui).
+        if (instance.provider_type === IG_PROVIDER && !instagramAttachmentType(mediaType, filePath)) {
+            return NextResponse.json({ error: IG_UNSUPPORTED_FILE }, { status: 422 })
+        }
+
         console.log(`[MEDIA_UPLOAD_START] [${logCtx}] path=${filePath} | size=${validation.sizeBytes}`)
 
         const { error: uploadError } = await supabaseAdmin.storage
@@ -155,6 +162,10 @@ export async function POST(req: NextRequest) {
                     throw new Error(result.error || `Falha ao enviar ${mediaType} via Meta`)
                 }
                 messageId = result.message_id || ''
+            } else if (instance.provider_type === IG_PROVIDER) {
+                const result = await MessageService.sendMedia(instance.id, contactWhatsappId, publicUrl, mediaType, caption)
+                if (!result.success) throw new Error(result.error || 'Falha ao enviar pelo Instagram')
+                messageId = result.messageId || ''
             } else {
                 // Provedor Evolution
                 if (mediaType === 'audio') {
@@ -204,6 +215,7 @@ export async function POST(req: NextRequest) {
                 type: mediaType,
                 ai_generated: false,
                 status: 'sent',
+                message_id: messageId || undefined,
                 ...(account.member ? { payload: { sender_name: account.member.name } } : {}),
             })
             .select('*')

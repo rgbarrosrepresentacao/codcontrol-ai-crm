@@ -4,6 +4,8 @@ import { evolutionApi } from '@/lib/evolution'
 import { createSupabaseServerClient } from '@/lib/supabase-server'
 import { resolveAccount } from '@/services/team/account'
 import { markAttendant } from '@/services/team/attendant'
+import { MessageService } from '@/services/whatsapp/messages'
+import { IG_PROVIDER } from '@/services/social/instagram-direct'
 
 export const dynamic = 'force-dynamic'
 
@@ -65,6 +67,12 @@ export async function POST(req: NextRequest) {
                 return NextResponse.json({ error: result.error || 'Falha ao enviar via Meta API' }, { status: 500 })
             }
             messageId = result.message_id || ''
+        } else if (instance.provider_type === IG_PROVIDER) {
+            const result = await MessageService.send(instance.id, contactWhatsappId, message.trim())
+            if (!result.success) {
+                return NextResponse.json({ error: result.error || 'Falha ao enviar pelo Instagram' }, { status: 500 })
+            }
+            messageId = result.messageId || ''
         } else {
             // Provedor Evolution (padrão)
             console.log(`[EVOLUTION_SEND] Enviando via Evolution. Instance: ${instance.instance_name} | To: ${contactWhatsappId}`);

@@ -6,6 +6,7 @@
  */
 import { getSupabaseAdmin } from '@/lib/supabase-admin';
 import { evolutionApi } from '@/lib/evolution';
+import { IG_PROVIDER } from '@/services/social/instagram-direct';
 
 /** Janela da API Oficial: fora dela só dá para mandar modelo aprovado. */
 export const META_WINDOW_HOURS = 24;
@@ -49,7 +50,18 @@ export async function sendManualText(userId: string, contactId: string, text: st
 
     let messageId = '';
     try {
-        if (instance.provider_type === 'META') {
+        if (instance.provider_type === IG_PROVIDER) {
+            const { data: lastIn } = await db.from('messages')
+                .select('created_at').eq('user_id', userId).eq('contact_id', contactId).eq('from_me', false)
+                .order('created_at', { ascending: false }).limit(1).maybeSingle();
+            if (!insideMetaWindow(lastIn?.created_at)) {
+                return { ok: false, error: `Pelo Direct só dá para responder até ${META_WINDOW_HOURS} horas depois da última mensagem da cliente. Já passou desse prazo: a cliente precisa mandar mensagem primeiro.` };
+            }
+            const { MessageService } = await import('@/services/whatsapp/messages');
+            const result = await MessageService.send(instance.id, to, body);
+            if (!result.success) return { ok: false, error: `O Instagram recusou o envio: ${result.error || 'erro desconhecido'}` };
+            messageId = result.messageId || '';
+        } else if (instance.provider_type === 'META') {
             const { data: lastIn } = await db.from('messages')
                 .select('created_at').eq('user_id', userId).eq('contact_id', contactId).eq('from_me', false)
                 .order('created_at', { ascending: false }).limit(1).maybeSingle();

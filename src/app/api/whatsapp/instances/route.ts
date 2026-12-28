@@ -21,6 +21,7 @@ export async function GET(req: NextRequest) {
             .from('whatsapp_instances')
             .select('id, instance_name, status, phone_number, user_id, provider_type')
             .eq('user_id', user.id)
+            .neq('provider_type', 'INSTAGRAM')
             .order('created_at', { ascending: false })
 
         if (error) return NextResponse.json({ error: error.message }, { status: 500 })

@@ -112,6 +112,15 @@ export type SendCheck =
 
 const skip = (reason: string): SendCheck => ({ action: 'skip', reason });
 
+/** Para onde vai o aviso: a conversa do WhatsApp; no Direct (sem número), o WhatsApp informado no pedido. */
+export function noticeJid(whatsappId: string | null | undefined, orderPhone: string | null | undefined): string | null {
+    if (!whatsappId) return null;
+    if (!whatsappId.endsWith('@instagram')) return whatsappId;
+    const d = (orderPhone || '').replace(/\D/g, '');
+    if (d.length === 10 || d.length === 11) return `55${d}@s.whatsapp.net`;
+    return d.length >= 12 ? `${d}@s.whatsapp.net` : null;
+}
+
 /** Na hora de sair: o aviso ainda vale? */
 export function checkBeforeSend(i: SendCheckInput): SendCheck {
     if (!i.on[i.kind]) return skip('Este aviso foi desligado.');

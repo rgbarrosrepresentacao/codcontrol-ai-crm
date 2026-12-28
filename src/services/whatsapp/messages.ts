@@ -3,8 +3,31 @@ import { evolutionApi } from '@/lib/evolution';
 import { MetaProvider, type MetaConfig } from './MetaProvider';
 import { deliverableMediaUrl } from '@/services/storage/chat-media';
 import { recordingDelayMs } from './funnel-flow';
+import { directMeta, instagramToken } from '@/services/social/direct-account';
+import {
+    IG_PROVIDER, IG_UNSUPPORTED_FILE, instagramAttachmentType, instagramRecipient,
+    sendInstagramAction, sendInstagramAttachment, sendInstagramText, type IgSendResult,
+} from '@/services/social/instagram-direct';
 
 export class MessageService {
+    /** Envio pelo Direct do Instagram: pega o token da conta e nunca lança erro. */
+    private static async viaInstagram(
+        instance: { user_id: string; meta_config: unknown },
+        remoteJid: string,
+        action: (token: string, to: string) => Promise<IgSendResult>,
+    ): Promise<IgSendResult> {
+        try {
+            const token = await instagramToken(getSupabaseAdmin(), instance.user_id, directMeta(instance.meta_config));
+            const result = await action(token, instagramRecipient(remoteJid));
+            if (!result.success) console.error(`[INSTAGRAM_SEND_FAILED] ${result.error}`);
+            return result;
+        } catch (err) {
+            const msg = err instanceof Error ? err.message : String(err);
+            console.error('[INSTAGRAM_SEND_FAILED]', msg);
+            return { success: false, error: msg };
+        }
+    }
+
     /**
      * Salva uma mensagem no histórico
      */
@@ -121,6 +144,7 @@ export class MessageService {
             .eq('id', instanceId)
             .single();
         if (error || !instance) return { success: false, error: 'Instância não encontrada' };
+        if (instance.provider_type === IG_PROVIDER) return this.sendMedia(instanceId, remoteJid, url, 'audio');
 
         const fileUrl = await deliverableMediaUrl(supabase, url);
         let buffer: Buffer;
@@ -163,11 +187,19 @@ export class MessageService {
             const supabase = getSupabaseAdmin();
             const { data: instance } = await supabase
                 .from('whatsapp_instances')
-                .select('instance_name, provider_type')
+                .select('instance_name, provider_type, user_id, meta_config')
                 .eq('id', instanceId)
                 .maybeSingle();
             if (!instance) return;
             if (instance.provider_type === 'META') { await new Promise(r => setTimeout(r, ms)); return; }
+            if (instance.provider_type === IG_PROVIDER) {
+                await this.viaInstagram(instance, remoteJid, async (token, to) => {
+                    await sendInstagramAction(token, to, 'typing_on');
+                    return { success: true };
+                });
+                await new Promise(r => setTimeout(r, ms));
+                return;
+            }
             await evolutionApi.sendPresence(instance.instance_name, remoteJid, 'composing', ms);
         } catch (err) {
             console.warn('[MessageService.showTyping] Falhou:', err instanceof Error ? err.message : err);
@@ -181,7 +213,7 @@ export class MessageService {
         const supabase = getSupabaseAdmin();
         const { data: instance, error } = await supabase
             .from('whatsapp_instances')
-            .select('instance_name, provider_type, meta_config, meta_access_token_encrypted')
+            .select('instance_name, provider_type, meta_config, meta_access_token_encrypted, user_id')
             .eq('id', instanceId)
             .single();
 
@@ -192,6 +224,16 @@ export class MessageService {
 
         // Arquivo do chat (pasta fechada): o WhatsApp recebe um link que vale 1 hora.
         url = await deliverableMediaUrl(supabase, url);
+
+        if (instance.provider_type === IG_PROVIDER) {
+            const attachment = instagramAttachmentType(type, url);
+            if (!attachment) return { success: false, error: IG_UNSUPPORTED_FILE };
+            return this.viaInstagram(instance, remoteJid, async (token, to) => {
+                const result = await sendInstagramAttachment(token, to, attachment, url);
+                if (result.success && caption) await sendInstagramText(token, to, caption);
+                return result;
+            });
+        }
 
         if (instance.provider_type === 'META') {
             // Validações defensivas para evitar falhas silenciosas
@@ -305,13 +347,23 @@ export class MessageService {
         // Busca info da instância para saber o provedor
         const { data: instance, error } = await supabase
             .from('whatsapp_instances')
-            .select('instance_name, provider_type, meta_config, meta_access_token_encrypted')
+            .select('instance_name, provider_type, meta_config, meta_access_token_encrypted, user_id')
             .eq('id', instanceId)
             .single();
 
         if (error || !instance) {
             console.error(`[MessageService.send] Instância ${instanceId} não encontrada:`, error);
             return { success: false, error: 'Instância não encontrada' };
+        }
+
+        if (instance.provider_type === IG_PROVIDER) {
+            const result = await this.viaInstagram(instance, remoteJid, (token, to) => sendInstagramText(token, to, text));
+            if (!result.success && contactId) {
+                await supabase.from('contacts')
+                    .update({ ai_tag: 'ATENCAO', notes: `[${new Date().toLocaleString('pt-BR')}] ❌ Instagram: falha de envio — ${result.error}` })
+                    .eq('id', contactId);
+            }
+            return result;
         }
 
         if (instance.provider_type === 'META') {

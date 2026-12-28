@@ -50,7 +50,7 @@ export default function CampaignsPage() {
 
       const [{ data: camps }, { data: insts }] = await Promise.all([
         supabase.from('campaigns').select('*').order('created_at', { ascending: false }),
-        supabase.from('whatsapp_instances').select('id, instance_name, display_name, provider_type').or('status.eq.connected,provider_type.eq.META')
+        supabase.from('whatsapp_instances').select('id, instance_name, display_name, provider_type').or('status.eq.connected,provider_type.eq.META').neq('provider_type', 'INSTAGRAM')
       ])
 
       setCampaigns(camps || [])

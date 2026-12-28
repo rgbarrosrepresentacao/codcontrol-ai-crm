@@ -220,7 +220,7 @@ export async function recordAiUsage(apiKey: string | null | undefined, entry: Us
 /* ─── Avisos ao dono da conta ───────────────────────────────────────────────── */
 
 async function ownerChannel(client: SupabaseClient, userId: string): Promise<AlertChannel | null> {
-    const { data } = await client.from('whatsapp_instances').select('id, user_id, instance_name, provider_type, status').eq('user_id', userId)
+    const { data } = await client.from('whatsapp_instances').select('id, user_id, instance_name, provider_type, status').eq('user_id', userId).neq('provider_type', 'INSTAGRAM')
     const connected = (data || []).filter((x: any) => x.status === 'connected')
     const pick: any = connected.find((x: any) => x.provider_type !== 'META') || connected[0]
     return pick ? { id: pick.id, user_id: pick.user_id, instance_name: pick.instance_name, provider_type: pick.provider_type } : null

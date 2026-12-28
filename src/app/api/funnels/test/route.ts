@@ -36,7 +36,7 @@ export async function POST(req: NextRequest) {
         if (!funnel) return fail('Funil não encontrado.', undefined, 404)
 
         const { data: instances } = await admin.from('whatsapp_instances')
-            .select('id, provider_type').eq('user_id', user.id).eq('status', 'connected')
+            .select('id, provider_type').eq('user_id', user.id).eq('status', 'connected').neq('provider_type', 'INSTAGRAM')
         const instance = funnel.instance_id
             ? instances?.find(i => i.id === funnel.instance_id)
             : instances?.find(i => i.provider_type !== 'META') ?? instances?.[0]

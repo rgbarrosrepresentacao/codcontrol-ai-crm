@@ -78,7 +78,7 @@ async function findOrder(userId: string, ev: PaymentEvent): Promise<OrderRow | n
 
 /** Número para avisar o dono: o da Evolution conectado; senão outro conectado. */
 async function ownerChannel(userId: string): Promise<AlertChannel | null> {
-    const { data } = await db().from('whatsapp_instances').select('id, user_id, instance_name, provider_type, status').eq('user_id', userId);
+    const { data } = await db().from('whatsapp_instances').select('id, user_id, instance_name, provider_type, status').eq('user_id', userId).neq('provider_type', 'INSTAGRAM');
     const connected = (data || []).filter(x => x.status === 'connected');
     const pick = connected.find(x => x.provider_type !== 'META') || connected[0];
     return pick ? { id: pick.id, user_id: pick.user_id, instance_name: pick.instance_name, provider_type: pick.provider_type } : null;

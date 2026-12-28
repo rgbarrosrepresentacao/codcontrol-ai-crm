@@ -83,7 +83,7 @@ export class FollowUpOperationsService {
             const { data: instances } = await supabase
                 .from('whatsapp_instances')
                 .select('instance_name, display_name, status, provider_type, meta_status')
-                .eq('user_id', userId);
+                .eq('user_id', userId).neq('provider_type', 'INSTAGRAM');
 
             // --- CÁLCULO DA FILA (QUEUE) ---
             const queue = {

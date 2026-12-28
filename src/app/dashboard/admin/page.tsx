@@ -16,7 +16,7 @@ export default async function AdminPage() {
         const [usersRes, instancesRes, plansRes, announcementsRes, materialsRes] = await Promise.all([
             // atendentes de equipe não são clientes
             adminSupabase.from('profiles').select('*, plans(name)').or('stripe_subscription_status.is.null,stripe_subscription_status.neq.team_member').order('created_at', { ascending: false }),
-            adminSupabase.from('whatsapp_instances').select('id, status'),
+            adminSupabase.from('whatsapp_instances').select('id, status').neq('provider_type', 'INSTAGRAM'),
             adminSupabase.from('plans').select('*'),
             adminSupabase.from('announcements').select('*').order('created_at', { ascending: false }),
             adminSupabase.from('academy_materials').select('*').order('created_at', { ascending: false })

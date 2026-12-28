@@ -17,6 +17,9 @@ import { HANDOFF_MESSAGES } from '@/lib/constants';
 import { ProductService } from '@/services/whatsapp/products';
 import { parseOptionList, formatBRL, type SaleMode } from '@/services/whatsapp/product-sheet';
 import { resolveSaleMode, scriptAsksCep } from '@/services/whatsapp/sale-mode';
+import { directMeta, instagramContactLabel } from '@/services/social/direct-account';
+import { IG_PROVIDER, splitForInstagram } from '@/services/social/instagram-direct';
+import { instagramAlertChannel, instagramContext } from '@/services/whatsapp/instagram-channel';
 import { notifyUser } from '@/services/push/push';
 import { messagePush, handoffPush, salePush, questionPush, quotePush, bookingPush, agendaPush } from '@/services/push/push-content';
 import { actionDetails, agendaAlertText, agendaContext, bookingFailedReply, claimsUnmarked, takeAgendaMarkers, BOOKING_FALLBACK_QUESTION, FALSE_BOOKING_INSTRUCTION, CHANGE_TITLES, changeDetails, type AgendaChange } from '@/services/agenda/agenda';
@@ -159,7 +162,7 @@ async function handleWebhookLogic(body: any, correlationId: string, isRetry: boo
     try {
         const { data: instData, error: instanceErr } = await supabase
             .from('whatsapp_instances')
-            .select('id, user_id, provider_type')
+            .select('id, user_id, provider_type, meta_config')
             .eq('instance_name', instanceName)
             .single();
 
@@ -173,11 +176,16 @@ async function handleWebhookLogic(body: any, correlationId: string, isRetry: boo
         instance = instData;
 
         const isMetaProvider = instance.provider_type === 'META';
+        const isInstagram = instance.provider_type === IG_PROVIDER;
+        const direct = isInstagram ? directMeta(instance.meta_config) : null;
+        // Direct: produtos, campanhas e jeito de atender são os do WhatsApp que o dono escolheu.
+        const catalogInstanceId: string = direct?.source_instance_id || instance.id;
         // Avisos ao dono saem pelo caminho certo para cada tipo de número (ver NotificationService).
-        const alertChannel = { id: instance.id, user_id: instance.user_id, instance_name: instanceName, provider_type: instance.provider_type };
+        const ownChannel = { id: instance.id, user_id: instance.user_id, instance_name: instanceName, provider_type: instance.provider_type };
+        const alertChannel = isInstagram ? await instagramAlertChannel(supabase, instance.user_id, catalogInstanceId, ownChannel) : ownChannel;
 
         const OPT_OUT_REGEX = /^(sair|parar|stop|cancelar|nao quero|não quero|descadastrar|remover|bloquear|chega|para|pare)\s*[!.]*$/i;
-        if (OPT_OUT_REGEX.test(rawText.trim())) {
+        if (!isInstagram && OPT_OUT_REGEX.test(rawText.trim())) {
             const phone = remoteJid.replace(/\D/g, '');
             const normalizedPhone = phone.startsWith('55') ? phone : '55' + phone;
 
@@ -226,12 +234,14 @@ async function handleWebhookLogic(body: any, correlationId: string, isRetry: boo
         const textMessage = result.text || '';
 
         // Sócio no WhatsApp: o dono da conta (WhatsApp de avisos) falando com o número da própria IA.
-        if (await isSocioMessage(profile, remoteJid)) {
+        if (!isInstagram && await isSocioMessage(profile, remoteJid)) {
             await handleSocioMessage({ userId: profile.id, instanceId: instance.id, remoteJid, text: textMessage, aiKey: profile.openai_api_key, correlationId: correlationIdFinal });
             return;
         }
 
-        const phone = remoteJid.replace(/\D/g, '');
+        // O Direct não informa telefone: nos avisos ao dono vai o @ da cliente.
+        const phone = isInstagram ? '' : remoteJid.replace(/\D/g, '');
+        const who = isInstagram ? instagramContactLabel(body.data?.igUsername) : phone;
         const contact = await ContactService.upsert(profile.id, instance.id, remoteJid, phone, body.data?.pushName);
         if (!contact) {
             throw new Error(`Failed to upsert contact for JID: ${remoteJid}`);
@@ -293,14 +303,14 @@ async function handleWebhookLogic(body: any, correlationId: string, isRetry: boo
                 const hasOrder = !!anyOrder?.length;
                 crisis = detectCrisis(textMessage, { hasOrder });
                 if (crisis) {
-                    const aiWillAnswer = !GuardService.shouldPauseAI(contact.ai_tag);
+                    const aiWillAnswer = !GuardService.shouldPauseAI(contact.ai_tag) && direct?.ai_on !== false;
                     console.log(`[CRISIS] [${correlationIdFinal}] ${crisis.reason} | tem pedido=${hasOrder} | IA responde=${aiWillAnswer}`);
                     if (!crisisAlertedRecently(contact.id)) {
                         const customerName = contact.name || body.data?.pushName || null;
-                        void notifyUser(profile.id, 'message', handoffPush(contact.id, customerName, phone, `Alerta de crise: ${crisis.reason}`));
+                        void notifyUser(profile.id, 'message', handoffPush(contact.id, customerName, who, `Alerta de crise: ${crisis.reason}`));
                         if (profile.notification_whatsapp) {
                             await NotificationService.sendSaleNotification(alertChannel, crisisAlertText({
-                                hit: crisis, name: customerName, phone, message: textMessage, hasOrder, aiWillAnswer, chatUrl: chatPageUrl(contact.id),
+                                hit: crisis, name: customerName, phone: who, message: textMessage, hasOrder, aiWillAnswer, chatUrl: chatPageUrl(contact.id),
                             }), profile.notification_whatsapp, 'Alerta de crise');
                         }
                     }
@@ -378,7 +388,7 @@ async function handleWebhookLogic(body: any, correlationId: string, isRetry: boo
 
         // Aviso no celular do dono (não espera: não pode atrasar a resposta da IA).
         if (!alreadySaved) {
-            void notifyUser(profile.id, 'message', messagePush(contact.id, contact.name || body.data?.pushName || null, phone, textMessage, isAudioMessage ? 'audio' : 'text'));
+            void notifyUser(profile.id, 'message', messagePush(contact.id, contact.name || body.data?.pushName || null, who, textMessage, isAudioMessage ? 'audio' : 'text'));
         }
 
         // ── VERIFICAÇÃO DA CONFIGURAÇÃO DA IA (Mapeada após a persistência da mensagem recebida) ──
@@ -386,7 +396,7 @@ async function handleWebhookLogic(body: any, correlationId: string, isRetry: boo
             .from('ai_configurations')
             .select('*')
             .eq('user_id', profile.id)
-            .or(`instance_id.eq.${instance.id},instance_id.is.null`)
+            .or(`instance_id.eq.${catalogInstanceId},instance_id.is.null`)
             .order('instance_id', { ascending: false, nullsFirst: false })
             .order('created_at', { ascending: false })
             .limit(1)
@@ -416,7 +426,7 @@ async function handleWebhookLogic(body: any, correlationId: string, isRetry: boo
             console.log(`[HANDOFF] [${correlationIdFinal}] Contato ${contact.id} ${contact.ai_tag || 'sem tag'} -> ${contact.ai_tag === 'PEDIDO_FECHADO' ? 'mantido PEDIDO_FECHADO' : newTag} (mensagem: "${textMessage.slice(0, 60)}").`);
 
             // Resposta automática só quando a IA ainda estava atendendo (não fala por cima do humano).
-            if (aiConfig && aiConfig.is_active && !aiAlreadyPaused) {
+            if (aiConfig && aiConfig.is_active && !aiAlreadyPaused && direct?.ai_on !== false) {
                 const replyText = optOutRequested ? HANDOFF_MESSAGES.OPT_OUT : HANDOFF_MESSAGES.HUMAN_REQUEST;
                 const sendResult = await MessageService.send(instance.id, remoteJid, replyText);
                 await supabase.from('messages').insert({
@@ -436,21 +446,21 @@ async function handleWebhookLogic(body: any, correlationId: string, isRetry: boo
             void notifyUser(profile.id, 'message', handoffPush(
                 contact.id,
                 contact.name || body.data?.pushName || null,
-                phone,
+                who,
                 optOutRequested ? 'Cliente pediu para parar de receber mensagens' : 'Cliente pediu para falar com uma pessoa'
             ));
             await NotificationService.sendOwnerAlert(
                 alertChannel,
                 profile.notification_whatsapp,
                 optOutRequested ? 'Cliente pediu para parar de receber mensagens' : 'Cliente pediu para falar com uma pessoa',
-                phone,
+                who,
                 contact.name || body.data?.pushName || null,
                 textMessage
             );
             return;
         }
 
-        if (!aiConfig || !aiConfig.is_active) {
+        if (!aiConfig || !aiConfig.is_active || direct?.ai_on === false) {
             console.log(`[CLIENT_WITHOUT_REPLY] [${correlationIdFinal}] IA desativada ou não configurada para este usuário. Mensagem recebida persistida no histórico.`);
             return;
         }
@@ -462,12 +472,12 @@ async function handleWebhookLogic(body: any, correlationId: string, isRetry: boo
         let catalogueContext = '';
         let intentResult = null;
 
-        catalogueContext = await CampaignService.getCatalogueSummary(profile.id, instance.id);
+        catalogueContext = await CampaignService.getCatalogueSummary(profile.id, catalogInstanceId);
         const isMultiProductMode = catalogueContext.length > 0;
 
         let campaignDecision: CampaignDecision | null = null;
         if (isMultiProductMode) {
-            intentResult = await CampaignService.detectWithAI(profile.id, instance.id, textMessage, profile.openai_api_key, originSource || '');
+            intentResult = await CampaignService.detectWithAI(profile.id, catalogInstanceId, textMessage, profile.openai_api_key, originSource || '');
 
             // Produto da mensagem: o detectado, o já guardado no contato ou o único da loja.
             // Guardar no contato evita perder a ficha quando a cliente não cita o produto.
@@ -478,7 +488,7 @@ async function handleWebhookLogic(body: any, correlationId: string, isRetry: boo
             };
             campaignDecision = chooseCampaign({ ...detection, singleActiveId: null });
             if (campaignDecision.reason === 'nenhuma') {
-                const onlyCampaign = await CampaignService.getSingleActiveCampaignId(profile.id, instance.id);
+                const onlyCampaign = await CampaignService.getSingleActiveCampaignId(profile.id, catalogInstanceId);
                 campaignDecision = chooseCampaign({ ...detection, singleActiveId: onlyCampaign });
             }
             campaignId = campaignDecision.campaignId;
@@ -552,7 +562,7 @@ async function handleWebhookLogic(body: any, correlationId: string, isRetry: boo
         let funnelJustStarted = false;
         const funnelIsLocked = (funnelStatus === 'FINALIZADO' || funnelStatus === 'TRANSBORDADO');
 
-        if (!funnelIsLocked && !duringFunnel && intentResult && intentResult.confidence_score >= 90) {
+        if (!isInstagram && !funnelIsLocked && !duringFunnel && intentResult && intentResult.confidence_score >= 90) {
             const { data: campaign } = await supabase
                 .from('campaigns')
                 .select('name')
@@ -730,7 +740,7 @@ async function handleWebhookLogic(body: any, correlationId: string, isRetry: boo
             }
         }
 
-        if (!funnelIsLocked && !isFunnelActive && (funnelStatus === 'INATIVO') && !funnelJustStarted) {
+        if (!isInstagram && !funnelIsLocked && !isFunnelActive && (funnelStatus === 'INATIVO') && !funnelJustStarted) {
             const { data: defaults } = await supabase.from('funnels').select('*').eq('user_id', profile.id).eq('is_default', true).eq('is_active', true).order('created_at', { ascending: false });
             const defFunnel = pickFunnel(defaults, instance.id);
             if (defFunnel) {
@@ -810,9 +820,11 @@ async function handleWebhookLogic(body: any, correlationId: string, isRetry: boo
             console.log(`[RETURNING_CLIENT] [${correlationId}] Cliente clicou de novo no anúncio; sem nova apresentação.`);
         }
         // A IA fica sabendo se a resposta dela vai virar áudio (senão ela diz "não consigo mandar áudio").
-        const willBeAudio = willReplyWithAudio({ audioEnabled: aiConfig.audio_enabled, customerSentAudio: isAudioMessage, preference: audioPreference });
-        const audioNote = audioContext({ audioEnabled: aiConfig.audio_enabled, willBeAudio, preference: audioPreference, askedNow: audioAskedNow });
+        const audioEnabled = isInstagram ? false : aiConfig.audio_enabled;
+        const willBeAudio = willReplyWithAudio({ audioEnabled, customerSentAudio: isAudioMessage, preference: audioPreference });
+        const audioNote = audioContext({ audioEnabled, willBeAudio, preference: audioPreference, askedNow: audioAskedNow });
         if (audioNote) customLeadContext += `\n${audioNote}`;
+        if (isInstagram) customLeadContext += `\n${instagramContext(saleMode)}`;
         if (intentResult && campaignDecision?.reason === 'temporaria') {
             customLeadContext += `\nIMPORTANTE: a cliente vinha falando de outro produto e agora parece falar do "${intentResult.campaign_name}" (certeza ${intentResult.confidence_score}%). Confirme de forma natural se é desse produto que ela quer saber antes de seguir.`;
         } else if (intentResult && campaignDecision?.reason === 'guardada') {
@@ -955,7 +967,9 @@ async function handleWebhookLogic(body: any, correlationId: string, isRetry: boo
             let tagged = false;
             let savedId: string | null = null;
             try {
-                const order = normalizeOrderData(await AIService.extractOrderData(formattedHistory, profile.openai_api_key, { ownWay }));
+                // Na entrega pelo Direct o WhatsApp precisa vir na conversa (o Instagram não informa).
+                const needPhone = isInstagram && saleMode === 'entrega';
+                const order = normalizeOrderData(await AIService.extractOrderData(formattedHistory, profile.openai_api_key, { ownWay, needPhone }));
                 if (!order) return { status: 'error', reason: 'não consegui ler os dados do pedido na conversa' };
                 order.cliente_confirmou = true; // o "sim" já foi conferido por regra fixa
 
@@ -989,7 +1003,8 @@ async function handleWebhookLogic(body: any, correlationId: string, isRetry: boo
                         }
                     }
                 }
-                const missing = [...new Set([...missingOrderFields(order, productOptions, { ownWay }), ...cepIssues])];
+                const phoneIssues = needPhone && !order.telefone ? ['WhatsApp com DDD'] : [];
+                const missing = [...new Set([...missingOrderFields(order, productOptions, { ownWay }), ...cepIssues, ...phoneIssues])];
                 if (missing.length) {
                     console.log(`[ORDER_GATE] [${correlationId}] Ainda não é venda | gatilho=${trigger} | faltando=${missing.join(', ')}`);
                     return { status: 'missing', order, missing };
@@ -1021,7 +1036,7 @@ async function handleWebhookLogic(body: any, correlationId: string, isRetry: boo
                     conversationId: conversationId || null,
                     campaignId: campaignId || null,
                     productId: sheetProductId,
-                    customerPhone: phone,
+                    customerPhone: phone || order.telefone || '',
                     order,
                     usedPromo,
                     saleType: ownWay ? 'livre' : undefined,
@@ -1045,7 +1060,8 @@ async function handleWebhookLogic(body: any, correlationId: string, isRetry: boo
                     void notifyUser(profile.id, 'sale', salePush(saved.id, order.nome, [order.produto, order.variacao].filter(Boolean).join(' — ') || null, formatBRL(order.valor_total) || null));
                     try {
                         if (profile.sale_notifications_enabled && profile.notification_whatsapp) {
-                            let text = formatSaleNotification(order, phone, usedPromo, ORDERS_PAGE_URL, { ownWay, payment: summaryPayment(summary) });
+                            const orderContact = isInstagram ? [order.telefone, who].filter(Boolean).join(' — ') : phone;
+                            let text = formatSaleNotification(order, orderContact, usedPromo, ORDERS_PAGE_URL, { ownWay, payment: summaryPayment(summary) });
                             if (spokenCep && (order.cep || '').replace(/\D/g, '') === spokenCep) {
                                 text += `\n\n📍 *CEP achado pelo endereço que a cliente falou* (ela não sabia o CEP). Confira o endereço antes de ${ownWay ? 'enviar' : 'lançar na Logzz'}.`;
                             }
@@ -1123,6 +1139,7 @@ async function handleWebhookLogic(body: any, correlationId: string, isRetry: boo
 
         // Meta: tique azul + "digitando…" enquanto a resposta é preparada (sem esperar).
         if (isMetaProvider) void MessageService.markMetaReadTyping(instance.id, key.id);
+        else if (isInstagram) void MessageService.showTyping(instance.id, remoteJid, 0);
 
         let funnelSummary = '';
         if (contact.current_funnel_id) {
@@ -1252,9 +1269,9 @@ async function handleWebhookLogic(body: any, correlationId: string, isRetry: boo
             // O dono fica sabendo mesmo que a resposta seja cancelada: o horário já está gravado.
             for (const change of agendaDone) {
                 const customerName = change.name || contact.name || body.data?.pushName || null;
-                void notifyUser(profile.id, 'message', agendaPush(contact.id, CHANGE_TITLES[change.kind], customerName, phone, changeDetails(change)));
+                void notifyUser(profile.id, 'message', agendaPush(contact.id, CHANGE_TITLES[change.kind], customerName, who, changeDetails(change)));
                 if (profile.notification_whatsapp) {
-                    void NotificationService.sendSaleNotification(alertChannel, agendaAlertText({ ...change, name: customerName }, { phone, chatUrl: chatPageUrl(contact.id) }), profile.notification_whatsapp, 'Agenda')
+                    void NotificationService.sendSaleNotification(alertChannel, agendaAlertText({ ...change, name: customerName }, { phone: who, chatUrl: chatPageUrl(contact.id) }), profile.notification_whatsapp, 'Agenda')
                         .catch(err => console.warn(`[AGENDA] [${correlationId}] Falha no aviso ao dono:`, err instanceof Error ? err.message : err));
                 }
             }
@@ -1273,7 +1290,7 @@ async function handleWebhookLogic(body: any, correlationId: string, isRetry: boo
 
         // Texto, áudio, ou os dois (resumo, pedido confirmado e link vão sempre por escrito).
         const mode = replyMode({
-            audioEnabled: aiConfig.audio_enabled,
+            audioEnabled,
             customerSentAudio: isAudioMessage,
             preference: audioPreference,
             isOrderSummary: isOrderSummary(reply),
@@ -1371,10 +1388,14 @@ async function handleWebhookLogic(body: any, correlationId: string, isRetry: boo
         /** Manda a resposta por escrito (em balões). Devolve false se foi cancelada antes do 1º balão. */
         const sendAsText = async (): Promise<boolean> => {
             // O "Resumo do pedido" e o "Posso confirmar?" vão juntos num balão só.
-            const messageBlocks = splitIntoBubbles(reply, ORDER_SUMMARY_MARKER);
+            // Instagram: cada mensagem tem limite de tamanho (uma linha no chat para cada uma).
+            const messageBlocks = splitIntoBubbles(reply, ORDER_SUMMARY_MARKER)
+                .flatMap(block => (isInstagram ? splitForInstagram(block) : [block]));
             for (const [index, block] of messageBlocks.entries()) {
                 const chunkTypingTime = Math.min(Math.max(block.length * 20, 800), 3000); // P2.3: Reduzido delay de digitação
-                if (!isMetaProvider) {
+                if (isInstagram) {
+                    void MessageService.showTyping(instance.id, remoteJid, 0);
+                } else if (!isMetaProvider) {
                     await evolutionApi.sendPresence(instanceName, remoteJid, 'composing');
                 } else if (index > 0) {
                     // Meta: o "digitando…" some quando o 1º balão sai; liga de novo para os próximos.
@@ -1449,11 +1470,11 @@ async function handleWebhookLogic(body: any, correlationId: string, isRetry: boo
                     .or(`ai_tag.is.null,ai_tag.not.in.(${blocked})`);
                 if (!recentlyAsked(contact.id, 'orcamento')) {
                     const customerName = contact.name || body.data?.pushName || null;
-                    void notifyUser(profile.id, 'message', quotePush(contact.id, customerName, phone));
+                    void notifyUser(profile.id, 'message', quotePush(contact.id, customerName, who));
                     let sentWa = false;
                     if (profile.notification_whatsapp) {
                         sentWa = await NotificationService.sendSaleNotification(alertChannel, quoteRequestText({
-                            name: customerName, phone, summary: quoteSummaryLines(reply), chatUrl: chatPageUrl(contact.id),
+                            name: customerName, phone: who, summary: quoteSummaryLines(reply), chatUrl: chatPageUrl(contact.id),
                         }), profile.notification_whatsapp, 'Pedido de orçamento');
                     }
                     console.log(`[QUOTE] [${correlationId}] Pedido de orçamento montado pela IA | aviso no WhatsApp=${sentWa}`);
@@ -1486,14 +1507,14 @@ async function handleWebhookLogic(body: any, correlationId: string, isRetry: boo
                     // Horário diferente avisa de novo; o mesmo pedido repetido não.
                     if (!recentlyAsked(contact.id, booking ? `horario:${call.reason.toLowerCase()}` : call.kind)) {
                         void notifyUser(profile.id, 'message', call.kind === 'chamar'
-                            ? handoffPush(contact.id, customerName, phone, 'A IA chamou você numa conversa')
+                            ? handoffPush(contact.id, customerName, who, 'A IA chamou você numa conversa')
                             : booking
-                                ? bookingPush(contact.id, customerName, phone, bookingDetails(call.reason))
-                                : questionPush(contact.id, customerName, phone, call.reason));
+                                ? bookingPush(contact.id, customerName, who, bookingDetails(call.reason))
+                                : questionPush(contact.id, customerName, who, call.reason));
                         let sentWa = false;
                         if (profile.notification_whatsapp) {
                             sentWa = await NotificationService.sendSaleNotification(alertChannel, ownerCallText({
-                                kind: call.kind, reason: call.reason, name: customerName, phone, question: textMessage, chatUrl: chatPageUrl(contact.id),
+                                kind: call.kind, reason: call.reason, name: customerName, phone: who, question: textMessage, chatUrl: chatPageUrl(contact.id),
                             }), profile.notification_whatsapp, call.kind === 'chamar' ? 'IA chamou o dono' : 'IA perguntou ao dono');
                         }
                         console.log(`[ASK_OWNER] [${correlationId}] ${call.kind === 'chamar' ? 'Chamou uma pessoa (IA pausada)' : 'Perguntou ao dono'} | motivo=${call.reason} | aviso no WhatsApp=${sentWa}`);
@@ -1514,11 +1535,11 @@ async function handleWebhookLogic(body: any, correlationId: string, isRetry: boo
                     .gte('created_at', new Date(Date.now() - 60 * 86_400_000).toISOString()).limit(1);
                 if (!anyOrder?.length && !recentlyAsked(contact.id, 'pedido')) {
                     const customerName = contact.name || body.data?.pushName || null;
-                    void notifyUser(profile.id, 'message', questionPush(contact.id, customerName, phone, 'acha que comprou, mas o pedido não está registrado'));
+                    void notifyUser(profile.id, 'message', questionPush(contact.id, customerName, who, 'acha que comprou, mas o pedido não está registrado'));
                     let sentWa = false;
                     if (profile.notification_whatsapp) {
                         sentWa = await NotificationService.sendSaleNotification(alertChannel, orderMissingText({
-                            name: customerName, phone, question: textMessage, chatUrl: chatPageUrl(contact.id),
+                            name: customerName, phone: who, question: textMessage, chatUrl: chatPageUrl(contact.id),
                         }), profile.notification_whatsapp, 'Pedido não registrado');
                     }
                     console.log(`[ORDER_MISSING] [${correlationId}] Cliente fala como quem comprou, mas não tem pedido | aviso no WhatsApp=${sentWa}`);
@@ -1536,7 +1557,7 @@ async function handleWebhookLogic(body: any, correlationId: string, isRetry: boo
                 userId: profile.id,
                 order: deliveryOrder,
                 contact: { id: contact.id, name: contact.name || body.data?.pushName || null },
-                phone,
+                phone: who,
                 conversationId,
                 textMessage,
                 reply,
@@ -1718,7 +1739,7 @@ async function handleWebhookLogic(body: any, correlationId: string, isRetry: boo
                     console.warn(`[ORDER_MISMATCH] [${correlationId}] Pedido não registrado | motivo=${reason} | ia_disse_confirmado=${replyClaimsConfirmed}`);
                     if (profile.sale_notifications_enabled && profile.notification_whatsapp) {
                         const gateOrder = finalGate && 'order' in finalGate ? finalGate.order : null;
-                        const alertText = formatOrderMismatchAlert(phone, gateOrder?.nome || contact.name || null, reason, chatPageUrl(contact.id), replyClaimsConfirmed);
+                        const alertText = formatOrderMismatchAlert(who, gateOrder?.nome || contact.name || null, reason, chatPageUrl(contact.id), replyClaimsConfirmed);
                         await NotificationService.sendSaleNotification(alertChannel, alertText, profile.notification_whatsapp, 'Alerta de pedido não registrado');
                     }
                 }
@@ -1728,7 +1749,7 @@ async function handleWebhookLogic(body: any, correlationId: string, isRetry: boo
                     const noted = await OrderService.appendNoteToPending(contact.id, `✏️ Depois de confirmar, a cliente pediu: "${textMessage.slice(0, 200)}"`);
                     console.log(`[ORDER_CHANGE] [${correlationId}] Cliente que já comprou pediu mudança | anotado no pedido=${noted}`);
                     if (profile.sale_notifications_enabled && profile.notification_whatsapp) {
-                        const alertText = formatChangeRequestAlert(phone, contact.name || null, textMessage, chatPageUrl(contact.id), { ownWay });
+                        const alertText = formatChangeRequestAlert(who, contact.name || null, textMessage, chatPageUrl(contact.id), { ownWay });
                         await NotificationService.sendSaleNotification(alertChannel, alertText, profile.notification_whatsapp, 'Alerta de mudança no pedido');
                     }
                 }

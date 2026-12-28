@@ -1,7 +1,7 @@
 'use client'
 import { useState, useMemo } from 'react'
 import { cn } from '@/lib/utils'
-import { Bot, UserCheck, Search, Filter } from 'lucide-react'
+import { Bot, UserCheck, Search, Filter, Instagram } from 'lucide-react'
 
 interface Contact {
     id: string
@@ -65,7 +65,7 @@ function isMine(c: Conversation, myUserId: string) {
 }
 
 function displayName(c: Contact) {
-    return c.name || c.push_name || c.phone || c.whatsapp_id.split('@')[0]
+    return c.name || c.push_name || c.phone || (c.whatsapp_id.endsWith('@instagram') ? 'Cliente do Instagram' : c.whatsapp_id.split('@')[0])
 }
 
 function initials(name: string) {
@@ -293,6 +293,12 @@ export default function ConversationList({ conversations, selectedId, search, on
                                                 grad
                                             )}>
                                                 {initials(name)}
+                                            </div>
+                                        )}
+
+                                        {conv.contact.whatsapp_id.endsWith('@instagram') && (
+                                            <div title="Direct do Instagram" className="absolute -top-0.5 -right-0.5 w-4 h-4 rounded-full border-2 border-white bg-pink-600 flex items-center justify-center shadow-sm">
+                                                <Instagram className="w-2.5 h-2.5 text-white" />
                                             </div>
                                         )}
 

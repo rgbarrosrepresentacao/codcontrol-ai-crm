@@ -22,7 +22,7 @@ export async function DELETE(req: NextRequest) {
         // 1. Busca a instância para ter certeza que ela existe e pegar o ID interno
         const { data: instData } = await supabaseAdmin
             .from('whatsapp_instances')
-            .select('id, user_id')
+            .select('id, user_id, provider_type')
             .eq('instance_name', instance)
             .single()
 
@@ -32,6 +32,11 @@ export async function DELETE(req: NextRequest) {
 
         if (instData.user_id !== user.id && !isAdmin) {
             return NextResponse.json({ error: 'Acesso negado' }, { status: 403 })
+        }
+
+        // Apagar a conta do Direct levaria junto as conversas: ela só desliga (tela Redes sociais).
+        if (instData.provider_type === 'INSTAGRAM') {
+            return NextResponse.json({ error: 'Para desligar o Direct, use a tela Redes sociais.' }, { status: 400 })
         }
 
         // 2. Tenta deletar na Evolution API primeiro

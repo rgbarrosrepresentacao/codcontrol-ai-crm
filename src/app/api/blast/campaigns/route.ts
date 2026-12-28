@@ -86,6 +86,7 @@ export async function POST(req: NextRequest) {
         .from('whatsapp_instances')
         .select('id, provider_type')
         .in('id', instance_ids)
+        .neq('provider_type', 'INSTAGRAM')
 
     if (instError || !instances || instances.length === 0) {
         return NextResponse.json({ error: 'Erro ao validar instâncias ou instâncias não encontradas' }, { status: 400 })

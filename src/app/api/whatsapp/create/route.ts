@@ -33,6 +33,7 @@ export async function POST(req: NextRequest) {
             .from('whatsapp_instances')
             .select('id', { count: 'exact' })
             .eq('user_id', user.id)
+            .neq('provider_type', 'INSTAGRAM') // o Direct não conta como número de WhatsApp
 
         if (existingCount !== null && existingCount >= maxWhatsapp) {
             return NextResponse.json({ error: `Seu plano permite até ${maxWhatsapp} números de WhatsApp. Apague um número antes de conectar outro.` }, { status: 403 })

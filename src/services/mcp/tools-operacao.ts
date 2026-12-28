@@ -130,7 +130,7 @@ const verResumo: McpTool = {
             db().from('messages').select('id', { count: 'exact', head: true }).eq('user_id', ctx.userId).eq('from_me', false).gte('created_at', since),
             db().from('contacts').select('id', { count: 'exact', head: true }).eq('user_id', ctx.userId).eq('ai_tag', 'HUMANO'),
             db().from('orders').select('id', { count: 'exact', head: true }).eq('user_id', ctx.userId).eq('status', 'lancar'),
-            db().from('whatsapp_instances').select('display_name, instance_name, status, provider_type, meta_status').eq('user_id', ctx.userId),
+            db().from('whatsapp_instances').select('display_name, instance_name, status, provider_type, meta_status').eq('user_id', ctx.userId).neq('provider_type', 'INSTAGRAM'),
         ]);
         const orders = (ordersRes.data || []) as Row[];
         const byStatus = new Map<string, { n: number; total: number }>();
@@ -228,7 +228,7 @@ const listarNumeros: McpTool = {
         parseArgs(emptySchema, args);
         const { data, error } = await db().from('whatsapp_instances')
             .select('id, display_name, instance_name, status, provider_type, meta_status, messages_received, messages_sent')
-            .eq('user_id', ctx.userId);
+            .eq('user_id', ctx.userId).neq('provider_type', 'INSTAGRAM');
         if (error) throw new Error(error.message);
         const rows = (data || []) as Row[];
         if (!rows.length) return 'Nenhum número de WhatsApp cadastrado.';

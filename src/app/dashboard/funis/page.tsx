@@ -88,7 +88,7 @@ export default function FunnelsPage() {
             const list = (data || []) as FunnelRow[]
             setFunnels(list)
             setLoading(false)
-            void supabase.from('whatsapp_instances').select('id, display_name, instance_name, phone_number, provider_type').order('created_at')
+            void supabase.from('whatsapp_instances').select('id, display_name, instance_name, phone_number, provider_type').neq('provider_type', 'INSTAGRAM').order('created_at')
                 .then(res => setNumbers((res.data || []) as NumberRow[]))
             if (!list.length) return
             void open((list.find(f => f.is_default) || list[0]).id)
