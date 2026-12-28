@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from 'react'
 import { supabase } from '@/lib/supabase'
-import { ShoppingBag, Loader2, AlertCircle, Copy, MessageCircle, RefreshCw, BellOff, Link2, Truck, CreditCard, BellRing } from 'lucide-react'
+import { ShoppingBag, Loader2, AlertCircle, Copy, MessageCircle, RefreshCw, BellOff, Link2, Truck, CreditCard, BellRing, Star } from 'lucide-react'
 import { toast } from 'sonner'
 import { formatBRL } from '@/services/whatsapp/product-sheet'
 import { PageShell, PageHeader, StatCard, EmptyState, cardClass, buttonClass } from '@/components/ui/page'
@@ -10,6 +10,7 @@ import LogzzWebhookCard from './LogzzWebhookCard'
 import DeliveryNoticesCard from './DeliveryNoticesCard'
 import PaymentWebhookCard from './PaymentWebhookCard'
 import PixReminderCard from './PixReminderCard'
+import ReviewRequestCard from './ReviewRequestCard'
 import { formatDateBr, weekdayPt } from '@/services/delivery/notice-text'
 
 type OrderStatus = 'lancar' | 'lancado' | 'entregue' | 'frustrado' | 'aguardando_pagamento' | 'pago' | 'cancelado'
@@ -109,6 +110,7 @@ export default function OrdersPage() {
   const [showNotices, setShowNotices] = useState(false)
   const [showPayments, setShowPayments] = useState(false)
   const [showReminder, setShowReminder] = useState(false)
+  const [showReviews, setShowReviews] = useState(false)
   const [accountType, setAccountType] = useState<string | null>(null)
 
   function load() {
@@ -176,7 +178,7 @@ export default function OrdersPage() {
       <PageHeader
         title="Pedidos"
         description="Vendas confirmadas no WhatsApp e vendas pagas pelo link (Kiwify, Hotmart, Cakto, Eduzz, Ticto)."
-        actions={<>
+        actions={<div className="flex flex-wrap items-center gap-2 sm:justify-end sm:max-w-[620px]">
           <button onClick={() => setShowLogzz(v => !v)} className={buttonClass.secondary}>
             <Link2 size={15} /> Ligar à Logzz
           </button>
@@ -189,16 +191,20 @@ export default function OrdersPage() {
           <button onClick={() => setShowReminder(v => !v)} className={buttonClass.secondary}>
             <BellRing size={15} /> Lembrete de Pix
           </button>
+          <button onClick={() => setShowReviews(v => !v)} className={buttonClass.secondary}>
+            <Star size={15} /> Avaliação no Google
+          </button>
           <button onClick={() => { setLoading(true); load() }} className={buttonClass.secondary}>
             <RefreshCw size={15} /> Atualizar
           </button>
-        </>}
+        </div>}
       />
 
       {showLogzz && <LogzzWebhookCard onChanged={() => load()} />}
       {showNotices && <DeliveryNoticesCard />}
       {showPayments && <PaymentWebhookCard onChanged={() => load()} />}
       {showReminder && <PixReminderCard />}
+      {showReviews && <ReviewRequestCard />}
 
       {tableMissing && !loading && (
         <div className="bg-amber-50 border border-amber-200 text-amber-800 p-4 rounded-xl text-sm flex gap-3">

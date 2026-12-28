@@ -351,6 +351,7 @@ export default function LeadPanel({ contact, conversationId, onClose, onUpdate, 
     const [snippets, setSnippets] = useState<QuickReply[]>([])
     const [copiedId, setCopiedId] = useState<string | null>(null)
     const [showSaleModal, setShowSaleModal] = useState(false)
+    const [askingReview, setAskingReview] = useState(false)
 
     const score = getScoreFromTag(contact.ai_tag)
     const scoreMeta = getScoreLabel(score)
@@ -392,6 +393,25 @@ export default function LeadPanel({ contact, conversationId, onClose, onUpdate, 
             toast.error(error.message || 'Erro ao atualizar lead')
         } finally {
             setSaving(false)
+        }
+    }
+
+    async function askReview() {
+        if (!window.confirm('Enviar agora o pedido de avaliação no Google para esta pessoa?\n\nSe ela não falou com o número oficial nas últimas 24 horas, a Meta cobra o envio.')) return
+        setAskingReview(true)
+        try {
+            const res = await fetch('/api/review-requests/send', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ contactId: contact.id }),
+            })
+            const data = await res.json().catch(() => ({}))
+            if (!res.ok) throw new Error(data.error || 'Não consegui enviar.')
+            toast.success('Pedido de avaliação enviado pelo número oficial.')
+        } catch (error) {
+            toast.error(error instanceof Error && error.message ? error.message : 'Não consegui enviar.')
+        } finally {
+            setAskingReview(false)
         }
     }
 
@@ -628,6 +648,16 @@ export default function LeadPanel({ contact, conversationId, onClose, onUpdate, 
                                         <span>Marcar Venda / Fechado</span>
                                         <DollarSign className="w-3.5 h-3.5 opacity-60" />
                                     </button>
+                                    {!contact.whatsapp_id.endsWith('@instagram') && (
+                                        <button
+                                            onClick={askReview}
+                                            disabled={askingReview}
+                                            className="col-span-2 flex items-center justify-center gap-2 px-3 py-2.5 bg-secondary/50 hover:bg-secondary/80 border border-border/40 rounded-xl text-xs font-semibold transition-all disabled:opacity-60"
+                                        >
+                                            {askingReview ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Star className="w-3.5 h-3.5 text-amber-500" />}
+                                            <span>Pedir avaliação no Google</span>
+                                        </button>
+                                    )}
                                     <button
                                         disabled
                                         title="Em breve"

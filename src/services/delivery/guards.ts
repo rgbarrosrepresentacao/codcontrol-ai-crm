@@ -1,6 +1,6 @@
 /**
  * Avisos de entrega x follow-up de vendas: quem recebeu um aviso de entrega
- * e não respondeu depois não recebe lembrete de venda.
+ * (ou um pedido de avaliação) e não respondeu depois não recebe lembrete de venda.
  * Se as tabelas dos avisos ainda não existirem, nada é bloqueado.
  */
 import { contactDoNotContactBlock } from '@/services/lgpd/do-not-contact';
@@ -20,7 +20,11 @@ export async function deliveryFollowUpBlock(supabase: Db, a: {
     let q = supabase.from('delivery_notices').select('id').eq('contact_id', a.contactId).eq('status', 'enviado');
     if (a.lastInboundAt) q = q.gt('sent_at', a.lastInboundAt);
     const { data } = await q.limit(1);
-    return data?.length ? 'A última mensagem para a cliente foi um aviso de entrega.' : null;
+    if (data?.length) return 'A última mensagem para a cliente foi um aviso de entrega.';
+    let r = supabase.from('review_requests').select('id').eq('contact_id', a.contactId).eq('status', 'enviado');
+    if (a.lastInboundAt) r = r.gt('sent_at', a.lastInboundAt);
+    const { data: asked } = await r.limit(1);
+    return asked?.length ? 'A última mensagem para a cliente foi um pedido de avaliação.' : null;
 }
 
 /** Pedido em andamento: nunca recebe lembrete de venda. */

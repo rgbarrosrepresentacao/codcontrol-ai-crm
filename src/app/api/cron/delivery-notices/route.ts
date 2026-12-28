@@ -1,7 +1,8 @@
-/** Cron (a cada 5 minutos): manda os avisos de entrega e os lembretes de Pix que já estão na hora (só das 8h às 21h). */
+/** Cron (a cada 5 minutos): manda os avisos de entrega, os lembretes de Pix e os pedidos de avaliação que já estão na hora (só das 8h às 21h). */
 import { NextRequest, NextResponse } from 'next/server';
 import { processDueNotices } from '@/services/delivery/notices';
 import { processDuePaymentReminders } from '@/services/payments/reminders';
+import { processDueReviewRequests } from '@/services/reviews/reviews';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 300;
@@ -26,7 +27,14 @@ export async function GET(req: NextRequest) {
         if (pix && (pix.sent || pix.failed || pix.skipped)) {
             console.log(`[PIX_LEMBRETE] Rodada: ${pix.sent} enviado(s), ${pix.skipped} pulado(s), ${pix.failed} com falha, ${pix.waiting} esperando.`);
         }
-        return NextResponse.json({ success: true, ...result, pix });
+        const reviews = await processDueReviewRequests().catch(err => {
+            console.error('[AVALIACAO] Falha no cron:', err instanceof Error ? err.message : err);
+            return null;
+        });
+        if (reviews && (reviews.sent || reviews.failed || reviews.skipped)) {
+            console.log(`[AVALIACAO] Rodada: ${reviews.sent} enviado(s), ${reviews.skipped} pulado(s), ${reviews.failed} com falha, ${reviews.waiting} esperando.`);
+        }
+        return NextResponse.json({ success: true, ...result, pix, reviews });
     } catch (err) {
         console.error('[DELIVERY_NOTICES] Falha no cron:', err instanceof Error ? err.message : err);
         return NextResponse.json({ success: false }, { status: 500 });

@@ -141,8 +141,8 @@ interface OrderRow {
     raw_data: Record<string, unknown> | null;
     created_at: string;
 }
-interface ContactRow { id: string; whatsapp_id: string | null; ai_tag: string | null; name: string | null; phone: string | null }
-const CONTACT_COLS = 'id, whatsapp_id, ai_tag, name, phone';
+export interface ContactRow { id: string; whatsapp_id: string | null; ai_tag: string | null; name: string | null; phone: string | null }
+export const CONTACT_COLS = 'id, whatsapp_id, ai_tag, name, phone';
 
 export interface ReminderRun { sent: number; free: number; paid: number; skipped: number; failed: number; later: number; waiting: number; note?: string }
 
@@ -150,7 +150,7 @@ async function finish(id: string, status: 'enviado' | 'falhou' | 'pulado', detai
     await db().from('payment_reminders').update({ status, detail, ...extra }).eq('id', id);
 }
 
-async function findContactByPhone(userId: string, phone: string): Promise<ContactRow | null> {
+export async function findContactByPhone(userId: string, phone: string): Promise<ContactRow | null> {
     const key = phoneKey(phone);
     if (!key) return null;
     const { data } = await db().from('contacts').select(CONTACT_COLS).eq('user_id', userId)
