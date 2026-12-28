@@ -16,6 +16,8 @@ export interface DirectMeta {
     /** Número de WhatsApp cujos produtos, campanhas e jeito de atender o Direct usa. */
     source_instance_id: string | null;
     ai_on: boolean;
+    /** Campanhas (produtos) que o dono desmarcou para o Direct. */
+    off_campaign_ids: string[];
 }
 
 export function directMeta(raw: unknown): DirectMeta {
@@ -26,6 +28,7 @@ export function directMeta(raw: unknown): DirectMeta {
         social_account_id: String(m.social_account_id || ''),
         source_instance_id: m.source_instance_id || null,
         ai_on: m.ai_on !== false,
+        off_campaign_ids: Array.isArray(m.off_campaign_ids) ? m.off_campaign_ids.map(String) : [],
     };
 }
 
@@ -72,7 +75,7 @@ export async function syncIceBreakers(db: Db, userId: string, meta: DirectMeta):
                 .eq('user_id', userId).eq('instance_id', meta.source_instance_id).eq('is_active', true).order('created_at', { ascending: true })
             : { data: [], error: null };
         if (error) throw new Error(error.message);
-        const questions = iceBreakerQuestions(data || []);
+        const questions = iceBreakerQuestions((data || []).filter(c => !meta.off_campaign_ids.includes(c.id)));
         await setInstagramIceBreakers(await instagramToken(db, userId, meta), questions);
         return questions.length;
     } catch (err) {
@@ -111,7 +114,7 @@ export async function connectDirect(
 
     const { data: rows } = await db.from('whatsapp_instances').select('id, provider_type, status')
         .eq('user_id', userId).order('created_at', { ascending: true });
-    const meta: DirectMeta = { ...base, source_instance_id: pickSourceInstance(rows || [])?.id || null, ai_on: true };
+    const meta: DirectMeta = { ...base, source_instance_id: pickSourceInstance(rows || [])?.id || null, ai_on: true, off_campaign_ids: [] };
     const { error } = await db.from('whatsapp_instances').insert({
         user_id: userId,
         instance_name: `ig_${account.igUserId}`,

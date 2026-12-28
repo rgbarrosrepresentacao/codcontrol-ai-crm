@@ -21,16 +21,16 @@ export async function GET() {
         .eq('user_id', user.id).order('created_at', { ascending: true })
     const accounts = (rows || []).filter(r => r.provider_type === IG_PROVIDER).map(r => {
         const meta = directMeta(r.meta_config)
-        return { id: r.id as string, username: meta.username, on: r.status === 'connected', aiOn: meta.ai_on, sourceInstanceId: meta.source_instance_id }
+        return { id: r.id as string, username: meta.username, on: r.status === 'connected', aiOn: meta.ai_on, sourceInstanceId: meta.source_instance_id, offCampaignIds: meta.off_campaign_ids }
     })
-    const { data: campaigns } = await db.from('campaigns').select('name, trigger_phrase, instance_id')
+    const { data: campaigns } = await db.from('campaigns').select('id, name, trigger_phrase, instance_id')
         .eq('user_id', user.id).eq('is_active', true).order('name')
     const numbers = (rows || []).filter(r => r.provider_type !== IG_PROVIDER)
         .map(r => ({
             id: r.id as string,
             name: (r.display_name || r.instance_name) as string,
             products: (campaigns || []).filter(c => c.instance_id === r.id)
-                .map(c => ({ name: c.name as string, trigger: (c.trigger_phrase || '') as string })),
+                .map(c => ({ id: c.id as string, name: c.name as string })),
         }))
 
     return NextResponse.json({
@@ -41,11 +41,11 @@ export async function GET() {
     })
 }
 
-/** Muda de qual número vêm os produtos e o atendimento, ou liga/desliga a resposta da IA. */
+/** Muda o número de onde vêm os produtos, quais produtos valem no Direct, ou liga/desliga a IA. */
 export async function PATCH(req: NextRequest) {
     const user = await currentUser()
     if (!user) return NextResponse.json({ error: 'Faça login de novo.' }, { status: 401 })
-    const { id, sourceInstanceId, aiOn } = await req.json().catch(() => ({}))
+    const { id, sourceInstanceId, aiOn, offCampaignIds } = await req.json().catch(() => ({}))
     if (!isUuid(id)) return NextResponse.json({ error: 'Conta inválida.' }, { status: 400 })
     const db = getSupabaseAdmin()
     const { data: row } = await db.from('whatsapp_instances').select('id, meta_config')
@@ -59,13 +59,27 @@ export async function PATCH(req: NextRequest) {
         const { data: source } = await db.from('whatsapp_instances').select('id')
             .eq('id', sourceInstanceId).eq('user_id', user.id).neq('provider_type', IG_PROVIDER).maybeSingle()
         if (!source) return NextResponse.json({ error: 'Número não encontrado.' }, { status: 404 })
+        // A escolha de produtos é de cada número: trocando o número, todos voltam a valer.
+        if (meta.source_instance_id !== sourceInstanceId) meta.off_campaign_ids = []
         meta.source_instance_id = sourceInstanceId
+    }
+    if (offCampaignIds !== undefined) {
+        if (!Array.isArray(offCampaignIds) || offCampaignIds.length > 200 || !offCampaignIds.every(v => isUuid(v))) {
+            return NextResponse.json({ error: 'Produto inválido.' }, { status: 400 })
+        }
+        const { data: products } = meta.source_instance_id
+            ? await db.from('campaigns').select('id').eq('user_id', user.id).eq('instance_id', meta.source_instance_id).eq('is_active', true)
+            : { data: [] }
+        if (products?.length && products.every(p => offCampaignIds.includes(p.id))) {
+            return NextResponse.json({ error: 'Deixe pelo menos um produto marcado.' }, { status: 400 })
+        }
+        meta.off_campaign_ids = offCampaignIds
     }
     const { error } = await db.from('whatsapp_instances').update({ meta_config: meta, updated_at: new Date().toISOString() }).eq('id', id)
     if (error) return NextResponse.json({ error: 'Não consegui salvar.' }, { status: 500 })
-    // Trocou o número: os botões de produto do Direct mudam junto.
-    if (sourceInstanceId !== undefined) await syncIceBreakers(db, user.id, meta)
-    return NextResponse.json({ ok: true })
+    // Trocou o número ou os produtos: os botões do Direct mudam junto.
+    const buttons = sourceInstanceId !== undefined || offCampaignIds !== undefined ? await syncIceBreakers(db, user.id, meta) : undefined
+    return NextResponse.json({ ok: true, ...(buttons === null ? { warning: 'Salvei, mas o Instagram não trocou os botões agora. Toque em "Atualizar botões do Direct".' } : {}) })
 }
 
 /** "Atualizar botões": depois de criar, mudar ou desligar uma campanha. */

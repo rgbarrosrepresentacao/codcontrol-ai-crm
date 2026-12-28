@@ -99,6 +99,8 @@ describe('conta ligada', () => {
     it('a IA vem ligada e usa o número oficial por padrão', () => {
         expect(directMeta({}).ai_on).toBe(true)
         expect(directMeta({ ai_on: false }).ai_on).toBe(false)
+        expect(directMeta({}).off_campaign_ids).toEqual([]);
+        expect(directMeta({ off_campaign_ids: ['x'] }).off_campaign_ids).toEqual(['x']);
         const rows = [
             { id: 'ig', provider_type: 'INSTAGRAM', status: 'connected' },
             { id: 'qr', provider_type: 'EVOLUTION', status: 'connected' },

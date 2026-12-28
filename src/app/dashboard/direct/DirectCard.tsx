@@ -6,30 +6,33 @@ import { Copy, Loader2, MessageCircle } from 'lucide-react'
 import { Card, buttonClass } from '@/components/ui/page'
 import { cn } from '@/lib/utils'
 
-interface DirectAccount { id: string; username: string | null; on: boolean; aiOn: boolean; sourceInstanceId: string | null }
+interface DirectAccount { id: string; username: string | null; on: boolean; aiOn: boolean; sourceInstanceId: string | null; offCampaignIds: string[] }
 interface Direct {
     available: boolean
     accounts?: DirectAccount[]
-    numbers?: { id: string; name: string; products: { name: string; trigger: string }[] }[]
+    numbers?: { id: string; name: string; products: Product[] }[]
     setup?: { webhookUrl: string; verifyToken: string | null } | null
 }
 
 const CONNECT_URL = '/api/social/instagram/connect?direct=1'
 
-function Products({ list }: { list?: { name: string; trigger: string }[] }) {
+interface Product { id: string; name: string }
+
+function Products({ list, off, busy, onChange }: { list?: Product[]; off: string[]; busy: boolean; onChange: (off: string[]) => void }) {
     if (!list) return null
     return (
         <div className="rounded-lg bg-slate-50 px-3 py-2 space-y-1">
-            <p className="text-sm font-medium text-slate-700">Produtos que a IA conhece no Direct</p>
-            {list.length === 0
-                ? <p className="text-sm text-slate-500">Esse número não tem campanha ligada.</p>
-                : (
-                    <ul className="text-sm text-slate-600 list-disc pl-5">
-                        {list.map(p => <li key={p.name}>{p.name}</li>)}
-                    </ul>
-                )}
+            <p className="text-sm font-medium text-slate-700">Produtos que a IA vende no Direct</p>
+            {list.length === 0 && <p className="text-sm text-slate-500">Esse número não tem campanha ligada.</p>}
+            {list.map(p => (
+                <label key={p.id} className="flex items-center gap-2 text-sm text-slate-700">
+                    <input type="checkbox" className="w-4 h-4 accent-emerald-600" checked={!off.includes(p.id)} disabled={busy}
+                        onChange={e => onChange(e.target.checked ? off.filter(id => id !== p.id) : [...off, p.id])} />
+                    {p.name}
+                </label>
+            ))}
             <p className="text-xs text-slate-500">
-                A IA descobre o produto pelo que a cliente escreve e guarda na conversa. Para mudar essa lista, vá em <Link href="/dashboard/ia/campanhas" className="underline">Campanhas</Link>.
+                A IA só oferece os produtos marcados, e os botões mudam junto. Campanha nova já entra marcada. Para criar ou mudar um produto, vá em <Link href="/dashboard/ia/campanhas" className="underline">Campanhas</Link>.
             </p>
         </div>
     )
@@ -59,8 +62,10 @@ export function DirectCard() {
         setBusy(true)
         try {
             const res = await fetch(init.url || '/api/social/direct', { headers: { 'Content-Type': 'application/json' }, ...init })
-            if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || 'Não consegui salvar.')
-            toast.success(done)
+            const json = await res.json().catch(() => ({}))
+            if (!res.ok) throw new Error(json.error || 'Não consegui salvar.')
+            if (json.warning) toast.warning(json.warning)
+            else toast.success(done)
             setVersion(v => v + 1)
         } catch (err) {
             toast.error(err instanceof Error ? err.message : 'Não consegui salvar.')
@@ -110,13 +115,14 @@ export function DirectCard() {
                                     {numbers.map(n => <option key={n.id} value={n.id}>{n.name}</option>)}
                                 </select>
                             </label>
-                            <Products list={numbers.find(n => n.id === a.sourceInstanceId)?.products} />
+                            <Products list={numbers.find(n => n.id === a.sourceInstanceId)?.products} off={a.offCampaignIds} busy={busy}
+                                onChange={off => void send({ method: 'PATCH', body: JSON.stringify({ id: a.id, offCampaignIds: off }) }, 'Salvo.')} />
                             <div className="flex flex-wrap items-center gap-2">
                                 <button type="button" className={buttonClass.secondary} disabled={busy}
                                     onClick={() => void send({ method: 'POST', body: JSON.stringify({ id: a.id }) }, 'Botões atualizados.')}>
                                     Atualizar botões do Direct
                                 </button>
-                                <span className="text-xs text-slate-500">Põe um botão por produto (até 4) para a cliente tocar ao abrir a conversa. Use depois de mudar uma campanha.</span>
+                                <span className="text-xs text-slate-500">Põe um botão por produto marcado (até 4) para a cliente tocar ao abrir a conversa. Use depois de mudar uma campanha.</span>
                             </div>
                             <label className="flex items-center gap-2 text-sm text-slate-700">
                                 <input type="checkbox" className="w-4 h-4 accent-emerald-600" checked={a.aiOn} disabled={busy}

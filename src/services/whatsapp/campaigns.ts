@@ -3,22 +3,24 @@ import { chatCompletion } from '@/lib/openai-chat';
 
 
 export class CampaignService {
-    static async getCatalogueSummary(userId: string, instanceId: string): Promise<string> {
+    /** `exclude`: campanhas que não valem nesta conversa (produtos desmarcados no Direct). */
+    static async getCatalogueSummary(userId: string, instanceId: string, exclude: string[] = []): Promise<string> {
         const supabase = getSupabaseAdmin();
-        const { data: campaigns } = await supabase
+        const { data } = await supabase
             .from('campaigns')
-            .select('name, trigger_phrase')
+            .select('id, name, trigger_phrase')
             .eq('user_id', userId)
             .eq('instance_id', instanceId)
             .eq('is_active', true);
 
-        if (!campaigns || campaigns.length === 0) return '';
+        const campaigns = (data || []).filter(c => !exclude.includes(c.id));
+        if (campaigns.length === 0) return '';
 
         return campaigns.map(c => `- ${c.name}: Gatilho: ${c.trigger_phrase}`).join('\n');
     }
 
     /** Loja com um produto só: devolve o id da única campanha ativa da instância (senão null). */
-    static async getSingleActiveCampaignId(userId: string, instanceId: string): Promise<string | null> {
+    static async getSingleActiveCampaignId(userId: string, instanceId: string, exclude: string[] = []): Promise<string | null> {
         const supabase = getSupabaseAdmin();
         const { data } = await supabase
             .from('campaigns')
@@ -26,20 +28,22 @@ export class CampaignService {
             .eq('user_id', userId)
             .eq('instance_id', instanceId)
             .eq('is_active', true)
-            .limit(2);
-        return data && data.length === 1 ? data[0].id : null;
+            .limit(2 + exclude.length);
+        const campaigns = (data || []).filter(c => !exclude.includes(c.id));
+        return campaigns.length === 1 ? campaigns[0].id : null;
     }
 
-    static async detect(userId: string, instanceId: string, textMessage: string): Promise<string | null> {
+    static async detect(userId: string, instanceId: string, textMessage: string, exclude: string[] = []): Promise<string | null> {
         const supabase = getSupabaseAdmin();
-        const { data: campaigns } = await supabase
+        const { data } = await supabase
             .from('campaigns')
             .select('*')
             .eq('user_id', userId)
             .eq('instance_id', instanceId)
             .eq('is_active', true);
 
-        if (!campaigns || campaigns.length === 0) return null;
+        const campaigns = (data || []).filter(c => !exclude.includes(c.id));
+        if (campaigns.length === 0) return null;
 
         const normalize = (txt: string) => txt?.toLowerCase()?.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[.,\/#!$%\^&\*;:{}=\-_`~()!]/g,"")?.replace(/\s{2,}/g," ")?.trim() || "";
         const normalizedMessage = normalize(textMessage);
@@ -66,7 +70,7 @@ export class CampaignService {
     /**
      * Usa IA para detectar intenção de produto com Score de Confiança (Engine V2)
      */
-    static async detectWithAI(userId: string, instanceId: string, textMessage: string, openaiKey: string, origin: string = ''): Promise<{ 
+    static async detectWithAI(userId: string, instanceId: string, textMessage: string, openaiKey: string, origin: string = '', exclude: string[] = []): Promise<{ 
         campaign_id: string | null, 
         campaign_name: string | null,
         confidence_score: number, 
@@ -74,7 +78,7 @@ export class CampaignService {
     }> {
         const supabase = getSupabaseAdmin();
         // 1. Tenta a detecção rápida por texto (Score 100 se bater exato)
-        const fastId = await this.detect(userId, instanceId, textMessage);
+        const fastId = await this.detect(userId, instanceId, textMessage, exclude);
         if (fastId) {
             const { data: camp } = await supabase.from('campaigns').select('name').eq('id', fastId).single();
             return {
@@ -86,14 +90,15 @@ export class CampaignService {
         }
 
         // 2. Busca campanhas disponíveis para esta instância
-        const { data: campaigns } = await supabase
+        const { data: active } = await supabase
             .from('campaigns')
             .select('id, name, trigger_phrase')
             .eq('user_id', userId)
             .eq('instance_id', instanceId)
             .eq('is_active', true);
 
-        if (!campaigns || campaigns.length === 0) {
+        const campaigns = (active || []).filter(c => !exclude.includes(c.id));
+        if (campaigns.length === 0) {
             return { campaign_id: null, campaign_name: null, confidence_score: 0, reason: "Nenhuma campanha ativa encontrada." };
         }
 

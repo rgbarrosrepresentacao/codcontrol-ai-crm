@@ -27,3 +27,6 @@ export async function instagramAlertChannel(db: Db, userId: string, preferredId:
 
 /** No Direct a cliente costuma perguntar o preço sem dizer de qual produto. */
 export const DIRECT_UNKNOWN_PRODUCT = 'Há mais de um produto e ainda não dá para saber qual a cliente quer: não adivinhe nem passe preço. Pergunte de forma natural qual deles é, citando os nomes.';
+
+/** O dono desmarcou algum produto no Direct: a IA fica só nos marcados. */
+export const DIRECT_ONLY_MARKED = 'Neste Instagram você atende somente os produtos listados em "PRODUTOS QUE VOCÊ REPRESENTA". Não ofereça, não passe preço e não fale de outro produto; se perguntarem por outro, diga com educação que por aqui você não atende esse.';

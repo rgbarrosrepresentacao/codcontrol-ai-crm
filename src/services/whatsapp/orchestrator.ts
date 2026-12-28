@@ -19,7 +19,7 @@ import { parseOptionList, formatBRL, type SaleMode } from '@/services/whatsapp/p
 import { resolveSaleMode, scriptAsksCep } from '@/services/whatsapp/sale-mode';
 import { directMeta, instagramContactLabel } from '@/services/social/direct-account';
 import { IG_PROVIDER, splitForInstagram } from '@/services/social/instagram-direct';
-import { DIRECT_UNKNOWN_PRODUCT, instagramAlertChannel, instagramContext } from '@/services/whatsapp/instagram-channel';
+import { DIRECT_ONLY_MARKED, DIRECT_UNKNOWN_PRODUCT, instagramAlertChannel, instagramContext } from '@/services/whatsapp/instagram-channel';
 import { notifyUser } from '@/services/push/push';
 import { messagePush, handoffPush, salePush, questionPush, quotePush, bookingPush, agendaPush } from '@/services/push/push-content';
 import { actionDetails, agendaAlertText, agendaContext, bookingFailedReply, claimsUnmarked, takeAgendaMarkers, BOOKING_FALLBACK_QUESTION, FALSE_BOOKING_INSTRUCTION, CHANGE_TITLES, changeDetails, type AgendaChange } from '@/services/agenda/agenda';
@@ -467,28 +467,32 @@ async function handleWebhookLogic(body: any, correlationId: string, isRetry: boo
 
         const FunnelService = (await import('@/services/whatsapp/funnels')).FunnelService;
 
-        let campaignId = contact.active_campaign_id;
+        // Direct: um produto desmarcado não vale, mesmo que já estivesse guardado na conversa.
+        const offProducts: string[] = direct?.off_campaign_ids || [];
+        const savedCampaignId: string | null = contact.active_campaign_id && !offProducts.includes(contact.active_campaign_id) ? contact.active_campaign_id : null;
+
+        let campaignId = savedCampaignId;
         let campaignPrompt = '';
         let catalogueContext = '';
         let intentResult = null;
 
-        catalogueContext = await CampaignService.getCatalogueSummary(profile.id, catalogInstanceId);
+        catalogueContext = await CampaignService.getCatalogueSummary(profile.id, catalogInstanceId, offProducts);
         const isMultiProductMode = catalogueContext.length > 0;
 
         let campaignDecision: CampaignDecision | null = null;
         if (isMultiProductMode) {
-            intentResult = await CampaignService.detectWithAI(profile.id, catalogInstanceId, textMessage, profile.openai_api_key, originSource || '');
+            intentResult = await CampaignService.detectWithAI(profile.id, catalogInstanceId, textMessage, profile.openai_api_key, originSource || '', offProducts);
 
             // Produto da mensagem: o detectado, o já guardado no contato ou o único da loja.
             // Guardar no contato evita perder a ficha quando a cliente não cita o produto.
             const detection = {
-                current: contact.active_campaign_id || null,
+                current: savedCampaignId,
                 detectedId: intentResult?.campaign_id || null,
                 score: intentResult?.confidence_score || 0,
             };
             campaignDecision = chooseCampaign({ ...detection, singleActiveId: null });
             if (campaignDecision.reason === 'nenhuma') {
-                const onlyCampaign = await CampaignService.getSingleActiveCampaignId(profile.id, catalogInstanceId);
+                const onlyCampaign = await CampaignService.getSingleActiveCampaignId(profile.id, catalogInstanceId, offProducts);
                 campaignDecision = chooseCampaign({ ...detection, singleActiveId: onlyCampaign });
             }
             campaignId = campaignDecision.campaignId;
@@ -826,6 +830,7 @@ async function handleWebhookLogic(body: any, correlationId: string, isRetry: boo
         if (audioNote) customLeadContext += `\n${audioNote}`;
         if (isInstagram) customLeadContext += `\n${instagramContext(saleMode)}`;
         if (isInstagram && isMultiProductMode && !campaignId) customLeadContext += `\n${DIRECT_UNKNOWN_PRODUCT}`;
+        if (offProducts.length && isMultiProductMode) customLeadContext += `\n${DIRECT_ONLY_MARKED}`;
         if (intentResult && campaignDecision?.reason === 'temporaria') {
             customLeadContext += `\nIMPORTANTE: a cliente vinha falando de outro produto e agora parece falar do "${intentResult.campaign_name}" (certeza ${intentResult.confidence_score}%). Confirme de forma natural se é desse produto que ela quer saber antes de seguir.`;
         } else if (intentResult && campaignDecision?.reason === 'guardada') {

@@ -142,7 +142,10 @@ export async function POST(request: NextRequest) {
         const echoes: { instance: Instance; ev: IgEvent }[] = []
         let jobsCreated = 0
 
-        for (const ev of parseInstagramEvents(payload)) {
+        const events = parseInstagramEvents(payload)
+        console.log(`[INSTAGRAM] Aviso da Meta recebido e conferido (${events.length} mensagem(ns)).`)
+
+        for (const ev of events) {
             const instance = await findInstagramInstance(db, ev.accountId)
             if (!instance || instance.status !== 'connected') {
                 console.warn('[INSTAGRAM] Aviso de uma conta que não está com o Direct ligado. Ignorado.')
