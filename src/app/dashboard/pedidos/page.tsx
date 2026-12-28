@@ -2,13 +2,14 @@
 
 import { useState, useEffect } from 'react'
 import { supabase } from '@/lib/supabase'
-import { ShoppingBag, Loader2, AlertCircle, Copy, MessageCircle, RefreshCw, BellOff, Link2, Truck, CreditCard } from 'lucide-react'
+import { ShoppingBag, Loader2, AlertCircle, Copy, MessageCircle, RefreshCw, BellOff, Link2, Truck, CreditCard, BellRing } from 'lucide-react'
 import { toast } from 'sonner'
 import { formatBRL } from '@/services/whatsapp/product-sheet'
 import { PageShell, PageHeader, StatCard, EmptyState, cardClass, buttonClass } from '@/components/ui/page'
 import LogzzWebhookCard from './LogzzWebhookCard'
 import DeliveryNoticesCard from './DeliveryNoticesCard'
 import PaymentWebhookCard from './PaymentWebhookCard'
+import PixReminderCard from './PixReminderCard'
 import { formatDateBr, weekdayPt } from '@/services/delivery/notice-text'
 
 type OrderStatus = 'lancar' | 'lancado' | 'entregue' | 'frustrado' | 'aguardando_pagamento' | 'pago' | 'cancelado'
@@ -107,6 +108,7 @@ export default function OrdersPage() {
   const [showLogzz, setShowLogzz] = useState(false)
   const [showNotices, setShowNotices] = useState(false)
   const [showPayments, setShowPayments] = useState(false)
+  const [showReminder, setShowReminder] = useState(false)
   const [accountType, setAccountType] = useState<string | null>(null)
 
   function load() {
@@ -184,6 +186,9 @@ export default function OrdersPage() {
           <button onClick={() => setShowNotices(v => !v)} className={buttonClass.secondary}>
             <Truck size={15} /> Avisos de entrega
           </button>
+          <button onClick={() => setShowReminder(v => !v)} className={buttonClass.secondary}>
+            <BellRing size={15} /> Lembrete de Pix
+          </button>
           <button onClick={() => { setLoading(true); load() }} className={buttonClass.secondary}>
             <RefreshCw size={15} /> Atualizar
           </button>
@@ -193,6 +198,7 @@ export default function OrdersPage() {
       {showLogzz && <LogzzWebhookCard onChanged={() => load()} />}
       {showNotices && <DeliveryNoticesCard />}
       {showPayments && <PaymentWebhookCard onChanged={() => load()} />}
+      {showReminder && <PixReminderCard />}
 
       {tableMissing && !loading && (
         <div className="bg-amber-50 border border-amber-200 text-amber-800 p-4 rounded-xl text-sm flex gap-3">

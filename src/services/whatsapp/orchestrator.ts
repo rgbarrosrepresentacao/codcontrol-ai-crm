@@ -1226,7 +1226,7 @@ async function handleWebhookLogic(body: any, correlationId: string, isRetry: boo
 
         // Venda por link: só sai link cadastrado pelo dono. Inventou → refaz uma vez; insistiu → o link sai da resposta.
         if (saleMode === 'link') {
-            const allowedSources = [campaignPrompt, knowledgeContext, catalogueContext, aiConfig.system_prompt];
+            const allowedSources = [campaignPrompt, knowledgeContext, catalogueContext, aiConfig.system_prompt, recentOrder ? recentOrderContext(recentOrder) : null];
             let invented = unknownLinks(reply, allowedSources);
             if (invented.length) {
                 console.warn(`[LINK_CHECK] [${correlationId}] A IA escreveu ${invented.length} link(s) fora da ficha. Refazendo a resposta.`);

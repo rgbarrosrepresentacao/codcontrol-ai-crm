@@ -71,7 +71,7 @@ export async function officialNumber(userId: string): Promise<OfficialNumber | n
     return { id: row.id, name: row.display_name || row.instance_name, status: row.status, meta_config: row.meta_config, meta_access_token_encrypted: row.meta_access_token_encrypted };
 }
 
-function providerFor(n: OfficialNumber | null): MetaProvider | null {
+export function providerFor(n: OfficialNumber | null): MetaProvider | null {
     if (!n?.meta_config || !n.meta_access_token_encrypted) return null;
     try {
         return new MetaProvider(n.meta_config as MetaConfig, n.meta_access_token_encrypted);
@@ -91,7 +91,7 @@ export interface TemplateInfo {
     body: string | null;
 }
 
-function stateOf(status: string): TemplateState {
+export function stateOf(status: string): TemplateState {
     if (status === 'APPROVED') return 'aprovado';
     if (status === 'PENDING' || status === 'IN_APPEAL') return 'em_analise';
     if (status === 'REJECTED') return 'recusado';
@@ -320,29 +320,29 @@ async function finish(id: string, status: 'enviado' | 'falhou' | 'pulado', detai
 }
 
 /** A cliente escreveu para este número nas últimas 24 horas? (aí a mensagem normal é grátis) */
-async function windowOpen(contactId: string, instanceId: string, now: Date): Promise<boolean> {
+export async function windowOpen(contactId: string, instanceId: string, now: Date): Promise<boolean> {
     const { data } = await db().from('messages').select('created_at')
         .eq('contact_id', contactId).eq('instance_id', instanceId).eq('from_me', false)
         .order('created_at', { ascending: false }).limit(1).maybeSingle();
     return isWithinServiceWindow((data as { created_at?: string } | null)?.created_at, now);
 }
 
-type Via = 'gratis' | 'modelo';
+export type Via = 'gratis' | 'modelo';
 
 /**
  * Manda o aviso: conversa aberta → mensagem normal (grátis); senão → modelo aprovado (pago).
  * Devolve o que saiu, ou o motivo de não ter saído.
  */
-async function deliver(a: {
+export async function deliver(a: {
     official: OfficialNumber;
     provider: MetaProvider | null;
     tpl: TemplateInfo | undefined;
-    kind: NoticeKind;
+    templateName: string;
     jid: string;
     params: string[];
     text: string;
     open: boolean;
-}): Promise<{ ok: true; via: Via; messageId?: string } | { ok: false; error: string }> {
+}): Promise<{ ok: true; via: Via; messageId?: string; waId?: string } | { ok: false; error: string }> {
     if (a.open) {
         const r = await MessageService.send(a.official.id, a.jid, a.text);
         if (r.success) return { ok: true, via: 'gratis', messageId: r.messageId };
@@ -350,10 +350,10 @@ async function deliver(a: {
     }
     if (a.tpl?.state !== 'aprovado') return { ok: false, error: 'a mensagem ainda não foi aprovada pela Meta e a cliente não falou com você nas últimas 24 horas' };
     if (!a.provider) return { ok: false, error: 'número oficial sem conexão com a Meta' };
-    const r = await a.provider.sendTemplate(a.jid, TEMPLATE_NAME[a.kind], TEMPLATE_LANGUAGE, [
+    const r = await a.provider.sendTemplate(a.jid, a.templateName, TEMPLATE_LANGUAGE, [
         { type: 'body', parameters: a.params.map(text => ({ type: 'text', text })) },
     ]);
-    return r.success ? { ok: true, via: 'modelo', messageId: r.message_id } : { ok: false, error: r.error || 'erro desconhecido' };
+    return r.success ? { ok: true, via: 'modelo', messageId: r.message_id, waId: r.wa_id } : { ok: false, error: r.error || 'erro desconhecido' };
 }
 
 const VIA_DETAIL: Record<Via, string> = {
@@ -361,8 +361,13 @@ const VIA_DETAIL: Record<Via, string> = {
     modelo: 'Pelo modelo da Meta (pago).',
 };
 
-/** Grava a mensagem na conversa da cliente (aparece no Chat ao Vivo). Nunca lança erro. */
-async function recordInChat(userId: string, instanceId: string, contactId: string, text: string, messageId: string | undefined, kind: NoticeKind, via: Via) {
+/**
+ * Grava uma mensagem automática na conversa da cliente (aparece no Chat ao Vivo).
+ * Vai como ai_generated: não foi o dono que digitou, então a IA continua
+ * respondendo quando a cliente escrever (senão ela esperava 10 minutos calada).
+ * Nunca lança erro.
+ */
+export async function recordInChat(userId: string, instanceId: string, contactId: string, text: string, messageId: string | undefined, payload: Record<string, unknown>) {
     try {
         let { data: conv } = await db().from('conversations').select('id').eq('user_id', userId).eq('contact_id', contactId).maybeSingle();
         if (!conv) {
@@ -379,8 +384,8 @@ async function recordInChat(userId: string, instanceId: string, contactId: strin
             from_me: true,
             content: text,
             type: 'text',
-            ai_generated: false,
-            payload: { source: 'delivery_notice', kind, via },
+            ai_generated: true,
+            payload,
         });
     } catch (err) {
         console.error('[DELIVERY_NOTICES] Mensagem enviada, mas não foi gravada na conversa:', err instanceof Error ? err.message : err);
@@ -508,7 +513,7 @@ export async function processDueNotices(opts: { now?: Date; pauseMs?: () => numb
             official: ctx.official,
             provider: ctx.provider,
             tpl,
-            kind: n.kind,
+            templateName: TEMPLATE_NAME[n.kind],
             jid: jid!,
             params,
             text,
@@ -519,7 +524,7 @@ export async function processDueNotices(opts: { now?: Date; pauseMs?: () => numb
             res.failed++;
             continue;
         }
-        await recordInChat(n.user_id, ctx.official.id, contact!.id, fromInstagram ? `(Enviado no WhatsApp) ${text}` : text, out.messageId, n.kind, out.via);
+        await recordInChat(n.user_id, ctx.official.id, contact!.id, fromInstagram ? `(Enviado no WhatsApp) ${text}` : text, out.messageId, { source: 'delivery_notice', kind: n.kind, via: out.via });
         await finish(n.id, 'enviado', VIA_DETAIL[out.via], new Date().toISOString());
         res.sent++;
         if (out.via === 'gratis') res.free++;
@@ -535,7 +540,7 @@ export async function processDueNotices(opts: { now?: Date; pauseMs?: () => numb
 const lastTest = new Map<string, number>();
 
 /** O dono escreveu para o número oficial nas últimas 24 horas? (aí o teste sai de graça) */
-async function ownerWindowOpen(userId: string, instanceId: string, ownerPhone: string): Promise<boolean> {
+export async function ownerWindowOpen(userId: string, instanceId: string, ownerPhone: string): Promise<boolean> {
     const key = phoneKey(ownerPhone);
     if (!key) return false;
     const { data: contacts } = await db().from('contacts').select('id, phone').eq('user_id', userId).ilike('phone', `%${key.slice(-8)}`).limit(5);
@@ -571,7 +576,7 @@ export async function sendTestNotice(userId: string, kind: NoticeKind): Promise<
         official,
         provider,
         tpl,
-        kind,
+        templateName: TEMPLATE_NAME[kind],
         jid: toWhatsAppJid(profile.notification_whatsapp),
         params,
         text: fillTemplate(bodyFor(kind, tpl, settings.companyName), params),

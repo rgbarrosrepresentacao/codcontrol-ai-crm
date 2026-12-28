@@ -14,6 +14,7 @@ import { notifyUser } from '@/services/push/push';
 import { salePush } from '@/services/push/push-content';
 import { sendPurchaseToMeta } from '@/services/ads/meta-ads';
 import { phoneKey, PROTECTED_TAGS } from '@/services/whatsapp/rules';
+import { findPayLink, queuePaymentReminder } from './reminders';
 import { formatBRL } from '@/services/whatsapp/product-sheet';
 import { KIND_LABEL, PLATFORM_LABEL, nextOrderStatus, redactPayload, type PaymentEvent } from './parse';
 
@@ -135,6 +136,8 @@ export async function applyPaymentEvent(userId: string, ev: PaymentEvent): Promi
     const nowIso = new Date().toISOString();
     const paidFields = next === 'pago' ? { paid_at: nowIso, total_price: ev.amount, payment_fee: ev.fee } : {};
     if (!order) {
+        // Pix/boleto gerado: guarda o link de pagamento do produto (para o lembrete e para a IA reenviar).
+        const payLink = next === 'aguardando_pagamento' ? await findPayLink(userId, ev.product, ev.amount) : null;
         const { data, error } = await db().from('orders').insert({
             user_id: userId,
             contact_id: contact?.id || null,
@@ -149,7 +152,7 @@ export async function applyPaymentEvent(userId: string, ev: PaymentEvent): Promi
             payment_ref: ev.ref,
             payment_fee: ev.fee,
             paid_at: next === 'pago' ? nowIso : null,
-            raw_data: { origem: 'link_de_pagamento', email: ev.email, metodo: ev.method },
+            raw_data: { origem: 'link_de_pagamento', email: ev.email, metodo: ev.method, ...(payLink ? { pay_link: payLink } : {}) },
         }).select('id, status, contact_id').single();
         if (error) {
             // Dois avisos da mesma venda ao mesmo tempo: o outro gravou primeiro.
@@ -163,6 +166,7 @@ export async function applyPaymentEvent(userId: string, ev: PaymentEvent): Promi
         }
         order = data as OrderRow;
         if (next === 'pago') await onPaid(userId, order.id, ev, contact?.id || null);
+        else if (next === 'aguardando_pagamento') await queuePaymentReminder({ userId, orderId: order.id, contactId: contact?.id || null });
         return { result: next === 'pago' ? 'Venda paga registrada.' : 'Venda aguardando pagamento registrada.', orderId: order.id, contactId: contact?.id || null, newlyPaid: next === 'pago' };
     }
 

@@ -17,6 +17,8 @@ export interface MetaConfig {
 export interface MetaSendResult {
     success: boolean
     message_id?: string
+    /** Endereço certo da pessoa no WhatsApp (no Brasil às vezes sem o 9 da frente). Só no envio de modelo. */
+    wa_id?: string
     error?: string
 }
 
@@ -339,7 +341,7 @@ export class MetaProvider {
                 return { success: false, error: errorMsg }
             }
 
-            return { success: true, message_id: data?.messages?.[0]?.id }
+            return { success: true, message_id: data?.messages?.[0]?.id, wa_id: data?.contacts?.[0]?.wa_id }
         } catch (error) {
             const msg = error instanceof Error ? error.message : 'Erro interno'
             console.error(`[MetaProvider] Exceção no envio de template:`, msg)

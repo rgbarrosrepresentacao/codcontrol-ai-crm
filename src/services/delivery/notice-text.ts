@@ -38,7 +38,7 @@ export const SEND_END_HOUR = 21;
 const TZ = 'America/Sao_Paulo';
 
 /** Texto de uma linha só, sem espaço especial (a Meta recusa quebra de linha nos dados do modelo). */
-function oneLine(v: string | null | undefined, max = 120): string {
+export function oneLine(v: string | null | undefined, max = 120): string {
     return String(v || '').replace(/ /g, ' ').replace(/[\r\n\t]+/g, ' ').replace(/\{\{|\}\}/g, '').replace(/\s{2,}/g, ' ').trim().slice(0, max);
 }
 

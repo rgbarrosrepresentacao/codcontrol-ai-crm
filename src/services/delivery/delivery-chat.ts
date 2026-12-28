@@ -89,13 +89,13 @@ export function deliveryChatContext(o: DeliveryOrder): string {
 export const RECENT_ORDER_DAYS = 30;
 const OTHER_STATUSES = ['lancar', 'entregue', 'cancelado', 'aguardando_pagamento', 'pago'];
 
-export interface RecentOrder extends DeliveryOrder { paid_at?: string | null }
+export interface RecentOrder extends DeliveryOrder { paid_at?: string | null; raw_data?: Record<string, unknown> | null }
 
 /** Último pedido desta cliente que não está na entrega (a lançar, entregue, cancelado, venda por link), ou null. Nunca lança erro. */
 export async function findRecentOrder(db: Db, userId: string, contactId: string, now: Date = new Date()): Promise<RecentOrder | null> {
     try {
         const since = new Date(now.getTime() - RECENT_ORDER_DAYS * 86_400_000).toISOString();
-        const { data, error } = await db.from('orders').select(`${ORDER_COLS}, paid_at`)
+        const { data, error } = await db.from('orders').select(`${ORDER_COLS}, paid_at, raw_data`)
             .eq('user_id', userId).eq('contact_id', contactId).in('status', OTHER_STATUSES)
             .gte('created_at', since).order('created_at', { ascending: false }).limit(1).maybeSingle();
         if (error) {
@@ -150,6 +150,11 @@ export function recentOrderContext(o: RecentOrder): string {
             '- Se ela disser que não recebeu, ou quiser trocar, devolver ou reclamar: diga com gentileza que vai chamar uma pessoa da equipe e termine a mensagem com [CHAMAR_PESSOA: <motivo curto>].',
             '- Se quiser comprar de novo: venda normalmente, com um pedido novo.',
         );
+    } else if (o.status === 'cancelado' && o.sale_type === 'link') {
+        lines.push(
+            '- Situação: compra pelo link NÃO concluída (o pagamento venceu ou não foi aprovado).',
+            '- Se ela ainda quiser, mande o link de pagamento da ficha para ela gerar outro; não peça CEP nem endereço. Nunca invente link.',
+        );
     } else if (o.status === 'cancelado') {
         lines.push(
             '- Situação: CANCELADO.',
@@ -157,8 +162,11 @@ export function recentOrderContext(o: RecentOrder): string {
             '- Se ela não entender por que foi cancelado ou reclamar: diga que vai chamar uma pessoa da equipe e termine a mensagem com [CHAMAR_PESSOA: <motivo curto>].',
         );
     } else if (o.status === 'aguardando_pagamento') {
+        const link = typeof o.raw_data?.pay_link === 'string' ? o.raw_data.pay_link : null;
         lines.push(
             '- Situação: esperando o pagamento (compra pelo link). O pagamento AINDA NÃO foi confirmado.',
+            link ? `- Link para pagar este pedido: ${link}` : null,
+            '- Ela comprou pelo link: não peça CEP nem endereço. Se ela quiser pagar ou disser que o código venceu, mande o link deste pedido (ou o da ficha); nunca invente link.',
             '- Se ela disser que já pagou: diga que a confirmação chega sozinha em alguns minutos e que ela recebe o aviso por aqui. Nunca diga que já está pago.',
         );
     } else if (o.status === 'pago') {

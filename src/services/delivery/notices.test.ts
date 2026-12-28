@@ -177,7 +177,7 @@ describe('envio da fila (cron) pelo número oficial', () => {
         const win = calls.find(c => c.table === 'messages')!;
         expect(isEq(win, 'instance_id', OFFICIAL) && isEq(win, 'from_me', false) && isEq(win, 'contact_id', 'contato-1')).toBe(true);
         expect(saveMock).toHaveBeenCalledWith(expect.objectContaining({
-            conversation_id: 'conversa-1', instance_id: OFFICIAL, from_me: true, ai_generated: false, message_id: 'MSG1', content: TEXT,
+            conversation_id: 'conversa-1', instance_id: OFFICIAL, from_me: true, ai_generated: true, message_id: 'MSG1', content: TEXT,
             payload: { source: 'delivery_notice', kind: 'agendado', via: 'gratis' },
         }));
         expect(final(calls)).toMatchObject({ status: 'enviado', detail: 'Mensagem comum: a cliente falou com você nas últimas 24 horas.' });
