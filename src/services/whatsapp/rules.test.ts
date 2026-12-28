@@ -3,6 +3,7 @@ import {
     buildDedupKeys, shouldPauseAI, sanitizeClassifierTag, canClassifierOverwrite,
     isOptOut, isHumanRequest, buildDateTimeContext, extractAdContext, formatOriginSource,
     resolveContactName, resolveContactStatus, safeEqual, getRawText, shouldReplyWithAudio, phoneKey, isWithinServiceWindow, toTemplateParam,
+    canReclassify, reclassifiedTag,
 } from './rules';
 
 describe('buildDedupKeys (B4)', () => {
@@ -51,6 +52,17 @@ describe('classificador', () => {
         expect(canClassifierOverwrite('OPT_OUT')).toBe(false);
         expect(canClassifierOverwrite('MORNO')).toBe(true);
         expect(canClassifierOverwrite(null)).toBe(true);
+    });
+    it('reclassificar não desfaz decisões nem inventa etiqueta ou venda', () => {
+        for (const tag of ['HUMANO', 'OPT_OUT', 'ATENCAO', 'PEDIDO_FECHADO', 'SEM_COBERTURA', 'COMPRADOR', 'FECHADO']) {
+            expect(canReclassify(tag)).toBe(false);
+            expect(reclassifiedTag(tag, 'INTERESSADO')).toBe(tag);
+        }
+        expect(reclassifiedTag('MORNO', 'interessado')).toBe('INTERESSADO');
+        expect(reclassifiedTag('MORNO', 'TAG')).toBe('MORNO');
+        expect(reclassifiedTag('MORNO', 'COMPRADOR')).toBe('MORNO');
+        expect(reclassifiedTag('MORNO', 'FECHADO')).toBe('MORNO');
+        expect(reclassifiedTag(null, undefined)).toBeNull();
     });
 });
 

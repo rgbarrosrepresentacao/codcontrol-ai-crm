@@ -32,6 +32,8 @@ import {
 } from 'lucide-react'
 import { toast } from 'sonner'
 import KanbanView from './KanbanView'
+import StageEditor from './StageEditor'
+import { CrmStage, DEFAULT_STAGES, isCustomStage, sanitizeStages, stageOf } from '@/lib/crm-stages'
 import { ERASE_CONFIRM_TEXT, eraseCustomerData } from '@/lib/lgpd-client'
 import { PageShell, PageHeader, cardClass, buttonClass } from '@/components/ui/page'
 
@@ -50,14 +52,22 @@ interface Lead {
   confidence?: number
   last_interaction?: string
   funnel_stage?: string
+  crm_stage?: string | null
 }
+
+/** Etiquetas de quem já comprou (em qualquer etapa). */
+const BOUGHT_TAGS = ['COMPRADOR', 'PEDIDO_FECHADO', 'FECHADO', 'CONVERTIDO']
 
 export default function CRMPage() {
   const [viewMode, setViewMode] = useState<'list' | 'kanban'>('kanban')
   const [leads, setLeads] = useState<Lead[]>([])
   const [loading, setLoading] = useState(true)
   const [searchQuery, setSearchQuery] = useState('')
-  const [filterTag, setFilterTag] = useState('all')
+  const [filterStage, setFilterStage] = useState('all')
+  const [stages, setStages] = useState<CrmStage[]>(DEFAULT_STAGES)
+  const [userId, setUserId] = useState('')
+  const [editingStages, setEditingStages] = useState(false)
+  const [savingStages, setSavingStages] = useState(false)
   const [isRefreshing, setIsRefreshing] = useState(false)
   const [profile, setProfile] = useState<any>(null)
   const router = useRouter()
@@ -79,6 +89,8 @@ export default function CRMPage() {
         .single()
       
       setProfile(prof)
+      setUserId(user.id)
+      setStages(sanitizeStages(prof?.crm_stages))
 
       // Se não for admin, a visualização Kanban é permitida (trava removida para v1.6.0)
       // setViewMode('list') // Removido: Kanban agora é o padrão para todos
@@ -90,6 +102,7 @@ export default function CRMPage() {
           name,
           whatsapp_id,
           ai_tag,
+          crm_stage,
           created_at,
           conversations (
             last_message,
@@ -107,6 +120,7 @@ export default function CRMPage() {
         name: c.name || 'Sem Nome',
         whatsapp_id: c.whatsapp_id,
         ai_tag: c.ai_tag || 'NOVO',
+        crm_stage: c.crm_stage,
         last_message: c.conversations?.[0]?.last_message || 'Nenhuma mensagem',
         last_message_at: c.conversations?.[0]?.last_message_at || c.created_at || '',
         status: c.conversations?.[0]?.status || 'open'
@@ -143,12 +157,31 @@ export default function CRMPage() {
     }
   }
 
+  const saveStages = async (next: CrmStage[] | null) => {
+    setSavingStages(true)
+    const removed = stages.filter(s => isCustomStage(s.id) && !next?.some(n => n.id === s.id)).map(s => s.id)
+    const { error } = await supabase.from('profiles').update({ crm_stages: next }).eq('id', userId)
+    // contatos de etapa apagada voltam para a automática
+    if (!error && removed.length) {
+      await supabase.from('contacts').update({ crm_stage: null }).eq('user_id', userId).in('crm_stage', removed)
+    }
+    setSavingStages(false)
+    if (error) return toast.error('Não consegui salvar as etapas. Tente de novo.')
+    setFilterStage('all')
+    setEditingStages(false)
+    toast.success('Etapas salvas')
+    fetchLeads()
+  }
+
+  const stageLabel = (lead: Lead) => stages.find(s => s.id === stageOf(lead, stages))?.label || ''
+
   const exportLeads = () => {
     const csv = [
-      ['Nome', 'WhatsApp', 'Tag', 'Última Mensagem', 'Data'].join(','),
+      ['Nome', 'WhatsApp', 'Etapa', 'Tag', 'Última Mensagem', 'Data'].join(','),
       ...leads.map(l => [
         l.name,
         l.whatsapp_id,
+        `"${stageLabel(l).replace(/"/g, '""')}"`,
         l.ai_tag,
         `"${l.last_message.replace(/"/g, '""')}"`,
         l.last_message_at
@@ -167,15 +200,15 @@ export default function CRMPage() {
     return leads.filter(lead => {
       const matchesSearch = lead.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
                           lead.whatsapp_id.includes(searchQuery)
-      const matchesTag = filterTag === 'all' || lead.ai_tag === filterTag
-      return matchesSearch && matchesTag
+      const matchesStage = filterStage === 'all' || stageOf(lead, stages) === filterStage
+      return matchesSearch && matchesStage
     })
-  }, [leads, searchQuery, filterTag])
+  }, [leads, searchQuery, filterStage, stages])
 
   const stats = useMemo(() => ({
     total: leads.length,
     hot: leads.filter(l => l.ai_tag === 'QUENTE').length,
-    converted: leads.filter(l => l.ai_tag === 'CONVERTIDO' || l.ai_tag === 'FECHADO').length,
+    converted: leads.filter(l => BOUGHT_TAGS.includes(l.ai_tag)).length,
     waiting: leads.filter(l => l.ai_tag === 'AGUARDANDO_RESPOSTA').length
   }), [leads])
 
@@ -188,6 +221,10 @@ export default function CRMPage() {
           <button onClick={analyzeLeads} disabled={isRefreshing} className={buttonClass.primary}>
             {isRefreshing ? <RefreshCcw className="w-4 h-4 animate-spin" /> : <Sparkles className="w-4 h-4" />}
             Reclassificar com IA
+          </button>
+          <button onClick={() => setEditingStages(true)} disabled={loading} className={buttonClass.secondary}>
+            <Settings2 className="w-4 h-4 text-slate-500" />
+            Editar etapas
           </button>
           <button onClick={exportLeads} className={buttonClass.secondary}>
             <Download className="w-4 h-4 text-slate-500" />
@@ -264,19 +301,14 @@ export default function CRMPage() {
           </div>
 
           <select
-            value={filterTag}
-            onChange={(e) => setFilterTag(e.target.value)}
+            value={filterStage}
+            onChange={(e) => setFilterStage(e.target.value)}
             className="px-3 h-9 flex-1 md:flex-none bg-white text-slate-900 border border-slate-200 rounded-lg focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 outline-none text-sm cursor-pointer"
           >
             <option value="all" className="bg-white text-slate-900">Todas as etapas</option>
-            <option value="NOVO" className="bg-white text-slate-900">Novo</option>
-            <option value="AGUARDANDO_RESPOSTA" className="bg-white text-slate-900">Aguardando Resposta</option>
-            <option value="INTERESSADO" className="bg-white text-slate-900">Interessado</option>
-            <option value="QUENTE" className="bg-white text-slate-900">Quente</option>
-            <option value="CONVERTIDO" className="bg-white text-slate-900">Convertido</option>
-            <option value="PERDIDO" className="bg-white text-slate-900">Perdido</option>
-            <option value="LEAD_FRIO" className="bg-white text-slate-900">Lead Frio</option>
-            <option value="HUMANO" className="bg-white text-slate-900">Humano</option>
+            {stages.filter(s => !s.hidden).map(s => (
+              <option key={s.id} value={s.id} className="bg-white text-slate-900">{s.label}</option>
+            ))}
           </select>
         </div>
       </div>
@@ -291,7 +323,7 @@ export default function CRMPage() {
             </div>
           </div>
         ) : viewMode === 'kanban' ? (
-          <KanbanView leads={filteredLeads} onRefresh={fetchLeads} />
+          <KanbanView leads={filteredLeads} stages={stages} onRefresh={fetchLeads} />
         ) : (
           <div className={`${cardClass} overflow-hidden overflow-x-auto`}>
             <table className="w-full text-left border-collapse">
@@ -319,7 +351,7 @@ export default function CRMPage() {
                       </div>
                     </td>
                     <td className="p-4">
-                      <TagBadge tag={lead.ai_tag} />
+                      <StageBadge lead={lead} label={stageLabel(lead)} />
                     </td>
                     <td className="p-4">
                       <p className="text-sm text-slate-700 truncate max-w-[200px]" title={lead.last_message}>
@@ -398,6 +430,9 @@ export default function CRMPage() {
         )}
       </div>
 
+      {editingStages && (
+        <StageEditor stages={stages} saving={savingStages} onSave={saveStages} onClose={() => setEditingStages(false)} />
+      )}
     </PageShell>
   )
 }
@@ -423,30 +458,22 @@ function MetricCard({ label, value, icon, color }: { label: string, value: numbe
   )
 }
 
-function TagBadge({ tag }: { tag: string }) {
-  const configs: Record<string, { label: string, color: string }> = {
-    'NOVO': { label: 'Novo', color: 'bg-blue-50 text-blue-700 border-blue-200' },
-    'QUENTE': { label: 'Quente', color: 'bg-orange-50 text-orange-700 border-orange-200' },
-    'INTERESSADO': { label: 'Interessado', color: 'bg-amber-50 text-amber-700 border-amber-200' },
-    'CONVERTIDO': { label: 'Convertido', color: 'bg-emerald-50 text-emerald-700 border-emerald-200' },
-    'FECHADO': { label: 'Fechado', color: 'bg-emerald-50 text-emerald-700 border-emerald-200' },
-    'AGUARDANDO_RESPOSTA': { label: 'Aguardando', color: 'bg-purple-50 text-purple-700 border-purple-200' },
-    'LEAD_FRIO': { label: 'Lead Frio', color: 'bg-cyan-50 text-cyan-700 border-cyan-200' },
-    'PERDIDO': { label: 'Perdido', color: 'bg-gray-50 text-gray-700 border-gray-200' },
-    'HUMANO': { label: 'Humano', color: 'bg-rose-50 text-rose-700 border-rose-200' },
-    'OPT_OUT': { label: 'Não quer msgs', color: 'bg-gray-50 text-gray-700 border-gray-200' },
-    'SEM_COBERTURA': { label: 'Fora da área de entrega', color: 'bg-orange-50 text-orange-700 border-orange-200' },
-    'ATENCAO': { label: 'Atenção', color: 'bg-rose-50 text-rose-700 border-rose-200' },
-    'COMPRADOR': { label: 'Comprador', color: 'bg-emerald-50 text-emerald-700 border-emerald-200' },
-    'MORNO': { label: 'Morno', color: 'bg-yellow-50 text-yellow-700 border-yellow-200' },
-    'FRIO': { label: 'Frio', color: 'bg-cyan-50 text-cyan-700 border-cyan-200' }
-  }
+/** Detalhe que o nome da etapa sozinho não mostra. */
+const TAG_NOTES: Record<string, string> = {
+  HUMANO: 'com uma pessoa',
+  ATENCAO: 'precisa de atenção',
+  OPT_OUT: 'não quer mensagens',
+  SEM_COBERTURA: 'fora da área de entrega',
+}
 
-  const config = configs[tag] || configs['NOVO']
-
+function StageBadge({ lead, label }: { lead: Lead, label: string }) {
+  const note = TAG_NOTES[lead.ai_tag]
   return (
-    <span className={`px-2 py-0.5 rounded-md text-xs font-medium border whitespace-nowrap ${config.color}`}>
-      {config.label}
-    </span>
+    <div className="flex flex-col items-start gap-1">
+      <span className="px-2 py-0.5 rounded-md text-xs font-medium border whitespace-nowrap bg-slate-50 text-slate-700 border-slate-200">
+        {label}
+      </span>
+      {note && <span className="text-[11px] text-slate-500">{note}</span>}
+    </div>
   )
 }

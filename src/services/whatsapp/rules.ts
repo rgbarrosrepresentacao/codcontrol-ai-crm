@@ -67,6 +67,19 @@ export function canClassifierOverwrite(currentTag: string | null | undefined): b
     return !currentTag || !(PROTECTED_TAGS as readonly string[]).includes(currentTag);
 }
 
+/** Botão "Reclassificar com IA" do CRM: não mexe em quem está com uma pessoa, pediu para parar ou comprou. */
+export function canReclassify(currentTag: string | null | undefined): boolean {
+    return canClassifierOverwrite(currentTag) && currentTag !== 'COMPRADOR' && currentTag !== 'FECHADO';
+}
+
+/** Etiqueta que fica depois de reclassificar: só uma conhecida, e nunca inventa venda. */
+export function reclassifiedTag(currentTag: string | null | undefined, raw: unknown): string | null {
+    const current = currentTag ?? null;
+    if (!canReclassify(current)) return current;
+    const tag = sanitizeClassifierTag(typeof raw === 'string' ? raw : null);
+    return !tag || tag === 'COMPRADOR' || tag === 'FECHADO' ? current : tag;
+}
+
 /** Padrão antigo dos disparos (mantido para blast_contacts). */
 export const OPT_OUT_REGEX = /^(sair|parar|stop|cancelar|nao quero|não quero|descadastrar|remover|bloquear|chega|para|pare)\s*[!.]*$/i;
 

@@ -20,54 +20,51 @@ interface Contact {
 
 interface KanbanViewProps {
     leads: any[]
+    stages: CrmStage[]
     onRefresh: () => void
 }
 
-const STAGES = [
-    { id: 'NOVO', label: '🟢 Novo Lead', color: 'border-emerald-500/30 bg-emerald-500/5' },
-    { id: 'ATENDIMENTO', label: '🤖 Em Atendimento (IA)', color: 'border-blue-500/30 bg-blue-500/5' },
-    { id: 'QUALIFICADO', label: '🧠 Qualificado', color: 'border-indigo-500/30 bg-indigo-500/5' },
-    { id: 'INTERESSADO', label: '🔥 Interessado', color: 'border-orange-500/30 bg-orange-500/5' },
-    { id: 'PROPOSTA', label: '💰 Proposta Enviada', color: 'border-purple-500/30 bg-purple-500/5' },
-    { id: 'AGUARDANDO', label: '🕒 Aguardando Resposta', color: 'border-yellow-500/30 bg-yellow-500/5' },
-    { id: 'HUMANO', label: '👤 Atend. Humano', color: 'border-cyan-500/30 bg-cyan-500/5' },
-    { id: 'FECHADO', label: '✅ Fechado', color: 'border-green-500/30 bg-green-500/5' },
-    { id: 'PERDIDO', label: '❌ Perdido', color: 'border-red-500/30 bg-red-500/5' },
-]
-
-const STAGE_TO_TAG: Record<string, string> = {
-    'NOVO': 'NOVO_LEAD',
-    'ATENDIMENTO': 'EM_ATENDIMENTO',
-    'QUALIFICADO': 'QUALIFICADO',
-    'INTERESSADO': 'INTERESSADO',
-    'PROPOSTA': 'PROPOSTA_ENVIADA',
-    'AGUARDANDO': 'AGUARDANDO_RESPOSTA',
-    'HUMANO': 'HUMANO',
-    'FECHADO': 'FECHADO',
-    'PERDIDO': 'PERDIDO'
+const STAGE_COLORS: Record<string, string> = {
+    NOVO: 'border-emerald-500/30 bg-emerald-500/5',
+    ATENDIMENTO: 'border-blue-500/30 bg-blue-500/5',
+    QUALIFICADO: 'border-indigo-500/30 bg-indigo-500/5',
+    INTERESSADO: 'border-orange-500/30 bg-orange-500/5',
+    PROPOSTA: 'border-purple-500/30 bg-purple-500/5',
+    AGUARDANDO: 'border-yellow-500/30 bg-yellow-500/5',
+    HUMANO: 'border-cyan-500/30 bg-cyan-500/5',
+    FECHADO: 'border-green-500/30 bg-green-500/5',
+    PERDIDO: 'border-red-500/30 bg-red-500/5',
 }
+// cores das etapas criadas pelo dono, em rodízio
+const CUSTOM_COLORS = ['border-teal-500/30 bg-teal-500/5', 'border-pink-500/30 bg-pink-500/5', 'border-sky-500/30 bg-sky-500/5', 'border-amber-500/30 bg-amber-500/5', 'border-violet-500/30 bg-violet-500/5']
 
 import { supabase } from '@/lib/supabase'
-import { mapTagToStage } from '@/lib/lead-stages'
+import { CrmStage, isCustomStage, movePatch, stageOf } from '@/lib/crm-stages'
 import { toast } from 'sonner'
 import { ERASE_CONFIRM_TEXT, eraseCustomerData } from '@/lib/lgpd-client'
 
 
-export default function KanbanView({ leads, onRefresh }: KanbanViewProps) {
+export default function KanbanView({ leads, stages, onRefresh }: KanbanViewProps) {
     const router = useRouter()
     const [selectedLead, setSelectedLead] = useState<any>(null)
-    const [isMoving, setIsMoving] = useState(false)
+    const visible = useMemo(() => {
+        const custom = stages.filter(s => isCustomStage(s.id)).map(s => s.id)
+        return stages.filter(s => !s.hidden).map(s => ({
+            ...s,
+            color: STAGE_COLORS[s.id] || CUSTOM_COLORS[custom.indexOf(s.id) % CUSTOM_COLORS.length],
+        }))
+    }, [stages])
     const columns = useMemo(() => {
         const groups: Record<string, any[]> = {}
-        STAGES.forEach(s => groups[s.id] = [])
-        
+        visible.forEach(s => groups[s.id] = [])
+
         leads.forEach(l => {
-            const stage = mapTagToStage(l.ai_tag)
+            const stage = stageOf(l, stages)
             if (groups[stage]) groups[stage].push(l)
         })
-        
+
         return groups
-    }, [leads])
+    }, [leads, stages, visible])
 
     const getTemperatureColor = (temp: number = 0) => {
         if (temp > 80) return 'text-orange-500'
@@ -120,19 +117,19 @@ export default function KanbanView({ leads, onRefresh }: KanbanViewProps) {
     }
 
     const moveLeadToStage = async (lead: any, stageId: string) => {
-        const newTag = STAGE_TO_TAG[stageId]
-        if (lead.ai_tag === newTag) return
+        setSelectedLead(null)
+        if (stageOf(lead, stages) === stageId) return
 
-        const { error } = await supabase.from('contacts').update({ 
-            ai_tag: newTag,
+        const { error } = await supabase.from('contacts').update({
+            ...movePatch(stageId),
             last_stage_change_at: new Date().toISOString()
         }).eq('id', lead.id)
 
         if (!error) {
-            toast.success(`Lead movido para ${STAGES.find(s => s.id === stageId)?.label}`)
+            toast.success(`Contato movido para ${stages.find(s => s.id === stageId)?.label}`)
             onRefresh()
         } else {
-            toast.error('Erro ao mover lead')
+            toast.error('Erro ao mover contato')
         }
     }
 
@@ -157,7 +154,7 @@ export default function KanbanView({ leads, onRefresh }: KanbanViewProps) {
 
     return (
         <div className="flex gap-4 overflow-x-auto pb-6 h-[calc(100vh-280px)] min-h-[500px] scrollbar-thin scrollbar-thumb-slate-200">
-            {STAGES.map((stage) => (
+            {visible.map((stage) => (
                 <div key={stage.id} className="flex-shrink-0 w-80 flex flex-col gap-3">
                     {/* Header da Coluna */}
                     <div className={cn(
@@ -205,6 +202,11 @@ export default function KanbanView({ leads, onRefresh }: KanbanViewProps) {
                                         <span className="font-medium text-sm text-slate-900 truncate">
                                             {displayName}
                                         </span>
+                                        {(lead.ai_tag === 'HUMANO' || lead.ai_tag === 'ATENCAO') && stage.id !== 'HUMANO' && (
+                                            <span className="self-start px-1.5 py-0.5 rounded-md border border-rose-200 bg-rose-50 text-[11px] font-medium text-rose-700">
+                                                Precisa de você
+                                            </span>
+                                        )}
                                         <div className="flex items-center gap-2 flex-wrap">
                                             <button 
                                                 onClick={(e) => {
@@ -339,19 +341,19 @@ export default function KanbanView({ leads, onRefresh }: KanbanViewProps) {
 
                         <div className="p-3 flex flex-col gap-1.5 max-h-[400px] overflow-y-auto scrollbar-thin scrollbar-thumb-slate-200">
                             <p className="text-xs text-slate-500 px-1 mb-1">Escolha a nova etapa:</p>
-                            {STAGES.map((s) => (
+                            {visible.map((s) => (
                                     <button
                                         key={s.id}
                                         onClick={() => moveLeadToStage(selectedLead, s.id)}
                                         className={cn(
-                                            "flex items-center justify-between px-3 h-10 rounded-lg border text-sm transition-colors",
-                                            mapTagToStage(selectedLead.ai_tag) === s.id 
-                                            ? "border-emerald-500 bg-emerald-50 text-emerald-700" 
+                                            "flex items-center justify-between shrink-0 px-3 h-10 rounded-lg border text-sm transition-colors",
+                                            stageOf(selectedLead, stages) === s.id
+                                            ? "border-emerald-500 bg-emerald-50 text-emerald-700"
                                             : "border-slate-200 bg-white hover:border-emerald-300 text-slate-700"
                                         )}
                                     >
                                         <span className="font-medium">{s.label}</span>
-                                        {mapTagToStage(selectedLead.ai_tag) === s.id && (
+                                        {stageOf(selectedLead, stages) === s.id && (
                                             <div className="w-2 h-2 rounded-full bg-emerald-500" />
                                         )}
                                     </button>

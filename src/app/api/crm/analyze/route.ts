@@ -4,6 +4,7 @@ import { NextResponse } from 'next/server'
 import { chatCompletion } from '@/lib/openai-chat'
 import { getSupabaseAdmin } from '@/lib/supabase-admin'
 import { keyForFeature } from '@/services/ai-credits/wallet'
+import { canReclassify, reclassifiedTag } from '@/services/whatsapp/rules'
 
 export async function POST(req: Request) {
     try {
@@ -31,7 +32,7 @@ export async function POST(req: Request) {
         if (contactId) {
             const { data: contactCheck } = await supabase
                 .from('contacts')
-                .select('id')
+                .select('id, ai_tag')
                 .eq('id', contactId)
                 .eq('user_id', user.id)
                 .single()
@@ -85,7 +86,7 @@ export async function POST(req: Request) {
 
             const result = JSON.parse(completion.choices[0].message.content || '{}')
             await supabase.from('contacts').update({
-                ai_tag: result.tag,
+                ai_tag: reclassifiedTag(contactCheck.ai_tag, result.tag),
                 lead_temperature: result.temperature || 0,
                 ai_last_action: result.last_action,
                 last_stage_change_at: new Date().toISOString()
@@ -97,7 +98,7 @@ export async function POST(req: Request) {
         // FLUXO 2: Análise em lote (Batch)
         const { data: contacts } = await supabase
             .from('contacts')
-            .select('id')
+            .select('id, ai_tag')
             .eq('user_id', user.id)
             .order('last_message_at', { ascending: false })
             .limit(10)
@@ -108,6 +109,8 @@ export async function POST(req: Request) {
 
         let processed = 0
         for (const c of contacts) {
+            if (!canReclassify(c.ai_tag)) continue
+
             const { data: msgs } = await supabase
                 .from('messages')
                 .select('from_me, content')
@@ -124,7 +127,7 @@ export async function POST(req: Request) {
                     messages: [
                         {
                             role: 'system',
-                            content: `Analise a conversa e retorne JSON: {"tag": "TAG", "temperature": 1-100, "last_action": "resumo"}`
+                            content: `Analise a conversa e retorne JSON: {"tag": "TAG", "temperature": 1-100, "last_action": "resumo"}. Em "tag" use só uma destas: NOVO_LEAD, EM_ATENDIMENTO, QUALIFICADO, INTERESSADO, PROPOSTA_ENVIADA, AGUARDANDO_RESPOSTA, PERDIDO.`
                         },
                         { role: 'user', content: conversationText }
                     ]
@@ -132,7 +135,7 @@ export async function POST(req: Request) {
 
                 const result = JSON.parse(completion.choices[0].message.content || '{}')
                 await supabase.from('contacts').update({
-                    ai_tag: result.tag,
+                    ai_tag: reclassifiedTag(c.ai_tag, result.tag),
                     lead_temperature: result.temperature || 0,
                     ai_last_action: result.last_action,
                     last_stage_change_at: new Date().toISOString()
