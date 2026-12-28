@@ -4,6 +4,7 @@ import { setupNewAccountWallet } from '@/services/ai-credits/wallet'
 import { getSupabaseAdmin } from '@/lib/supabase-admin'
 import { sendSignupWelcome, signupWhatsApp } from '@/services/signup/signup-code'
 import { alertNewSignup } from '@/services/signup/signup-alert'
+import { cleanAffiliateId } from '@/lib/affiliate'
 
 export const dynamic = 'force-dynamic'
 
@@ -90,7 +91,7 @@ export async function POST(req: NextRequest) {
             email: emailNorm,
             name: name || 'Usuário',
             whatsapp: formattedWA,
-            affiliate_id: affiliate_id || null,
+            affiliate_id: cleanAffiliateId(affiliate_id),
             stripe_subscription_status: 'trialing',
             plan_id: planData?.id || null,
             trial_ends_at: trialEndsAt.toISOString(),

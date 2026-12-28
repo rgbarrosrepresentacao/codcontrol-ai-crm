@@ -5,6 +5,7 @@ import { Toaster } from 'sonner'
 import Script from 'next/script'
 import { FacebookPixel } from '@/components/FacebookPixel'
 import { PwaRegister } from '@/components/PwaRegister'
+import { AffiliateCapture } from '@/components/AffiliateCapture'
 
 const inter = Inter({ subsets: ['latin'], variable: '--font-inter' })
 
@@ -30,6 +31,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <body className={`${inter.variable} font-sans antialiased`}>
         <FacebookPixel />
         <PwaRegister />
+        <AffiliateCapture />
         {/* Google Tag (gtag.js) */}
         <Script
           src="https://www.googletagmanager.com/gtag/js?id=AW-17985947430"

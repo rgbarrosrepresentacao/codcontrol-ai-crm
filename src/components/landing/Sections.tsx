@@ -354,6 +354,7 @@ export function LandingFooter() {
                     <Link href="/termos-de-uso" className="hover:text-white">Termos de uso</Link>
                     <Link href="/politica-de-privacidade" className="hover:text-white">Privacidade</Link>
                     <Link href="/login" className="hover:text-white">Entrar</Link>
+                    <Link href="/afiliados" className="hover:text-white">Seja afiliado</Link>
                     <a href={SUPPORT_WHATSAPP} target="_blank" rel="noopener noreferrer" className="hover:text-white">Suporte</a>
                 </nav>
             </div>

@@ -7,6 +7,7 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import { toast } from 'sonner'
 import { supabase } from '@/lib/supabase'
+import { affiliateFromQuery, storedAffiliate } from '@/lib/affiliate'
 import { Bot, Mail, Lock, User, Eye, EyeOff, Loader2, CheckCircle2, Smartphone, ShieldCheck, ArrowRight, RotateCcw } from 'lucide-react'
 
 // ─── SCHEMAS ─────────────────────────────────────────────────────────────────
@@ -32,20 +33,17 @@ type CodeData = z.infer<typeof codeSchema>
 function RegisterForm() {
     const router = useRouter()
     const searchParams = useSearchParams()
-    const affiliateId = searchParams.get('ref') || searchParams.get('afid') || null
+    const linkAffiliate = affiliateFromQuery(searchParams.toString())
 
     const [step, setStep] = useState<'register' | 'verify'>('register')
     const [showPassword, setShowPassword] = useState(false)
     const [formData, setFormData] = useState<RegisterData | null>(null)
     const [resendCooldown, setResendCooldown] = useState(0)
 
-    // Salvar affiliate_id no localStorage ao carregar
-    if (typeof window !== 'undefined' && affiliateId) {
-        localStorage.setItem('affiliate_id', affiliateId)
-    }
-
+    // O código do link fica guardado em qualquer página (AffiliateCapture); aqui só lê.
     const getAffiliateId = () => {
-        return affiliateId || (typeof window !== 'undefined' ? localStorage.getItem('affiliate_id') : null)
+        if (linkAffiliate) return linkAffiliate
+        try { return storedAffiliate(window.localStorage) } catch { return null }
     }
 
     // Form de Cadastro

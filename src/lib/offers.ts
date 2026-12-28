@@ -45,6 +45,12 @@ export const SOURCE_CODE_OFFER = {
 } as const
 
 /**
+ * Convite do programa de afiliados na Kiwify (Produtos → CodControl CRM AI → aba Afiliados).
+ * É um link feito para ser compartilhado; usado na página /afiliados.
+ */
+export const AFFILIATE_INVITE_URL = 'https://dashboard.kiwify.com/join/affiliate/xobflzAG'
+
+/**
  * Créditos de IA (recarga dentro do CodControl). Cada pacote é um produto de
  * pagamento único na Kiwify, com "Créditos" no nome (ex.: "Créditos de IA R$ 30").
  * Sem link, o botão aparece como "em breve".
