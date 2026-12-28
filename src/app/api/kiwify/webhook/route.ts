@@ -7,6 +7,7 @@ import { creditFromPurchase } from '@/services/ai-credits/wallet'
 import { alertSourceCodeSale, sendToAdmin } from '@/services/signup/source-code-sale'
 import { welcomePaidBuyer } from '@/services/signup/paid-signup'
 import { alertPaidAccount } from '@/services/signup/signup-alert'
+import { MEMBER_STATUS } from '@/services/team/team'
 
 export const dynamic = 'force-dynamic'
 
@@ -200,6 +201,14 @@ export async function POST(req: NextRequest) {
         // ─── PROCESSAMENTO NO DB ───────────────────────────────────────────────
         const { data: existingUser } = await supabase
             .from('profiles').select('id, name, whatsapp, stripe_subscription_status').eq('email', email).single()
+
+        // Atendente de equipe: só uma compra aprovada dele muda o acesso (vira conta própria).
+        // Boleto gerado, estorno etc. não mexem no login de atendente.
+        if (existingUser?.stripe_subscription_status === MEMBER_STATUS) {
+            if (!isActive) return NextResponse.json({ received: true, info: 'Team member' })
+            const { error: unlinkError } = await supabase.from('team_members').delete().eq('member_id', existingUser.id)
+            if (unlinkError) console.error('[KIWIFY_WEBHOOK] Falha ao tirar da equipe quem comprou:', unlinkError.message)
+        }
 
         const finalStatus = isCanceled ? 'canceled' : (isActive ? 'active' : 'inactive')
         

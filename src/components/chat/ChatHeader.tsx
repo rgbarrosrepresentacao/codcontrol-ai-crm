@@ -25,9 +25,12 @@ interface Props {
     contact: Contact
     onBack: () => void
     onTakeover: (action: 'take' | 'return') => Promise<void>
-    onDelete: () => void
+    /** Sem a função, o botão não aparece (atendente não apaga dados nem muda respostas prontas). */
+    onDelete?: () => void
     onToggleLeadPanel: () => void
-    onToggleQuickReplies: () => void
+    onToggleQuickReplies?: () => void
+    /** Outra pessoa da equipe que está atendendo. */
+    attendant?: string | null
     leadPanelOpen: boolean
 }
 
@@ -109,7 +112,7 @@ function getTagConfig(aiTag: string | null): TagConfig | null {
 
 export default function ChatHeader({
     contact, onBack, onTakeover, onDelete,
-    onToggleLeadPanel, onToggleQuickReplies, leadPanelOpen
+    onToggleLeadPanel, onToggleQuickReplies, leadPanelOpen, attendant
 }: Props) {
     const [loading, setLoading] = useState(false)
     const [menuOpen, setMenuOpen] = useState(false)
@@ -144,7 +147,7 @@ export default function ChatHeader({
                     isHuman ? 'bg-violet-500' : isClosed ? 'bg-emerald-500' : 'bg-primary'
                 )} />
                 {isHuman ? (
-                    <><UserCheck className="w-3 h-3 text-violet-600" /> Você está atendendo — <span className="opacity-80 font-normal">IA pausada</span></>
+                    <><UserCheck className="w-3 h-3 text-violet-600" /> {attendant ? `${attendant} está atendendo` : 'Você está atendendo'} — <span className="opacity-80 font-normal">IA pausada</span></>
                 ) : isClosed ? (
                     <>✅ Pedido Fechado — <span className="opacity-80 font-normal">IA monitorando</span></>
                 ) : (
@@ -250,13 +253,15 @@ export default function ChatHeader({
                     <div className="hidden sm:block w-px h-6 bg-border/60 mx-0.5" />
 
                     {/* Quick replies */}
-                    <button
-                        onClick={onToggleQuickReplies}
-                        title="Gerenciar Respostas Rápidas (Snippets)"
-                        className="p-2 text-muted-foreground hover:text-primary hover:bg-primary/10 rounded-lg transition-all"
-                    >
-                        <Command className="w-4 h-4" />
-                    </button>
+                    {onToggleQuickReplies && (
+                        <button
+                            onClick={onToggleQuickReplies}
+                            title="Gerenciar Respostas Rápidas (Snippets)"
+                            className="p-2 text-muted-foreground hover:text-primary hover:bg-primary/10 rounded-lg transition-all"
+                        >
+                            <Command className="w-4 h-4" />
+                        </button>
+                    )}
 
                     {/* Lead panel toggle */}
                     <button
@@ -299,14 +304,18 @@ export default function ChatHeader({
                                         : <><UserCheck className="w-4 h-4 text-violet-400" /><span>Assumir Conversa</span></>
                                     }
                                 </button>
-                                <div className="h-px bg-border mx-2 my-1" />
-                                <button
-                                    onClick={() => { onDelete(); setMenuOpen(false) }}
-                                    className="w-full flex items-center gap-2.5 px-3.5 py-2.5 text-sm hover:bg-red-500/10 text-red-400 transition-colors text-left"
-                                >
-                                    <Trash2 className="w-4 h-4" />
-                                    <span>Apagar dados da cliente</span>
-                                </button>
+                                {onDelete && (
+                                    <>
+                                        <div className="h-px bg-border mx-2 my-1" />
+                                        <button
+                                            onClick={() => { onDelete(); setMenuOpen(false) }}
+                                            className="w-full flex items-center gap-2.5 px-3.5 py-2.5 text-sm hover:bg-red-500/10 text-red-400 transition-colors text-left"
+                                        >
+                                            <Trash2 className="w-4 h-4" />
+                                            <span>Apagar dados da cliente</span>
+                                        </button>
+                                    </>
+                                )}
                             </div>
                         )}
                     </div>

@@ -2,12 +2,14 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createSupabaseServerClient } from '@/lib/supabase-server';
 import { getSupabaseAdmin } from '@/lib/supabase-admin';
 import { eraseCustomer, eraseSummaryText } from '@/services/lgpd/erase';
+import { resolveAccount } from '@/services/team/account';
 
 /** Apagar dados da cliente (LGPD). Só o dono da conta, só os contatos dele. */
 export async function POST(req: NextRequest) {
     const auth = await createSupabaseServerClient();
     const { data: { user } } = await auth.auth.getUser();
     if (!user) return NextResponse.json({ error: 'Faça login de novo.' }, { status: 401 });
+    if ((await resolveAccount(user.id)).member) return NextResponse.json({ error: 'Só o dono da conta apaga dados de clientes.' }, { status: 403 });
 
     const body = await req.json().catch(() => ({}));
     const contactId = typeof body?.contactId === 'string' ? body.contactId : '';

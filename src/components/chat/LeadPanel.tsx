@@ -11,6 +11,7 @@ import { Contact } from '@/app/dashboard/chat/page'
 import { cn } from '@/lib/utils'
 import { toast } from 'sonner'
 import { supabase } from '@/lib/supabase'
+import { useAccount } from '@/components/team/AccountProvider'
 
 interface QuickReply {
     id: string
@@ -98,14 +99,9 @@ function SaleModal({ contact, conversationId, onClose, onSuccess }: SaleModalPro
 
     useEffect(() => {
         async function loadCampaigns() {
-            const { data: { user } } = await supabase.auth.getUser()
-            if (!user) return
-            const { data } = await supabase
-                .from('campaigns')
-                .select('id, name')
-                .eq('is_active', true)
-                .limit(20)
-            setCampaigns(data || [])
+            const res = await fetch('/api/chat/campaigns')
+            const data = await res.json().catch(() => ({}))
+            setCampaigns(data.campaigns || [])
         }
         loadCampaigns()
     }, [])
@@ -346,6 +342,7 @@ function SaleModal({ contact, conversationId, onClose, onSuccess }: SaleModalPro
 // ─── Main LeadPanel ───────────────────────────────────────────────────────────
 
 export default function LeadPanel({ contact, conversationId, onClose, onUpdate, onInsertSnippet }: Props) {
+    const { accountId } = useAccount()
     const [activeTab, setActiveTab] = useState<PanelTab>('info')
     const [name, setName] = useState(contact.name || contact.push_name || '')
     const [notes, setNotes] = useState(contact.notes || '')
@@ -369,17 +366,15 @@ export default function LeadPanel({ contact, conversationId, onClose, onUpdate, 
     // Load snippets for quick insert
     useEffect(() => {
         const load = async () => {
-            const { data: { user } } = await supabase.auth.getUser()
-            if (!user) return
             const { data } = await supabase
                 .from('quick_replies')
                 .select('id, shortcut, content')
-                .eq('user_id', user.id)
+                .eq('user_id', accountId)
                 .limit(6)
             setSnippets(data || [])
         }
         load()
-    }, [])
+    }, [accountId])
 
     async function handleSave() {
         setSaving(true)

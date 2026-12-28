@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getSupabaseAdmin } from '@/lib/supabase-admin'
 import { createSupabaseServerClient } from '@/lib/supabase-server'
+import { resolveAccount } from '@/services/team/account'
+import { markAttendant } from '@/services/team/attendant'
 import { evolutionApi } from '@/lib/evolution'
 import { MetaProvider } from '@/services/whatsapp/MetaProvider'
 import { deliverableMediaUrl } from '@/services/storage/chat-media'
@@ -19,6 +21,8 @@ export async function POST(req: NextRequest) {
         const supabase = await createSupabaseServerClient()
         const { data: { user }, error: authError } = await supabase.auth.getUser()
         if (authError || !user) return NextResponse.json({ error: 'Não autorizado' }, { status: 401 })
+        // Atendente da equipe trabalha na conta do dono
+        const account = await resolveAccount(user.id, supabaseAdmin)
 
         const formData = await req.formData()
         const file = formData.get('file') as File
@@ -52,12 +56,21 @@ export async function POST(req: NextRequest) {
             .from('whatsapp_instances')
             .select('*')
             .eq('id', instanceId)
-            .eq('user_id', user.id)
+            .eq('user_id', account.accountId)
             .single()
 
         if (instanceErr || !instance) {
             return NextResponse.json({ error: 'Instância não encontrada' }, { status: 404 })
         }
+
+        // A conversa também precisa ser desta conta
+        const { data: conversation } = await supabaseAdmin
+            .from('conversations')
+            .select('id')
+            .eq('id', conversationId)
+            .eq('user_id', account.accountId)
+            .maybeSingle()
+        if (!conversation) return NextResponse.json({ error: 'Conversa não encontrada' }, { status: 404 })
 
         // ── 2.5 Validação específica para o provedor META (Vídeo) ──────────────
         let actualMediaType = mediaCategory
@@ -93,7 +106,7 @@ export async function POST(req: NextRequest) {
         const filePath = sanitizeStoragePath(
             file.name || 'upload',
             validation.mimeType,
-            `${user.id}/${conversationId}`
+            `${account.accountId}/${conversationId}`
         )
 
         console.log(`[MEDIA_UPLOAD_START] [${logCtx}] path=${filePath} | size=${validation.sizeBytes}`)
@@ -182,7 +195,7 @@ export async function POST(req: NextRequest) {
         const { data: insertedMsg, error: insertError } = await supabaseAdmin
             .from('messages')
             .insert({
-                user_id: user.id,
+                user_id: account.accountId,
                 conversation_id: conversationId,
                 instance_id: instanceId,
                 contact_id: formData.get('contactId') || null,
@@ -191,6 +204,7 @@ export async function POST(req: NextRequest) {
                 type: mediaType,
                 ai_generated: false,
                 status: 'sent',
+                ...(account.member ? { payload: { sender_name: account.member.name } } : {}),
             })
             .select('*')
             .single()
@@ -220,8 +234,9 @@ export async function POST(req: NextRequest) {
             await supabaseAdmin.from('contacts').update({
                 ai_tag: 'HUMANO',
                 followup_stage: 0,
-            }).eq('id', contactId).eq('user_id', user.id)
+            }).eq('id', contactId).eq('user_id', account.accountId)
         }
+        await markAttendant(supabaseAdmin, account, { conversationId }, true)
 
         return NextResponse.json({ success: true, message: insertedMsg })
     } catch (error) {

@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from 'next/server'
 import { getSupabaseAdmin } from '@/lib/supabase-admin'
 import { evolutionApi } from '@/lib/evolution'
 import { createSupabaseServerClient } from '@/lib/supabase-server'
+import { resolveAccount } from '@/services/team/account'
+import { markAttendant } from '@/services/team/attendant'
 
 export const dynamic = 'force-dynamic'
 
@@ -12,6 +14,8 @@ export async function POST(req: NextRequest) {
         const supabase = await createSupabaseServerClient()
         const { data: { user }, error: authError } = await supabase.auth.getUser()
         if (authError || !user) return NextResponse.json({ error: 'Não autorizado' }, { status: 401 })
+        // Atendente da equipe trabalha na conta do dono
+        const account = await resolveAccount(user.id, supabaseAdmin)
 
         const { conversationId, instanceId, contactWhatsappId, message } = await req.json()
 
@@ -27,7 +31,7 @@ export async function POST(req: NextRequest) {
             .from('whatsapp_instances')
             .select('*')
             .eq('id', instanceId)
-            .eq('user_id', user.id)
+            .eq('user_id', account.accountId)
             .single()
 
         if (instanceErr || !instance) {
@@ -39,7 +43,7 @@ export async function POST(req: NextRequest) {
             .from('conversations')
             .select('contact_id')
             .eq('id', conversationId)
-            .eq('user_id', user.id)
+            .eq('user_id', account.accountId)
             .single()
 
         if (!conversation) {
@@ -74,7 +78,7 @@ export async function POST(req: NextRequest) {
         // 2. Salva a mensagem no banco de dados (marcada como humana, nao da IA)
         console.log(`[MESSAGE_PERSIST] Persistindo mensagem de Chat manual no DB. MessageID: ${messageId}`);
         const { data: insertedMsg, error: insertError } = await supabaseAdmin.from('messages').insert({
-            user_id: user.id,
+            user_id: account.accountId,
             conversation_id: conversationId,
             instance_id: instanceId,
             contact_id: conversation.contact_id,
@@ -84,7 +88,8 @@ export async function POST(req: NextRequest) {
             ai_generated: false,
             status: 'sent',
             message_id: messageId,
-        }).select('id, content, from_me, ai_generated, type, created_at, status').single()
+            ...(account.member ? { payload: { sender_name: account.member.name } } : {}),
+        }).select('id, content, from_me, ai_generated, type, created_at, status, payload').single()
 
         if (insertError) {
             console.error('[Chat/Send] [MESSAGE_PERSIST_ERROR] Erro ao inserir mensagem no DB:', insertError)
@@ -102,7 +107,8 @@ export async function POST(req: NextRequest) {
         await supabaseAdmin.from('contacts').update({
             ai_tag: 'HUMANO',
             followup_stage: 0,
-        }).eq('id', conversation.contact_id).eq('user_id', user.id)
+        }).eq('id', conversation.contact_id).eq('user_id', account.accountId)
+        await markAttendant(supabaseAdmin, account, { conversationId }, true)
 
         // 5. Atualiza o contador de mensagens enviadas
         await supabaseAdmin.rpc('increment_messages_sent', { instance_id_param: instanceId })

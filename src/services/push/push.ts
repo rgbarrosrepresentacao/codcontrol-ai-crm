@@ -37,13 +37,25 @@ export async function getVapidKeys(): Promise<{ publicKey: string; privateKey: s
 
 interface SubRow { id: string; endpoint: string; p256dh: string; auth: string }
 
+/** Quem atende na equipe do dono. Na dúvida, ninguém (o dono recebe do mesmo jeito). */
+async function teamMemberIds(ownerId: string): Promise<string[]> {
+    const { data, error } = await getSupabaseAdmin().from('team_members').select('member_id').eq('owner_id', ownerId).not('member_id', 'is', null);
+    if (error) {
+        console.error('[PUSH] Não deu para ver a equipe:', error.message);
+        return [];
+    }
+    return (data || []).map(r => r.member_id as string);
+}
+
 /** Manda o aviso para todos os aparelhos do usuário que querem esse tipo de aviso. */
 export async function notifyUser(userId: string, kind: PushKind | 'test', payload: PushPayload): Promise<number> {
     try {
         const keys = await getVapidKeys();
         if (!keys) return 0;
         const db = getSupabaseAdmin();
-        let query = db.from('push_subscriptions').select('id, endpoint, p256dh, auth').eq('user_id', userId);
+        // Aviso de mensagem chega também no celular dos atendentes (venda e alertas, só no do dono).
+        const people = kind === 'message' ? [userId, ...(await teamMemberIds(userId))] : [userId];
+        let query = db.from('push_subscriptions').select('id, endpoint, p256dh, auth').in('user_id', people);
         if (kind === 'message') query = query.eq('notify_messages', true);
         if (kind === 'sale') query = query.eq('notify_sales', true);
         const { data: subs } = await query;

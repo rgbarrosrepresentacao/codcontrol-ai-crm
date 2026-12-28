@@ -211,7 +211,7 @@ export async function sendMarketingEmailAction(
         const isLead = (u: any) => !isPaid(u) && !u.is_admin
 
         const targets = (allUsers || []).filter(u => {
-            if (u.is_admin) return false
+            if (u.is_admin || u.stripe_subscription_status === 'team_member') return false
             if (audience === 'paid') return isPaid(u)
             if (audience === 'leads') return isLead(u)
             return true

@@ -1,6 +1,8 @@
 export const dynamic = 'force-dynamic'
 import { NextRequest, NextResponse } from 'next/server'
 import { createSupabaseServerClient } from '@/lib/supabase-server'
+import { getSupabaseAdmin } from '@/lib/supabase-admin'
+import { resolveAccount } from '@/services/team/account'
 import { sendMetaCapiEvent } from '@/lib/capi'
 import { sendPurchaseToMeta } from '@/services/ads/meta-ads'
 import { randomUUID } from 'crypto'
@@ -12,6 +14,10 @@ export async function POST(req: NextRequest) {
         if (authError || !user) {
             return NextResponse.json({ error: 'Não autorizado' }, { status: 401 })
         }
+        // Atendente não tem permissão direta no banco: grava pelo servidor, só na conta do dono
+        const account = await resolveAccount(user.id)
+        const db = account.member ? getSupabaseAdmin() : supabase
+        const ownerId = account.accountId
 
         const {
             contactId,
@@ -30,11 +36,11 @@ export async function POST(req: NextRequest) {
         }
 
         // 1) Load contact info for CAPI user data
-        const { data: contact, error: contactError } = await supabase
+        const { data: contact, error: contactError } = await db
             .from('contacts')
             .select('id, name, push_name, phone, whatsapp_id')
             .eq('id', contactId)
-            .eq('user_id', user.id)
+            .eq('user_id', ownerId)
             .single()
 
         if (contactError || !contact) {
@@ -48,10 +54,10 @@ export async function POST(req: NextRequest) {
         const eventId = `sale_${randomUUID()}`
 
         // 3) Save sale record (targets 'crm_sales' to prevent conflicts)
-        const { data: saleData, error: saleError } = await supabase
+        const { data: saleData, error: saleError } = await db
             .from('crm_sales')
             .insert({
-                user_id: user.id,
+                user_id: ownerId,
                 contact_id: contactId,
                 conversation_id: conversationId || null,
                 campaign_id: campaignId || null,
@@ -68,7 +74,7 @@ export async function POST(req: NextRequest) {
         if (saleError) throw saleError
 
         // 4) Update contact tag to COMPRADOR and status to customer
-        const { error: updateError } = await supabase
+        const { error: updateError } = await db
             .from('contacts')
             .update({
                 ai_tag: 'COMPRADOR',
@@ -76,7 +82,7 @@ export async function POST(req: NextRequest) {
                 updated_at: new Date().toISOString(),
             })
             .eq('id', contactId)
-            .eq('user_id', user.id)
+            .eq('user_id', ownerId)
 
         if (updateError) {
             console.warn('[close-sale] Warning: could not update contact tag:', updateError)
@@ -89,7 +95,7 @@ export async function POST(req: NextRequest) {
         let newFlow: 'sent' | 'skipped' | 'failed' = 'skipped'
         if (sendToFacebook) {
             newFlow = await sendPurchaseToMeta({
-                userId: user.id,
+                userId: ownerId,
                 orderId: saleData.id,
                 saleId: saleData.id,
                 eventId,
@@ -104,10 +110,10 @@ export async function POST(req: NextRequest) {
 
         // 5b) Jeito antigo (menu "Pixel & Conversões"), só se o novo não mandou nada
         if (sendToFacebook && newFlow === 'skipped') {
-            const { data: pixelSettings } = await supabase
+            const { data: pixelSettings } = await db
                 .from('facebook_tracking_settings')
                 .select('*')
-                .eq('user_id', user.id)
+                .eq('user_id', ownerId)
                 .eq('is_active', true)
                 .maybeSingle()
 
@@ -116,7 +122,7 @@ export async function POST(req: NextRequest) {
                 const userAgent = req.headers.get('user-agent') || null
 
                 capiResult = await sendMetaCapiEvent({
-                    userId: user.id,
+                    userId: ownerId,
                     pixelId: pixelSettings.pixel_id,
                     capiTokenEncrypted: pixelSettings.capi_token_encrypted,
                     testEventCode: pixelSettings.test_event_code,
@@ -140,8 +146,8 @@ export async function POST(req: NextRequest) {
                 })
             } else {
                 // Log pending event (no pixel configured)
-                await supabase.from('conversion_events').insert({
-                    user_id: user.id,
+                await db.from('conversion_events').insert({
+                    user_id: ownerId,
                     sale_id: saleData.id,
                     contact_id: contactId,
                     conversation_id: conversationId || null,

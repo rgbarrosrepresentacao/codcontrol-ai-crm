@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { createSupabaseServerClient } from '@/lib/supabase-server'
 import { getSupabaseAdmin } from '@/lib/supabase-admin'
 import { chatMediaOwnedBy } from '@/lib/chat-media-url'
+import { resolveAccount } from '@/services/team/account'
 
 export const dynamic = 'force-dynamic'
 
@@ -21,9 +22,10 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ pat
     const path = segments.join('/')
 
     const db = getSupabaseAdmin()
-    const { data: instances } = await db.from('whatsapp_instances').select('id, instance_name').eq('user_id', user.id)
+    const { accountId } = await resolveAccount(user.id, db)
+    const { data: instances } = await db.from('whatsapp_instances').select('id, instance_name').eq('user_id', accountId)
     let owned = chatMediaOwnedBy(path, {
-        userId: user.id,
+        userId: accountId,
         instanceIds: (instances || []).map(i => i.id as string),
         instanceNames: (instances || []).map(i => i.instance_name as string).filter(Boolean),
     })
@@ -32,7 +34,7 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ pat
     if (!owned) {
         const like = `*chat-media/${path}*`
         const { data: msg } = await db.from('messages').select('id')
-            .eq('user_id', user.id)
+            .eq('user_id', accountId)
             .or(`content.ilike.${like},payload->>audioUrl.ilike.${like}`)
             .limit(1)
         owned = !!msg?.length

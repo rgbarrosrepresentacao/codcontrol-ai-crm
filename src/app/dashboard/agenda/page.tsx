@@ -4,6 +4,7 @@ import Link from 'next/link'
 import { toast } from 'sonner'
 import { CalendarDays, Loader2, MessageSquare, Plus, Ban, Trash2 } from 'lucide-react'
 import { supabase } from '@/lib/supabase'
+import { useAccount } from '@/components/team/AccountProvider'
 import { cn } from '@/lib/utils'
 import { PageShell, PageHeader, EmptyState, cardClass, buttonClass } from '@/components/ui/page'
 import {
@@ -24,7 +25,8 @@ const emptyDraft = (kind: Draft['kind']): Draft => ({ kind, date: wallClock(new 
 export default function AgendaPage() {
     const [loading, setLoading] = useState(true)
     const [unavailable, setUnavailable] = useState(false)
-    const [userId, setUserId] = useState('')
+    // Atendente usa a agenda da conta do dono (sem mexer na configuração)
+    const { accountId: userId, isMember } = useAccount()
     const [settings, setSettings] = useState<AgendaSettings>(DEFAULT_SETTINGS)
     const [rows, setRows] = useState<Row[]>([])
     const [tab, setTab] = useState<'horarios' | 'configurar'>('horarios')
@@ -44,15 +46,12 @@ export default function AgendaPage() {
 
     useEffect(() => {
         void (async () => {
-            const { data: { user } } = await supabase.auth.getUser()
-            if (!user) return
-            setUserId(user.id)
             try {
-                const { data, error } = await supabase.from('agenda_settings').select('*').eq('user_id', user.id).maybeSingle()
+                const { data, error } = await supabase.from('agenda_settings').select('*').eq('user_id', userId).maybeSingle()
                 if (error) throw error
                 if (data) setSettings(normalizeSettings(data))
-                else setTab('configurar')
-                await loadRows(user.id)
+                else if (!isMember) setTab('configurar')
+                await loadRows(userId)
             } catch (e) {
                 console.error('Erro ao carregar a agenda:', e)
                 setUnavailable(true)
@@ -145,31 +144,35 @@ export default function AgendaPage() {
         <PageShell className="max-w-3xl">
             <PageHeader
                 title="Agenda"
-                description="Com a opção ligada, a IA marca, remarca e desmarca pelo WhatsApp, só nos horários livres."
+                description={isMember ? 'Os horários da loja. Você pode marcar, desmarcar e bloquear.' : 'Com a opção ligada, a IA marca, remarca e desmarca pelo WhatsApp, só nos horários livres.'}
             />
 
             {unavailable ? (
                 <EmptyState icon={<CalendarDays className="w-5 h-5" />} title="A agenda ainda não está disponível">Tente de novo daqui a pouco.</EmptyState>
             ) : (
                 <>
-                    <div className={cn(cardClass, 'p-4 flex items-center justify-between gap-4')}>
-                        <div>
-                            <p className="font-semibold text-slate-900">A IA marca horários sozinha</p>
-                            <p className="text-sm text-slate-500">{settings.enabled ? 'Ligada: a IA oferece só o que está livre.' : 'Desligada: a IA não marca nada.'}</p>
-                        </div>
-                        <button type="button" role="switch" aria-checked={settings.enabled} disabled={saving}
-                            onClick={() => save({ ...settings, enabled: !settings.enabled }, settings.enabled ? 'A IA não marca mais sozinha.' : 'Pronto! A IA já pode marcar.')}
-                            className={cn('relative w-12 h-7 rounded-full shrink-0 transition', settings.enabled ? 'bg-emerald-600' : 'bg-slate-300')}>
-                            <span className={cn('absolute top-1 w-5 h-5 rounded-full bg-white shadow transition-all', settings.enabled ? 'left-6' : 'left-1')} />
-                        </button>
-                    </div>
+                    {!isMember && (
+                        <>
+                            <div className={cn(cardClass, 'p-4 flex items-center justify-between gap-4')}>
+                                <div>
+                                    <p className="font-semibold text-slate-900">A IA marca horários sozinha</p>
+                                    <p className="text-sm text-slate-500">{settings.enabled ? 'Ligada: a IA oferece só o que está livre.' : 'Desligada: a IA não marca nada.'}</p>
+                                </div>
+                                <button type="button" role="switch" aria-checked={settings.enabled} disabled={saving}
+                                    onClick={() => save({ ...settings, enabled: !settings.enabled }, settings.enabled ? 'A IA não marca mais sozinha.' : 'Pronto! A IA já pode marcar.')}
+                                    className={cn('relative w-12 h-7 rounded-full shrink-0 transition', settings.enabled ? 'bg-emerald-600' : 'bg-slate-300')}>
+                                    <span className={cn('absolute top-1 w-5 h-5 rounded-full bg-white shadow transition-all', settings.enabled ? 'left-6' : 'left-1')} />
+                                </button>
+                            </div>
 
-                    <div className="flex gap-1 bg-slate-100 rounded-lg p-1 w-fit">
-                        {([['horarios', 'Horários'], ['configurar', 'Configurar']] as const).map(([id, label]) => (
-                            <button key={id} type="button" onClick={() => setTab(id)}
-                                className={cn('px-4 py-1.5 rounded-md text-sm font-medium', tab === id ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500')}>{label}</button>
-                        ))}
-                    </div>
+                            <div className="flex gap-1 bg-slate-100 rounded-lg p-1 w-fit">
+                                {([['horarios', 'Horários'], ['configurar', 'Configurar']] as const).map(([id, label]) => (
+                                    <button key={id} type="button" onClick={() => setTab(id)}
+                                        className={cn('px-4 py-1.5 rounded-md text-sm font-medium', tab === id ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500')}>{label}</button>
+                                ))}
+                            </div>
+                        </>
+                    )}
 
                     {tab === 'horarios' ? (
                         <>
@@ -219,7 +222,7 @@ export default function AgendaPage() {
 
                             {!days.length ? (
                                 <EmptyState icon={<CalendarDays className="w-5 h-5" />} title={showPast ? 'Nada nos últimos 30 dias' : 'Nenhum horário marcado ainda'}>
-                                    {settings.enabled ? 'Quando alguém marcar pelo WhatsApp, aparece aqui.' : 'Configure os horários e ligue a opção acima.'}
+                                    {isMember ? 'Os horários marcados aparecem aqui.' : settings.enabled ? 'Quando alguém marcar pelo WhatsApp, aparece aqui.' : 'Configure os horários e ligue a opção acima.'}
                                 </EmptyState>
                             ) : days.map(date => (
                                 <div key={date} className={cn(cardClass, 'p-4')}>

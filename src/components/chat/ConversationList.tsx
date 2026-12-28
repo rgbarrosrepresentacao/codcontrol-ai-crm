@@ -25,6 +25,8 @@ interface Conversation {
     status: string
     instance_id: string
     unread_count: number
+    assigned_to?: string | null
+    assigned_name?: string | null
     contact: Contact
 }
 
@@ -56,6 +58,11 @@ const AVATAR_GRADIENTS = [
     'from-fuchsia-500 to-pink-600',
     'from-cyan-500 to-blue-500',
 ]
+
+/** Atendimento humano meu ou que ninguém pegou ainda. */
+function isMine(c: Conversation, myUserId: string) {
+    return c.contact.ai_tag === 'HUMANO' && (!c.assigned_to || c.assigned_to === myUserId)
+}
 
 function displayName(c: Contact) {
     return c.name || c.push_name || c.phone || c.whatsapp_id.split('@')[0]
@@ -97,24 +104,26 @@ interface Props {
     search: string
     onSelect: (conv: Conversation) => void
     onSearchChange: (v: string) => void
+    /** Para separar o que é meu do que outra pessoa da equipe já pegou. */
+    myUserId: string
 }
 
-export default function ConversationList({ conversations, selectedId, search, onSelect, onSearchChange }: Props) {
+export default function ConversationList({ conversations, selectedId, search, onSelect, onSearchChange, myUserId }: Props) {
     const [activeTab, setActiveTab] = useState<Tab>('all')
 
     const counts = useMemo(() => ({
         all: conversations.length,
         unread: conversations.filter(c => (c.unread_count || 0) > 0).length,
-        mine: conversations.filter(c => c.contact.ai_tag === 'HUMANO').length,
+        mine: conversations.filter(c => isMine(c, myUserId)).length,
         ai: conversations.filter(c => !c.contact.ai_tag || c.contact.ai_tag !== 'HUMANO').length,
-    }), [conversations])
+    }), [conversations, myUserId])
 
     const filtered = useMemo(() => {
         let list = conversations
 
         // Tab filter
         if (activeTab === 'unread') list = list.filter(c => (c.unread_count || 0) > 0)
-        else if (activeTab === 'mine') list = list.filter(c => c.contact.ai_tag === 'HUMANO')
+        else if (activeTab === 'mine') list = list.filter(c => isMine(c, myUserId))
         else if (activeTab === 'ai') list = list.filter(c => !c.contact.ai_tag || c.contact.ai_tag !== 'HUMANO')
 
         // Search filter
@@ -130,7 +139,7 @@ export default function ConversationList({ conversations, selectedId, search, on
         }
 
         return list
-    }, [conversations, activeTab, search])
+    }, [conversations, activeTab, search, myUserId])
 
     const totalUnread = useMemo(() =>
         conversations.reduce((sum, c) => sum + (c.unread_count || 0), 0),
@@ -362,6 +371,15 @@ export default function ConversationList({ conversations, selectedId, search, on
                                                 )}
                                             </div>
                                         </div>
+
+                                        {/* Outra pessoa da equipe está atendendo */}
+                                        {isHuman && conv.assigned_name && conv.assigned_to !== myUserId && (
+                                            <div className="mt-1">
+                                                <span className="text-[9px] px-1.5 py-0.5 rounded-full bg-violet-50 text-violet-700 border border-violet-100 font-semibold">
+                                                    👤 {conv.assigned_name}
+                                                </span>
+                                            </div>
+                                        )}
 
                                         {/* Row 3: Campaign (if exists) */}
                                         {conv.contact.campaigns?.name && (

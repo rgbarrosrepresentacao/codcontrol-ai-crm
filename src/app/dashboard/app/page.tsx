@@ -6,6 +6,7 @@ import { Download, Smartphone, Bell, BellOff, Loader2, CheckCircle2, Send, Apple
 import { PageShell, PageHeader, cardClass, buttonClass } from '@/components/ui/page'
 import { cn } from '@/lib/utils'
 import { PUSH_OFF_KEY, subscribeDevice } from '@/lib/push-client'
+import { useAccount } from '@/components/team/AccountProvider'
 
 /** Onde fica o APK. Para trocar de versão basta substituir o arquivo (o nome não muda). */
 const APK_URL = '/downloads/codcontrol-crm.apk'
@@ -41,6 +42,8 @@ function Step({ n, children }: { n: number; children: React.ReactNode }) {
 }
 
 export default function AppNoCelularPage() {
+    // Atendente só recebe aviso de mensagem (venda é do dono)
+    const { isMember } = useAccount()
     const [origin, setOrigin] = useState('')
     const [isAndroid, setIsAndroid] = useState(false)
     const [isIos, setIsIos] = useState(false)
@@ -254,13 +257,15 @@ export default function AppNoCelularPage() {
                                     </span>
                                     <Switch on={notifyMessages} disabled={busy} label="Mensagens novas" onChange={(v) => changePref('notifyMessages', v)} />
                                 </label>
-                                <label className="flex items-center justify-between gap-4 px-4 py-3">
-                                    <span>
-                                        <span className="block text-sm font-medium text-slate-800">Vendas</span>
-                                        <span className="block text-xs text-slate-500">Cada pedido novo fechado pela IA.</span>
-                                    </span>
-                                    <Switch on={notifySales} disabled={busy} label="Vendas" onChange={(v) => changePref('notifySales', v)} />
-                                </label>
+                                {!isMember && (
+                                    <label className="flex items-center justify-between gap-4 px-4 py-3">
+                                        <span>
+                                            <span className="block text-sm font-medium text-slate-800">Vendas</span>
+                                            <span className="block text-xs text-slate-500">Cada pedido novo fechado pela IA.</span>
+                                        </span>
+                                        <Switch on={notifySales} disabled={busy} label="Vendas" onChange={(v) => changePref('notifySales', v)} />
+                                    </label>
+                                )}
                             </div>
                             <div className="mt-4 flex flex-wrap gap-2">
                                 <button type="button" onClick={sendTest} disabled={busy} className={buttonClass.secondary}>

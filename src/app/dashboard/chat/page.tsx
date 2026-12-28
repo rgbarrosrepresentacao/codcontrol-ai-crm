@@ -14,6 +14,7 @@ import LeadPanel from '@/components/chat/LeadPanel'
 import LeadSummaryBar from '@/components/chat/LeadSummaryBar'
 import type { LeadIntelligence } from '@/components/chat/lead-summary'
 import QuickRepliesManager from '@/components/chat/QuickRepliesManager'
+import { useAccount } from '@/components/team/AccountProvider'
 import { ERASE_CONFIRM_TEXT, eraseCustomerData } from '@/lib/lgpd-client'
 
 // ─── Types ──────────────────────────────────────────────────────────────────
@@ -41,6 +42,9 @@ export interface Conversation {
     status: string
     instance_id: string
     unread_count: number
+    /** Pessoa da equipe que está atendendo (só vale com a IA pausada). */
+    assigned_to?: string | null
+    assigned_name?: string | null
     contact: Contact
 }
 
@@ -52,6 +56,7 @@ interface Message {
     type: string
     created_at: string
     status: string
+    payload?: { sender_name?: string }
     // Optional fields used in optimistic updates
     conversation_id?: string
     user_id?: string
@@ -62,7 +67,7 @@ interface Message {
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
 const CONV_SELECT = `
-  id, contact_id, last_message, last_message_at, status, instance_id, unread_count,
+  id, contact_id, last_message, last_message_at, status, instance_id, unread_count, assigned_to, assigned_name,
   contact:contacts(
     id, name, push_name, phone, whatsapp_id, ai_tag, 
     active_campaign_id, status, notes, last_message_at, profile_picture, lead_intelligence,
@@ -76,7 +81,10 @@ function ChatContent() {
     const searchParams = useSearchParams()
     const contactIdParam = searchParams.get('contactId')
 
-    const [userId, setUserId] = useState<string | null>(null)
+    // Conta dos dados: a própria, ou a do dono quando quem está logado é atendente
+    const account = useAccount()
+    const userId = account.accountId
+    const senderPayload = account.isMember ? { sender_name: account.myName } : undefined
     const [conversations, setConversations] = useState<Conversation[]>([])
     const [selected, setSelected] = useState<Conversation | null>(null)
     const [messages, setMessages] = useState<Message[]>([])
@@ -95,14 +103,6 @@ function ChatContent() {
     const selectedRef = useRef<Conversation | null>(null)
     selectedRef.current = selected
 
-    // ── Auth ──────────────────────────────────────────────────────────────────
-
-    useEffect(() => {
-        supabase.auth.getUser().then(({ data: { user } }) => {
-            if (user) setUserId(user.id)
-        })
-    }, [])
-
     // ── Fetch single conversation (for realtime updates) ───────────────────
 
     const fetchSingleConversation = useCallback(async (convId: string): Promise<Conversation | null> => {
@@ -117,7 +117,6 @@ function ChatContent() {
     // ── Load all conversations ─────────────────────────────────────────────
 
     const loadConversations = useCallback(async () => {
-        if (!userId) return
         const { data } = await supabase
             .from('conversations')
             .select(CONV_SELECT)
@@ -141,8 +140,6 @@ function ChatContent() {
     // ── Realtime: conversations (cirúrgico) ───────────────────────────────
 
     useEffect(() => {
-        if (!userId) return
-
         const channel = supabase
             .channel(`chat-conversations-${userId}`)
             .on('postgres_changes', {
@@ -189,8 +186,6 @@ function ChatContent() {
     // ── Realtime: contacts ────────────────────────────────────────────────
 
     useEffect(() => {
-        if (!userId) return
-
         const channel = supabase
             .channel(`chat-contacts-${userId}`)
             .on('postgres_changes', {
@@ -380,6 +375,7 @@ function ChatContent() {
             type: 'text',
             created_at: new Date().toISOString(),
             status: 'sending',
+            payload: senderPayload,
         }
         setMessages(prev => [...prev, optimistic])
         setAutoScrollEnabled(true)
@@ -409,6 +405,7 @@ function ChatContent() {
                 // Update local contact ai_tag to HUMANO
                 setSelected(prev => prev ? {
                     ...prev,
+                    assigned_to: account.userId,
                     contact: { ...prev.contact, ai_tag: 'HUMANO' }
                 } : prev)
             }
@@ -442,6 +439,7 @@ function ChatContent() {
             created_at: new Date().toISOString(),
             status: 'sending',
             ai_generated: false,
+            payload: senderPayload,
             conversation_id: selected.id,
             user_id: '',
             instance_id: selected.instance_id,
@@ -482,6 +480,7 @@ function ChatContent() {
                 }
                 setSelected(prev => prev ? {
                     ...prev,
+                    assigned_to: account.userId,
                     contact: { ...prev.contact, ai_tag: 'HUMANO' }
                 } : prev)
             }
@@ -506,13 +505,17 @@ function ChatContent() {
             })
             if (!res.ok) throw new Error()
             const newTag = action === 'take' ? 'HUMANO' : null
+            const assigned = action === 'take'
+                ? { assigned_to: account.userId, assigned_name: account.myName }
+                : { assigned_to: null, assigned_name: null }
             setSelected(prev => prev ? {
                 ...prev,
+                ...assigned,
                 contact: { ...prev.contact, ai_tag: newTag }
             } : prev)
             setConversations(prev => prev.map(c =>
                 c.id === selected.id
-                    ? { ...c, contact: { ...c.contact, ai_tag: newTag } }
+                    ? { ...c, ...assigned, contact: { ...c.contact, ai_tag: newTag } }
                     : c
             ))
             toast.success(action === 'take' ? '✋ Conversa assumida — IA pausada' : '🤖 Conversa devolvida para a IA')
@@ -562,6 +565,7 @@ function ChatContent() {
                     search={search}
                     onSelect={selectConversation}
                     onSearchChange={setSearch}
+                    myUserId={account.userId}
                 />
             </div>
 
@@ -595,9 +599,10 @@ function ChatContent() {
                             contact={selected.contact}
                             onBack={() => setMobileShowChat(false)}
                             onTakeover={handleTakeover}
-                            onDelete={deleteContact}
+                            onDelete={account.isMember ? undefined : deleteContact}
                             onToggleLeadPanel={() => setLeadPanelOpen(o => !o)}
-                            onToggleQuickReplies={() => setQuickRepliesOpen(o => !o)}
+                            onToggleQuickReplies={account.isMember ? undefined : () => setQuickRepliesOpen(o => !o)}
+                            attendant={selected.assigned_to && selected.assigned_to !== account.userId ? selected.assigned_name : null}
                             leadPanelOpen={leadPanelOpen}
                         />
 

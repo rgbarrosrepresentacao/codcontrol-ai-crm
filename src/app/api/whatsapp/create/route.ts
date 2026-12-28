@@ -4,6 +4,7 @@ import { COMPLETE_PLAN } from '@/lib/offers'
 import { createSupabaseServerClient } from '@/lib/supabase-server'
 import { evolutionApi } from '@/lib/evolution'
 import { generateInstanceName } from '@/lib/utils'
+import { MEMBER_STATUS } from '@/services/team/team'
 
 const WEBHOOK_URL = process.env.APP_URL || 'https://codcontrolpro.bond/api/whatsapp/webhook'
 
@@ -22,6 +23,10 @@ export async function POST(req: NextRequest) {
             .select('*, plans(max_whatsapp)')
             .eq('id', user.id)
             .single()
+
+        if ((profile as { stripe_subscription_status?: string } | null)?.stripe_subscription_status === MEMBER_STATUS) {
+            return NextResponse.json({ error: 'Só o dono da conta conecta números de WhatsApp.' }, { status: 403 })
+        }
 
         const maxWhatsapp = (profile as any)?.is_admin ? Number.POSITIVE_INFINITY : ((profile as any)?.plans?.max_whatsapp || COMPLETE_PLAN.maxWhatsapp)
         const { count: existingCount } = await supabase

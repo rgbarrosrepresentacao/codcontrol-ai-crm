@@ -8,7 +8,7 @@ import {
     Bot, LayoutDashboard, Smartphone, Brain, Users, Settings, LogOut, Shield, X, Menu,
     CreditCard, LifeBuoy, MessageSquare, Filter, PlayCircle, BookOpen, Megaphone, Phone,
     Rocket, MessageCircleCode, Building2, Clock, Package, ShoppingBag,
-    PanelLeftClose, PanelLeftOpen, Download, TrendingUp, type LucideIcon, Coins, ShieldCheck, History, FileText, Share2, FlaskConical, CalendarDays } from 'lucide-react'
+    PanelLeftClose, PanelLeftOpen, Download, TrendingUp, type LucideIcon, Coins, ShieldCheck, History, FileText, Share2, FlaskConical, CalendarDays, UserPlus } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { canUseMetaAPI } from '@/lib/plan-features'
 import { AnnouncementBanner } from '@/components/AnnouncementBanner'
@@ -68,6 +68,7 @@ function buildGroups(isAdmin: boolean, metaAllowed: boolean): NavGroup[] {
                 { href: '/dashboard/creditos', label: 'Créditos de IA', icon: Coins },
                 { href: '/dashboard/vigia', label: 'Vigia e avisos', icon: ShieldCheck },
                 { href: '/dashboard/claude', label: 'Conectar Claude', icon: Bot },
+                { href: '/dashboard/equipe', label: 'Equipe', icon: UserPlus },
                 { href: '/dashboard/app', label: 'APK para o celular', icon: Download },
                 { href: '/dashboard/configuracoes', label: 'Configurações', icon: Settings },
                 { href: '/dashboard/planos', label: 'Planos', icon: CreditCard },
@@ -91,6 +92,17 @@ function buildGroups(isAdmin: boolean, metaAllowed: boolean): NavGroup[] {
     return groups
 }
 
+/** Menu do atendente: só o que ele pode abrir. */
+const MEMBER_GROUPS: NavGroup[] = [
+    {
+        items: [
+            { href: '/dashboard/chat', label: 'Chat ao Vivo', icon: MessageSquare },
+            { href: '/dashboard/agenda', label: 'Agenda', icon: CalendarDays },
+        ],
+    },
+    { title: 'Conta', items: [{ href: '/dashboard/app', label: 'APK para o celular', icon: Download }] },
+]
+
 /** Item ativo = o endereço mais específico que bate (ex.: /ia/campanhas não acende /ia junto). */
 function activeHref(pathname: string, groups: NavGroup[]): string | null {
     let best: string | null = null
@@ -110,6 +122,8 @@ interface SidebarProps {
     planSlug?: string | null
     trialEndsAt?: string | null
     subscriptionStatus?: string | null
+    /** Atendente: nome do dono (muda o menu). */
+    memberOf?: string | null
 }
 
 function SidebarLogo({ compact }: { compact?: boolean }) {
@@ -139,9 +153,10 @@ interface BodyProps {
     userEmail?: string
     planName?: string
     isAdmin?: boolean
+    memberOf?: string | null
 }
 
-function SidebarBody({ compact, groups, current, onToggle, onNavigate, onLogout, userName, userEmail, planName, isAdmin }: BodyProps) {
+function SidebarBody({ compact, groups, current, onToggle, onNavigate, onLogout, userName, userEmail, planName, isAdmin, memberOf }: BodyProps) {
     const initials = (userName || 'U').split(' ').map(p => p[0]).join('').slice(0, 2).toUpperCase()
     return (
         <div className="flex flex-col h-full bg-white">
@@ -149,7 +164,7 @@ function SidebarBody({ compact, groups, current, onToggle, onNavigate, onLogout,
                 <SidebarLogo compact={compact} />
                 {!compact && (
                     <div className="hidden md:flex items-center gap-0.5">
-                        <AnnouncementBanner placement="sidebar" />
+                        {!memberOf && <AnnouncementBanner placement="sidebar" />}
                         <button
                             onClick={onToggle}
                             className="w-8 h-8 flex items-center justify-center rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors"
@@ -212,7 +227,7 @@ function SidebarBody({ compact, groups, current, onToggle, onNavigate, onLogout,
                         <div className="flex-1 min-w-0">
                             <div className="text-[13px] font-medium text-slate-900 truncate">{userName || 'Usuário'}</div>
                             <div className="text-[11px] text-slate-500 truncate">
-                                {isAdmin ? userEmail : `Plano ${planName || 'Completo'}`}
+                                {memberOf ? `Atendente de ${memberOf}` : isAdmin ? userEmail : `Plano ${planName || 'Completo'}`}
                             </div>
                         </div>
                     )}
@@ -229,7 +244,7 @@ function SidebarBody({ compact, groups, current, onToggle, onNavigate, onLogout,
     )
 }
 
-export function Sidebar({ isAdmin, userName, userEmail, planName, planSlug }: SidebarProps) {
+export function Sidebar({ isAdmin, userName, userEmail, planName, planSlug, memberOf }: SidebarProps) {
     const pathname = usePathname()
     const router = useRouter()
     const [mobileOpen, setMobileOpen] = useState(false)
@@ -242,14 +257,14 @@ export function Sidebar({ isAdmin, userName, userEmail, planName, planSlug }: Si
         router.refresh()
     }
 
-    const groups = buildGroups(!!isAdmin, canUseMetaAPI({ is_admin: isAdmin ?? false, plan_slug: planSlug }))
+    const groups = memberOf ? MEMBER_GROUPS : buildGroups(!!isAdmin, canUseMetaAPI({ is_admin: isAdmin ?? false, plan_slug: planSlug }))
     const bodyProps = {
         groups,
         current: activeHref(pathname, groups),
         onToggle: () => setCollapsed(c => !c),
         onNavigate: () => setMobileOpen(false),
         onLogout: handleLogout,
-        userName, userEmail, planName, isAdmin,
+        userName, userEmail, planName, isAdmin, memberOf,
     }
 
     return (
@@ -258,7 +273,7 @@ export function Sidebar({ isAdmin, userName, userEmail, planName, planSlug }: Si
             <header className="md:hidden fixed top-0 inset-x-0 z-40 h-14 px-4 flex items-center justify-between bg-white/90 backdrop-blur border-b border-slate-200">
                 <SidebarLogo />
                 <div className="flex items-center gap-1">
-                <AnnouncementBanner placement="mobile" />
+                {!memberOf && <AnnouncementBanner placement="mobile" />}
                 <button
                     onClick={() => setMobileOpen(true)}
                     className="w-9 h-9 flex items-center justify-center rounded-lg text-slate-700 hover:bg-slate-100"

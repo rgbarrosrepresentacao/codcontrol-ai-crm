@@ -385,6 +385,10 @@ export default function MessageBubble({ msg, showDate, prevMsg }: Props) {
 
     const marginTop = sameGroup ? 'mt-1' : 'mt-5'
 
+    // Mensagem de atendente: mostra o nome uma vez por sequência
+    const sender = isMe && !msg.ai_generated ? msg.payload?.sender_name : undefined
+    const showSender = !!sender && (!sameGroup || prevMsg?.payload?.sender_name !== sender)
+
     // Audio: type=audio, or type=video with .webm content (webm audio from recorder)
     const isAudio = msg.type === 'audio'
         || (msg.type === 'video' && (msg.content?.includes('.webm') || msg.content?.startsWith('blob:')))
@@ -411,12 +415,15 @@ export default function MessageBubble({ msg, showDate, prevMsg }: Props) {
                     {/* Visual Tail (only on first message of group) */}
                     {!sameGroup && (
                         <div className={cn(
-                            "absolute top-0 w-3 h-3",
+                            "absolute w-3 h-3",
+                            showSender ? "top-[17px]" : "top-0",
                             isMe
                                 ? "right-[-6px] bg-primary rounded-bl-full"
                                 : "left-[-6px] bg-card border-l border-t border-border/40 rounded-br-full"
                         )} />
                     )}
+
+                    {showSender && <div className="text-[10px] font-semibold text-slate-500 text-right mb-0.5 pr-1">{sender}</div>}
 
                     {/* ── Audio ── */}
                     {isAudio && <AudioBubble msg={msg} />}

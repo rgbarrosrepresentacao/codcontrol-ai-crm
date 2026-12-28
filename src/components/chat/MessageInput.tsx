@@ -7,6 +7,7 @@ import {
 import { cn } from '@/lib/utils'
 import AudioRecorder from './AudioRecorder'
 import { supabase } from '@/lib/supabase'
+import { useAccount } from '@/components/team/AccountProvider'
 
 interface QuickReply {
     id: string
@@ -33,6 +34,7 @@ const EMOJI_GRID = [
 type InputTab = 'message' | 'note'
 
 export default function MessageInput({ onSend, onSendMedia, sending, disabled, insertText }: Props) {
+    const { accountId } = useAccount()
     const [activeTab, setActiveTab] = useState<InputTab>('message')
     const [text, setText] = useState('')
     const [noteText, setNoteText] = useState('')
@@ -57,16 +59,14 @@ export default function MessageInput({ onSend, onSendMedia, sending, disabled, i
     // Load quick replies
     useEffect(() => {
         const load = async () => {
-            const { data: { user } } = await supabase.auth.getUser()
-            if (!user) return
             const { data } = await supabase
                 .from('quick_replies')
                 .select('*')
-                .eq('user_id', user.id)
+                .eq('user_id', accountId)
             setAllReplies(data || [])
         }
         load()
-    }, [])
+    }, [accountId])
 
     // Handle injected text from LeadPanel snippets
     useEffect(() => {

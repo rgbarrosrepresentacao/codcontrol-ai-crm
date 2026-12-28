@@ -1,5 +1,6 @@
 import { createSupabaseServerClient } from '@/lib/supabase-server'
 import { redirect } from 'next/navigation'
+import { resolveAccount } from '@/services/team/account'
 import {
     MessageSquare, Users, Clock, MessageCircle, UserPlus, ShoppingBag,
     DollarSign, Percent, Truck, Send, AlertCircle, CheckCircle2,
@@ -21,6 +22,8 @@ export default async function DashboardPage() {
     const supabase = await createSupabaseServerClient()
     const { data: { user } } = await supabase.auth.getUser()
     if (!user) redirect('/login')
+    // Atendente não tem painel de números: vai direto para o chat
+    if ((await resolveAccount(user.id)).member) redirect('/dashboard/chat')
 
     const now = new Date()
     const todayStart = startOfTodaySP(now)
