@@ -19,7 +19,7 @@ import { parseOptionList, formatBRL, type SaleMode } from '@/services/whatsapp/p
 import { resolveSaleMode, scriptAsksCep } from '@/services/whatsapp/sale-mode';
 import { directMeta, instagramContactLabel } from '@/services/social/direct-account';
 import { IG_PROVIDER, splitForInstagram } from '@/services/social/instagram-direct';
-import { instagramAlertChannel, instagramContext } from '@/services/whatsapp/instagram-channel';
+import { DIRECT_UNKNOWN_PRODUCT, instagramAlertChannel, instagramContext } from '@/services/whatsapp/instagram-channel';
 import { notifyUser } from '@/services/push/push';
 import { messagePush, handoffPush, salePush, questionPush, quotePush, bookingPush, agendaPush } from '@/services/push/push-content';
 import { actionDetails, agendaAlertText, agendaContext, bookingFailedReply, claimsUnmarked, takeAgendaMarkers, BOOKING_FALLBACK_QUESTION, FALSE_BOOKING_INSTRUCTION, CHANGE_TITLES, changeDetails, type AgendaChange } from '@/services/agenda/agenda';
@@ -825,6 +825,7 @@ async function handleWebhookLogic(body: any, correlationId: string, isRetry: boo
         const audioNote = audioContext({ audioEnabled, willBeAudio, preference: audioPreference, askedNow: audioAskedNow });
         if (audioNote) customLeadContext += `\n${audioNote}`;
         if (isInstagram) customLeadContext += `\n${instagramContext(saleMode)}`;
+        if (isInstagram && isMultiProductMode && !campaignId) customLeadContext += `\n${DIRECT_UNKNOWN_PRODUCT}`;
         if (intentResult && campaignDecision?.reason === 'temporaria') {
             customLeadContext += `\nIMPORTANTE: a cliente vinha falando de outro produto e agora parece falar do "${intentResult.campaign_name}" (certeza ${intentResult.confidence_score}%). Confirme de forma natural se é desse produto que ela quer saber antes de seguir.`;
         } else if (intentResult && campaignDecision?.reason === 'guardada') {

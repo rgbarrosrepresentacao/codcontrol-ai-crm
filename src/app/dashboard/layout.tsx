@@ -52,6 +52,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
             <div className="flex h-screen overflow-hidden bg-[#F5F7FB] text-[#101828]">
                 <Sidebar
                     isAdmin={profile?.is_admin}
+                    directPublic={process.env.INSTAGRAM_DIRECT_PUBLIC === 'true'}
                     userName={profile?.name || user.email?.split('@')[0]}
                     userEmail={user.email}
                     planName={planName}

@@ -1,5 +1,6 @@
 'use client'
 import { useEffect, useState } from 'react'
+import Link from 'next/link'
 import { toast } from 'sonner'
 import { Copy, Loader2, MessageCircle } from 'lucide-react'
 import { Card, buttonClass } from '@/components/ui/page'
@@ -9,11 +10,30 @@ interface DirectAccount { id: string; username: string | null; on: boolean; aiOn
 interface Direct {
     available: boolean
     accounts?: DirectAccount[]
-    numbers?: { id: string; name: string }[]
+    numbers?: { id: string; name: string; products: { name: string; trigger: string }[] }[]
     setup?: { webhookUrl: string; verifyToken: string | null } | null
 }
 
 const CONNECT_URL = '/api/social/instagram/connect?direct=1'
+
+function Products({ list }: { list?: { name: string; trigger: string }[] }) {
+    if (!list) return null
+    return (
+        <div className="rounded-lg bg-slate-50 px-3 py-2 space-y-1">
+            <p className="text-sm font-medium text-slate-700">Produtos que a IA conhece no Direct</p>
+            {list.length === 0
+                ? <p className="text-sm text-slate-500">Esse número não tem campanha ligada.</p>
+                : (
+                    <ul className="text-sm text-slate-600 list-disc pl-5">
+                        {list.map(p => <li key={p.name}>{p.name}</li>)}
+                    </ul>
+                )}
+            <p className="text-xs text-slate-500">
+                A IA descobre o produto pelo que a cliente escreve e guarda na conversa. Para mudar essa lista, vá em <Link href="/dashboard/ia/campanhas" className="underline">Campanhas</Link>.
+            </p>
+        </div>
+    )
+}
 
 /** "IA no Direct": só aparece para quem já pode usar (até a Meta aprovar, só o dono do CodControl). */
 export function DirectCard() {
@@ -25,12 +45,13 @@ export function DirectCard() {
         let alive = true
         fetch('/api/social/direct', { cache: 'no-store' })
             .then(res => (res.ok ? res.json() : null))
-            .then(json => { if (alive && json) setData(json) })
-            .catch(() => undefined)
+            .then(json => { if (alive) setData(prev => json || prev || { available: false }) })
+            .catch(() => { if (alive) setData(prev => prev || { available: false }) })
         return () => { alive = false }
     }, [version])
 
-    if (!data?.available) return null
+    if (!data) return <p className="flex items-center gap-2 text-sm text-slate-500"><Loader2 className="w-4 h-4 animate-spin" /> Carregando…</p>
+    if (!data.available) return <p className="text-sm text-slate-500">A IA no Direct ainda não está liberada para a sua conta.</p>
     const accounts = data.accounts || []
     const numbers = data.numbers || []
 
@@ -89,6 +110,14 @@ export function DirectCard() {
                                     {numbers.map(n => <option key={n.id} value={n.id}>{n.name}</option>)}
                                 </select>
                             </label>
+                            <Products list={numbers.find(n => n.id === a.sourceInstanceId)?.products} />
+                            <div className="flex flex-wrap items-center gap-2">
+                                <button type="button" className={buttonClass.secondary} disabled={busy}
+                                    onClick={() => void send({ method: 'POST', body: JSON.stringify({ id: a.id }) }, 'Botões atualizados.')}>
+                                    Atualizar botões do Direct
+                                </button>
+                                <span className="text-xs text-slate-500">Põe um botão por produto (até 4) para a cliente tocar ao abrir a conversa. Use depois de mudar uma campanha.</span>
+                            </div>
                             <label className="flex items-center gap-2 text-sm text-slate-700">
                                 <input type="checkbox" className="w-4 h-4 accent-emerald-600" checked={a.aiOn} disabled={busy}
                                     onChange={e => void send({ method: 'PATCH', body: JSON.stringify({ id: a.id, aiOn: e.target.checked }) }, e.target.checked ? 'A IA vai responder.' : 'A IA não responde mais no Direct.')} />

@@ -24,3 +24,6 @@ export async function instagramAlertChannel(db: Db, userId: string, preferredId:
     const pick = rows.find(r => r.id === preferredId && r.provider_type !== IG_PROVIDER) || pickSourceInstance(rows);
     return pick ? { id: pick.id, user_id: pick.user_id, instance_name: pick.instance_name, provider_type: pick.provider_type } : fallback;
 }
+
+/** No Direct a cliente costuma perguntar o preço sem dizer de qual produto. */
+export const DIRECT_UNKNOWN_PRODUCT = 'Há mais de um produto e ainda não dá para saber qual a cliente quer: não adivinhe nem passe preço. Pergunte de forma natural qual deles é, citando os nomes.';

@@ -1,8 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { createHmac } from 'node:crypto'
 import {
-    instagramAttachmentType, instagramErrorText, InstagramSendError, labelInstagramContact, plainForInstagram, splitForInstagram,
-} from './instagram-direct'
+    instagramAttachmentType, instagramErrorText, InstagramSendError, labelInstagramContact, plainForInstagram, splitForInstagram, iceBreakerQuestions } from './instagram-direct'
 import {
     buildInstagramBody, echoContent, instagramVerifyToken, instagramWebhookSecrets, isStaleInstagramEvent,
     parseInstagramEvents, verifyInstagramSignature,
@@ -135,3 +134,25 @@ describe('pedido e avisos pelo Direct', () => {
         expect(noticeJid(`${CUSTOMER}@instagram`, '')).toBeNull()
     })
 })
+
+describe('botões de produto do Direct', () => {
+    it('usa a frase de gatilho, no máximo 4', () => {
+        const list = [1, 2, 3, 4, 5].map(n => ({ id: `c${n}`, name: `Produto ${n}`, trigger_phrase: `Quero o produto ${n}` }));
+        const q = iceBreakerQuestions(list);
+        expect(q).toHaveLength(4);
+        expect(q[0]).toEqual({ question: 'Quero o produto 1', payload: 'produto_c1' });
+    });
+
+    it('sem gatilho (ou gatilho longo), usa o nome', () => {
+        const q = iceBreakerQuestions([{ id: 'a', name: 'Cinta', trigger_phrase: 'x'.repeat(200) }, { id: 'b', name: 'Meia', trigger_phrase: null }]);
+        expect(q.map(i => i.question)).toEqual(['Quero saber sobre Cinta', 'Quero saber sobre Meia']);
+    });
+
+    it('o toque no botão vale mesmo sem código de mensagem', () => {
+        const events = parseInstagramEvents({
+            object: 'instagram',
+            entry: [{ id: '100', messaging: [{ sender: { id: '200' }, recipient: { id: '100' }, timestamp: 5, postback: { title: 'Quero o produto 1' } }] }],
+        });
+        expect(events).toMatchObject([{ kind: 'message', customerId: '200', text: 'Quero o produto 1', mid: 'pb_200_5' }]);
+    });
+});

@@ -11,11 +11,11 @@ export const dynamic = 'force-dynamic'
 export async function GET(req: NextRequest) {
     const user = await currentUser()
     if (!user) return NextResponse.redirect(new URL('/login', siteOrigin()))
-    if (!instagramConfig().ready) return NextResponse.redirect(new URL('/dashboard/redes-sociais?erro=config', siteOrigin()))
+    if (!instagramConfig().ready) return NextResponse.redirect(new URL(`/dashboard/${req.nextUrl.searchParams.get('direct') === '1' ? 'direct' : 'redes-sociais'}?erro=config`, siteOrigin()))
     // ?direct=1: além de postar, pede para responder as mensagens do Direct.
     const direct = req.nextUrl.searchParams.get('direct') === '1'
     if (direct && !(await directAllowed(getSupabaseAdmin(), user.id)).allowed) {
-        return NextResponse.redirect(new URL('/dashboard/redes-sociais?erro=direct_admin', siteOrigin()))
+        return NextResponse.redirect(new URL('/dashboard/direct?erro=direct_admin', siteOrigin()))
     }
     const state = randomBytes(24).toString('hex')
     const res = NextResponse.redirect(authorizeUrl(state, undefined, direct))

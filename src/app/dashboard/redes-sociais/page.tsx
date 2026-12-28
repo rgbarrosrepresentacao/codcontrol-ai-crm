@@ -10,7 +10,6 @@ import {
     STATUS_LABEL, CAPTION_MAX, CAROUSEL_MAX, IMAGE_TYPES, VIDEO_TYPES, MAX_FILE_BYTES, SOCIAL_BUCKET, countHashtags, isVideoUrl,
     type SocialMediaType, type SocialPostStatus,
 } from '@/services/social/rules'
-import { DirectCard } from './DirectCard'
 
 interface Account { id: string; platform: string; username: string | null; picture_url: string | null; status: string; last_error: string | null }
 interface Post {
@@ -30,10 +29,6 @@ const CONNECT_ERRORS: Record<string, string> = {
     cancelado: 'A conexão com o Instagram foi cancelada.',
     sessao: 'A conexão demorou demais. Clique em "Conectar Instagram" de novo.',
     conexao: 'Não consegui conectar o Instagram. Confira se a conta é Profissional (Comercial ou Criador) e tente de novo.',
-    direct_admin: 'A IA no Direct ainda não está liberada para a sua conta.',
-    direct_permissao: 'Para a IA responder, deixe marcada a permissão de mensagens na tela do Instagram.',
-    direct_outra: 'Essa conta do Instagram já está ligada em outra conta do CodControl.',
-    direct: 'O Instagram conectou, mas não consegui ligar o Direct. Tente de novo.',
 }
 
 /** Data/hora local no formato do campo datetime-local. */
@@ -209,7 +204,6 @@ function RedesSociais() {
     useEffect(() => { load() }, [])
     useEffect(() => {
         if (params.get('conectado')) toast.success('Instagram conectado!')
-        if (params.get('direct') === 'ligado') toast.success('IA no Direct ligada!')
         const err = params.get('erro')
         if (err) toast.error(CONNECT_ERRORS[err] || 'Não consegui conectar o Instagram.')
     }, [params])
@@ -283,8 +277,6 @@ function RedesSociais() {
                 <div className={cn(cardClass, 'p-4 text-slate-500')}><p className="font-medium">TikTok</p><p className="text-sm mt-1">Em breve.</p></div>
                 <div className={cn(cardClass, 'p-4 text-slate-500')}><p className="font-medium">YouTube</p><p className="text-sm mt-1">Em breve.</p></div>
             </div>
-
-            <DirectCard key={data.accounts.map(a => a.status).join()} />
 
             {creating && <NewPost accounts={connected} onCancel={() => setCreating(false)} onDone={() => { setCreating(false); load() }} />}
 

@@ -89,7 +89,7 @@ export default function ConhecimentoPage() {
             .from('whatsapp_instances')
             .select('*')
             .eq('user_id', user.id)
-            .neq('provider_type', 'INSTAGRAM') // o Direct usa o número escolhido em Redes sociais
+            .neq('provider_type', 'INSTAGRAM') // o Direct usa o número escolhido no menu Direct do Instagram
         
         if (insts) setInstances(insts)
 

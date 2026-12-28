@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { currentUser, isUuid } from '../_auth'
 import { getSupabaseAdmin } from '@/lib/supabase-admin'
 import { directAllowed } from '@/services/social/direct-access'
-import { directMeta, disableDirect } from '@/services/social/direct-account'
+import { directMeta, disableDirect, syncIceBreakers } from '@/services/social/direct-account'
 import { IG_PROVIDER } from '@/services/social/instagram-direct'
 import { instagramConfig, siteOrigin } from '@/services/social/instagram'
 import { instagramVerifyToken } from '@/services/social/instagram-inbound'
@@ -23,8 +23,15 @@ export async function GET() {
         const meta = directMeta(r.meta_config)
         return { id: r.id as string, username: meta.username, on: r.status === 'connected', aiOn: meta.ai_on, sourceInstanceId: meta.source_instance_id }
     })
+    const { data: campaigns } = await db.from('campaigns').select('name, trigger_phrase, instance_id')
+        .eq('user_id', user.id).eq('is_active', true).order('name')
     const numbers = (rows || []).filter(r => r.provider_type !== IG_PROVIDER)
-        .map(r => ({ id: r.id as string, name: (r.display_name || r.instance_name) as string }))
+        .map(r => ({
+            id: r.id as string,
+            name: (r.display_name || r.instance_name) as string,
+            products: (campaigns || []).filter(c => c.instance_id === r.id)
+                .map(c => ({ name: c.name as string, trigger: (c.trigger_phrase || '') as string })),
+        }))
 
     return NextResponse.json({
         available: true,
@@ -56,7 +63,25 @@ export async function PATCH(req: NextRequest) {
     }
     const { error } = await db.from('whatsapp_instances').update({ meta_config: meta, updated_at: new Date().toISOString() }).eq('id', id)
     if (error) return NextResponse.json({ error: 'Não consegui salvar.' }, { status: 500 })
+    // Trocou o número: os botões de produto do Direct mudam junto.
+    if (sourceInstanceId !== undefined) await syncIceBreakers(db, user.id, meta)
     return NextResponse.json({ ok: true })
+}
+
+/** "Atualizar botões": depois de criar, mudar ou desligar uma campanha. */
+export async function POST(req: NextRequest) {
+    const user = await currentUser()
+    if (!user) return NextResponse.json({ error: 'Faça login de novo.' }, { status: 401 })
+    const { id } = await req.json().catch(() => ({}))
+    if (!isUuid(id)) return NextResponse.json({ error: 'Conta inválida.' }, { status: 400 })
+    const db = getSupabaseAdmin()
+    if (!(await directAllowed(db, user.id)).allowed) return NextResponse.json({ error: 'A IA no Direct ainda não está liberada para a sua conta.' }, { status: 403 })
+    const { data: row } = await db.from('whatsapp_instances').select('id, meta_config')
+        .eq('id', id).eq('user_id', user.id).eq('provider_type', IG_PROVIDER).eq('status', 'connected').maybeSingle()
+    if (!row) return NextResponse.json({ error: 'Conta não encontrada.' }, { status: 404 })
+    const count = await syncIceBreakers(db, user.id, directMeta(row.meta_config))
+    if (count === null) return NextResponse.json({ error: 'O Instagram não aceitou os botões agora. Tente de novo.' }, { status: 502 })
+    return NextResponse.json({ ok: true, count })
 }
 
 /** Desliga o Direct (as conversas continuam no CRM). */

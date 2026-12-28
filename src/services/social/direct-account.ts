@@ -5,7 +5,7 @@
  * as conversas. Desligar só marca como desconectado.
  */
 import { decrypt } from '@/lib/crypto';
-import { IG_PROVIDER, subscribeInstagramMessages, unsubscribeInstagramMessages } from './instagram-direct';
+import { IG_PROVIDER, iceBreakerQuestions, setInstagramIceBreakers, subscribeInstagramMessages, unsubscribeInstagramMessages } from './instagram-direct';
 
 type Db = ReturnType<typeof import('@/lib/supabase-admin').getSupabaseAdmin>;
 
@@ -46,7 +46,7 @@ export async function instagramToken(db: Db, userId: string, meta: DirectMeta): 
     const { data } = await db.from('social_accounts').select('access_token_enc, status')
         .eq('id', meta.social_account_id).eq('user_id', userId).maybeSingle();
     if (!data || data.status !== 'conectado' || !data.access_token_enc) {
-        throw new Error('O Instagram está desconectado: conecte de novo em Redes sociais.');
+        throw new Error('O Instagram está desconectado: conecte de novo no menu Direct do Instagram.');
     }
     return decrypt(data.access_token_enc);
 }
@@ -59,6 +59,26 @@ export async function findInstagramInstance(db: Db, igUserId: string) {
         .maybeSingle();
     if (error) throw new Error(error.message);
     return data;
+}
+
+/**
+ * Atualiza os botões de produto do Direct com as campanhas do número escolhido.
+ * Devolve quantos botões ficaram, ou null se o Instagram recusou. Nunca lança erro.
+ */
+export async function syncIceBreakers(db: Db, userId: string, meta: DirectMeta): Promise<number | null> {
+    try {
+        const { data, error } = meta.source_instance_id
+            ? await db.from('campaigns').select('id, name, trigger_phrase')
+                .eq('user_id', userId).eq('instance_id', meta.source_instance_id).eq('is_active', true).order('created_at', { ascending: true })
+            : { data: [], error: null };
+        if (error) throw new Error(error.message);
+        const questions = iceBreakerQuestions(data || []);
+        await setInstagramIceBreakers(await instagramToken(db, userId, meta), questions);
+        return questions.length;
+    } catch (err) {
+        console.warn('[INSTAGRAM] Não consegui atualizar os botões do Direct:', err instanceof Error ? err.message.slice(0, 200) : err);
+        return null;
+    }
 }
 
 /** Liga o Direct da conta: pede o aviso de mensagens ao Instagram e cria (ou religa) o "número". */
@@ -85,11 +105,13 @@ export async function connectDirect(
             updated_at: new Date().toISOString(),
         }).eq('id', existing.id);
         if (error) throw new Error(error.message);
+        await syncIceBreakers(db, userId, { ...old, ...base });
         return { ok: true };
     }
 
     const { data: rows } = await db.from('whatsapp_instances').select('id, provider_type, status')
         .eq('user_id', userId).order('created_at', { ascending: true });
+    const meta: DirectMeta = { ...base, source_instance_id: pickSourceInstance(rows || [])?.id || null, ai_on: true };
     const { error } = await db.from('whatsapp_instances').insert({
         user_id: userId,
         instance_name: `ig_${account.igUserId}`,
@@ -97,9 +119,10 @@ export async function connectDirect(
         provider_type: IG_PROVIDER,
         status: 'connected',
         webhook_configured: true,
-        meta_config: { ...base, source_instance_id: pickSourceInstance(rows || [])?.id || null, ai_on: true },
+        meta_config: meta,
     });
     if (error) throw new Error(error.message);
+    await syncIceBreakers(db, userId, meta);
     return { ok: true };
 }
 
@@ -112,7 +135,9 @@ export async function disableDirect(db: Db, userId: string, match: { instanceId?
 
     for (const row of rows || []) {
         try {
-            await unsubscribeInstagramMessages(await instagramToken(db, userId, directMeta(row.meta_config)));
+            const token = await instagramToken(db, userId, directMeta(row.meta_config));
+            await setInstagramIceBreakers(token, []).catch(() => console.warn('[INSTAGRAM] Não consegui tirar os botões do Direct.'));
+            await unsubscribeInstagramMessages(token);
         } catch (err) {
             console.warn('[INSTAGRAM] Não consegui desligar o aviso de mensagens:', err instanceof Error ? err.message.slice(0, 200) : err);
         }

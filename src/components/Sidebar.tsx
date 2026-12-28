@@ -8,7 +8,7 @@ import {
     Bot, LayoutDashboard, Smartphone, Brain, Users, Settings, LogOut, Shield, X, Menu,
     CreditCard, LifeBuoy, MessageSquare, Filter, PlayCircle, BookOpen, Megaphone, Phone,
     Rocket, MessageCircleCode, Building2, Clock, Package, ShoppingBag,
-    PanelLeftClose, PanelLeftOpen, Download, TrendingUp, type LucideIcon, Coins, ShieldCheck, History, FileText, Share2, FlaskConical, CalendarDays, UserPlus } from 'lucide-react'
+    PanelLeftClose, PanelLeftOpen, Download, TrendingUp, type LucideIcon, Coins, ShieldCheck, History, FileText, Share2, FlaskConical, CalendarDays, UserPlus, Instagram } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { canUseMetaAPI } from '@/lib/plan-features'
 import { AnnouncementBanner } from '@/components/AnnouncementBanner'
@@ -18,7 +18,7 @@ interface NavGroup { title?: string; items: NavItem[] }
 
 const SUPPORT_URL = 'https://wa.me/5598984426359?text=Ol%C3%A1!%20Preciso%20de%20suporte%20com%20o%20CodControl%20AI%20CRM.'
 
-function buildGroups(isAdmin: boolean, metaAllowed: boolean): NavGroup[] {
+function buildGroups(isAdmin: boolean, metaAllowed: boolean, directAllowed: boolean): NavGroup[] {
     const groups: NavGroup[] = [
         { items: [{ href: '/dashboard', label: 'Dashboard', icon: LayoutDashboard }] },
         {
@@ -45,6 +45,7 @@ function buildGroups(isAdmin: boolean, metaAllowed: boolean): NavGroup[] {
             title: 'Canais',
             items: [
                 { href: '/dashboard/whatsapp', label: 'WhatsApp', icon: Smartphone },
+                ...(directAllowed ? [{ href: '/dashboard/direct', label: 'Direct do Instagram', icon: Instagram }] : []),
                 ...(metaAllowed ? [
                     { href: '/dashboard/admin/meta-api', label: 'API Oficial', icon: MessageCircleCode },
                     { href: '/dashboard/central-meta', label: 'Central Meta', icon: Building2 },
@@ -124,6 +125,8 @@ interface SidebarProps {
     subscriptionStatus?: string | null
     /** Atendente: nome do dono (muda o menu). */
     memberOf?: string | null
+    /** IA no Direct liberada para todos (até a Meta aprovar, só o admin vê o menu). */
+    directPublic?: boolean
 }
 
 function SidebarLogo({ compact }: { compact?: boolean }) {
@@ -244,7 +247,7 @@ function SidebarBody({ compact, groups, current, onToggle, onNavigate, onLogout,
     )
 }
 
-export function Sidebar({ isAdmin, userName, userEmail, planName, planSlug, memberOf }: SidebarProps) {
+export function Sidebar({ isAdmin, userName, userEmail, planName, planSlug, memberOf, directPublic }: SidebarProps) {
     const pathname = usePathname()
     const router = useRouter()
     const [mobileOpen, setMobileOpen] = useState(false)
@@ -257,7 +260,7 @@ export function Sidebar({ isAdmin, userName, userEmail, planName, planSlug, memb
         router.refresh()
     }
 
-    const groups = memberOf ? MEMBER_GROUPS : buildGroups(!!isAdmin, canUseMetaAPI({ is_admin: isAdmin ?? false, plan_slug: planSlug }))
+    const groups = memberOf ? MEMBER_GROUPS : buildGroups(!!isAdmin, canUseMetaAPI({ is_admin: isAdmin ?? false, plan_slug: planSlug }), !!isAdmin || !!directPublic)
     const bodyProps = {
         groups,
         current: activeHref(pathname, groups),

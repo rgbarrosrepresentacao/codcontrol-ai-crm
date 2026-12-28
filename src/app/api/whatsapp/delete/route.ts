@@ -34,9 +34,9 @@ export async function DELETE(req: NextRequest) {
             return NextResponse.json({ error: 'Acesso negado' }, { status: 403 })
         }
 
-        // Apagar a conta do Direct levaria junto as conversas: ela só desliga (tela Redes sociais).
+        // Apagar a conta do Direct levaria junto as conversas: ela só desliga (menu Direct do Instagram).
         if (instData.provider_type === 'INSTAGRAM') {
-            return NextResponse.json({ error: 'Para desligar o Direct, use a tela Redes sociais.' }, { status: 400 })
+            return NextResponse.json({ error: 'Para desligar o Direct, use o menu Direct do Instagram.' }, { status: 400 })
         }
 
         // 2. Tenta deletar na Evolution API primeiro

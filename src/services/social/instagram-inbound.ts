@@ -90,7 +90,8 @@ export function parseInstagramEvents(payload: unknown): IgEvent[] {
             const sender = String(m.sender?.id || '');
             const echo = !!msg?.is_echo || sender === accountId;
             const customerId = echo ? String(m.recipient?.id || '') : sender;
-            const mid = String(msg?.mid || post?.mid || '');
+            // O toque num botão pode vir sem código de mensagem: monta um com quem tocou e a hora.
+            const mid = String(msg?.mid || post?.mid || (post && sender ? `pb_${sender}_${Number(m.timestamp) || 0}` : ''));
             if (!mid || !customerId || customerId === accountId) continue;
 
             let text = String(msg?.text || post?.title || '').trim();

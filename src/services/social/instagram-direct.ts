@@ -134,6 +134,31 @@ export async function instagramProfile(token: string, userId: string): Promise<{
     }
 }
 
+/** O Instagram aceita no máximo 4 botões de início de conversa. */
+export const IG_ICE_BREAKER_MAX = 4;
+const IG_QUESTION_LIMIT = 80;
+
+/**
+ * Um botão por produto. O texto é a frase de gatilho da campanha: ao tocar, ela chega como
+ * mensagem e a IA já sabe qual é o produto.
+ */
+export function iceBreakerQuestions(campaigns: { id: string; name: string; trigger_phrase?: string | null }[]): { question: string; payload: string }[] {
+    return campaigns.slice(0, IG_ICE_BREAKER_MAX).map(c => {
+        const trigger = (c.trigger_phrase || '').trim();
+        const question = trigger && trigger.length <= IG_QUESTION_LIMIT ? trigger : `Quero saber sobre ${c.name}`.slice(0, IG_QUESTION_LIMIT).trim();
+        return { question, payload: `produto_${c.id}` };
+    });
+}
+
+/** Põe os botões que aparecem ao abrir o Direct (lista vazia tira todos). */
+export async function setInstagramIceBreakers(token: string, questions: { question: string; payload: string }[]): Promise<void> {
+    if (!questions.length) {
+        await graph('DELETE', '/me/messenger_profile', token, { fields: ['ice_breakers'] });
+        return;
+    }
+    await graph('POST', '/me/messenger_profile', token, { platform: 'instagram', ice_breakers: [{ call_to_actions: questions, locale: 'default' }] });
+}
+
 /** Liga o aviso de mensagem nova para a conta do token. */
 export async function subscribeInstagramMessages(token: string): Promise<void> {
     await graph('POST', `/me/subscribed_apps?subscribed_fields=${IG_WEBHOOK_FIELDS}`, token);
