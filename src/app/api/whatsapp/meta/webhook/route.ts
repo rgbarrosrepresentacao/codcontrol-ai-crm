@@ -190,6 +190,9 @@ export async function POST(request: NextRequest) {
             return accessToken
         }
         let jobsCreated = 0
+        // Mensagem que não entrou na fila: no fim responde 500 para a Meta reenviar o aviso.
+        // O que já entrou não duplica no reenvio (a fila recusa o mesmo código de mensagem).
+        let saveFailed = false
 
         for (const entry of payload?.entry || []) {
             if (entry?.id !== wabaId) {
@@ -250,9 +253,10 @@ export async function POST(request: NextRequest) {
                     }
 
                     // ── C2: Fallback obrigatório para provider_event_id ──
+                    // Só com o que vem da Meta (sem a hora do servidor): no reenvio o código sai igual.
                     let providerEventId = message.id
                     if (!providerEventId) {
-                        const rawString = `meta:${instance.instance_name}:messages.upsert:${message.from || ''}:${Date.now()}:${crypto.createHash('sha256').update(JSON.stringify(message)).digest('hex')}`
+                        const rawString = `meta:${instance.instance_name}:messages.upsert:${message.from || ''}:${crypto.createHash('sha256').update(JSON.stringify(message)).digest('hex')}`
                         providerEventId = `FALLBACK_${crypto.createHash('sha256').update(rawString).digest('hex')}`
                         console.log(`[Meta Webhook] provider_event_id ausente. Gerado hash de fallback: ${providerEventId}`)
                     }
@@ -298,6 +302,7 @@ export async function POST(request: NextRequest) {
                         if (insertError.code === '23505') {
                             console.log(`[WEBHOOK_DEDUP] [${correlationId}] Evento duplicado ignorado. MsgID: ${providerEventId}`)
                         } else {
+                            saveFailed = true
                             console.error(`[WEBHOOK_JOB_FAILED_CREATE] [${correlationId}] Erro ao registrar job no DB:`, insertError)
                         }
                     } else {
@@ -318,6 +323,7 @@ export async function POST(request: NextRequest) {
             })
         }
 
+        if (saveFailed) return NextResponse.json({ error: 'Erro ao gravar a mensagem' }, { status: 500 })
         return NextResponse.json({ status: 'ok' })
     } catch (error) {
         const msg = error instanceof Error ? error.message : 'Erro interno'

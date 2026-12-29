@@ -141,6 +141,9 @@ export async function POST(request: NextRequest) {
         const db = getSupabaseAdmin()
         const echoes: { instance: Instance; ev: IgEvent }[] = []
         let jobsCreated = 0
+        // Mensagem que não entrou na fila: no fim responde 500 para a Meta reenviar o aviso.
+        // O que já entrou não duplica no reenvio (a fila recusa o mesmo código de mensagem).
+        let saveFailed = false
 
         const events = parseInstagramEvents(payload)
         console.log(`[INSTAGRAM] Aviso da Meta recebido e conferido (${events.length} mensagem(ns)).`)
@@ -173,6 +176,7 @@ export async function POST(request: NextRequest) {
                 status: 'pending',
             })
             if (error && error.code !== '23505') {
+                saveFailed = true
                 console.error(`[INSTAGRAM] [${correlationId}] Erro ao registrar a mensagem na fila:`, error.message)
             } else if (!error) {
                 jobsCreated++
@@ -192,6 +196,7 @@ export async function POST(request: NextRequest) {
                 }
             })
         }
+        if (saveFailed) return NextResponse.json({ error: 'Erro ao gravar a mensagem' }, { status: 500 })
         return NextResponse.json({ status: 'ok' })
     } catch (error) {
         console.error('[INSTAGRAM] Erro no processamento:', error instanceof Error ? error.message : error)

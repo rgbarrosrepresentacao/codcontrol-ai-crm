@@ -61,9 +61,22 @@ export async function middleware(request: NextRequest) {
             return NextResponse.redirect(loginUrl)
         }
 
-        // Com sessão válida → não deixa acessar login/register
+        // Com sessão válida → não deixa acessar login/register.
+        // O cookie sozinho não basta: depois de "Sair" em outro aparelho ele ainda parece válido,
+        // o painel recusa e devolve para cá, e o navegador fica em círculo. Pergunta ao servidor.
         if (hasValidSession && (pathname === '/login' || pathname === '/register')) {
-            return NextResponse.redirect(new URL('/dashboard', request.url))
+            const { data: { user }, error: userError } = await supabase.auth.getUser()
+            if (user) return NextResponse.redirect(new URL('/dashboard', request.url))
+            // Sessão encerrada → apaga o cookie. Banco fora do ar não desloga ninguém.
+            if (userError?.name === 'AuthSessionMissingError' || userError?.status === 401 || userError?.status === 403) {
+                const clearResponse = NextResponse.next()
+                request.cookies.getAll().forEach(cookie => {
+                    if (cookie.name.includes('sb-') && cookie.name.includes('-auth-token')) {
+                        clearResponse.cookies.delete(cookie.name)
+                    }
+                })
+                return clearResponse
+            }
         }
 
     } catch {
