@@ -11,8 +11,12 @@ export const NAME_TOKEN = '{{nome}}';
 export const MIN_TEXT = 20;
 export const MAX_TEXT = 900;
 /** Mensagens de disparo por conta a cada 24 horas (conta nova na Meta começa em 250). */
-export const DAILY_CAP = 200;
+export const DAILY_CAP = 100;
+/** E a cada 30 dias. */
+export const MONTHLY_CAP = 1000;
 export const MAX_AUDIENCE = 1000;
+/** Tamanho máximo do texto de uma lista própria. */
+export const LIST_MAX_CHARS = 100_000;
 /** A mesma pessoa recebe no máximo um disparo nesse intervalo. */
 export const REPEAT_DAYS = 7;
 /** Referência por mensagem de propaganda no Brasil (tabela da Meta, outubro de 2026), em reais. */
@@ -97,8 +101,23 @@ export const WHO = ['todos', 'compraram', 'nao_compraram', 'etapa'] as const;
 export type Who = typeof WHO[number];
 /** 0 = qualquer época. */
 export const DAYS_OPTIONS = [30, 90, 180, 0] as const;
-export interface Audience { who: Who; stage: string | null; days: number }
-export interface Excluded { saiu: number; atendimento: number; pedido: number; recente: number; semNumero: number }
+/** No filtro de produto: quem não tem produto identificado. */
+export const NO_PRODUCT = 'sem';
+export interface Audience {
+    /** 'lista' = números colados pelo dono; sem isso, quem já conversou (CRM). */
+    source?: 'crm' | 'lista';
+    who: Who;
+    stage: string | null;
+    days: number;
+    /** Id da campanha do produto que a pessoa procurou, NO_PRODUCT ou null (todos). */
+    product?: string | null;
+    list?: string | null;
+}
+export interface Excluded {
+    saiu: number; atendimento: number; pedido: number; recente: number; semNumero: number;
+    bloqueado: number; invalido: number; repetido: number;
+}
+export const noExcluded = (): Excluded => ({ saiu: 0, atendimento: 0, pedido: 0, recente: 0, semNumero: 0, bloqueado: 0, invalido: 0, repetido: 0 });
 
 /* ─── Erros da Meta ─────────────────────────────────────────────────────── */
 

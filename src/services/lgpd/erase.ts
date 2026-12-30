@@ -49,6 +49,13 @@ export async function eraseCustomer(db: Db, a: { userId: string; contactId: stri
     }
     const r = data as Record<string, unknown>;
 
+    // Número guardado fora do contato (bloqueados do disparo). A lista "Não contatar" continua barrando.
+    const key = phoneKey(phone);
+    if (key) {
+        const { error: blockedErr } = await db.from('broadcast_blocked').delete().eq('user_id', a.userId).eq('phone_key', key);
+        if (blockedErr) console.warn('[LGPD] Falha ao apagar o número dos bloqueados:', blockedErr.message);
+    }
+
     // Arquivos (fora do banco): se falhar, o resto já foi apagado e o erro fica no registro do servidor.
     const paths = chatMediaPaths(Array.isArray(r.media_texts) ? (r.media_texts as string[]) : []);
     let arquivos = 0;

@@ -60,15 +60,29 @@ export interface OfficialNumber {
     meta_access_token_encrypted: string | null;
 }
 
-/** Número oficial (API da Meta) do dono: é por ele que os avisos saem. */
-export async function officialNumber(userId: string): Promise<OfficialNumber | null> {
-    const { data } = await db().from('whatsapp_instances')
+/**
+ * Número oficial (API da Meta) do dono: é por ele que os avisos saem.
+ * Com `instanceId`, aquele número (se for desta conta); sem ele, o primeiro.
+ */
+export async function officialNumber(userId: string, instanceId?: string | null): Promise<OfficialNumber | null> {
+    let query = db().from('whatsapp_instances')
         .select('id, instance_name, display_name, status, meta_config, meta_access_token_encrypted')
-        .eq('user_id', userId).eq('provider_type', 'META')
-        .order('created_at', { ascending: true }).limit(1).maybeSingle();
+        .eq('user_id', userId).eq('provider_type', 'META');
+    if (instanceId) query = query.eq('id', instanceId);
+    const { data } = await query.order('created_at', { ascending: true }).limit(1).maybeSingle();
     if (!data) return null;
     const row = data as { id: string; instance_name: string; display_name: string | null; status: string | null; meta_config: unknown; meta_access_token_encrypted: string | null };
     return { id: row.id, name: row.display_name || row.instance_name, status: row.status, meta_config: row.meta_config, meta_access_token_encrypted: row.meta_access_token_encrypted };
+}
+
+/** Todos os números oficiais da conta, o mais antigo primeiro. */
+export async function officialNumbers(userId: string): Promise<{ id: string; name: string; connected: boolean }[]> {
+    const { data } = await db().from('whatsapp_instances')
+        .select('id, instance_name, display_name, status')
+        .eq('user_id', userId).eq('provider_type', 'META')
+        .order('created_at', { ascending: true });
+    return ((data || []) as { id: string; instance_name: string; display_name: string | null; status: string | null }[])
+        .map(r => ({ id: r.id, name: r.display_name || r.instance_name, connected: r.status === 'connected' }));
 }
 
 export function providerFor(n: OfficialNumber | null): MetaProvider | null {

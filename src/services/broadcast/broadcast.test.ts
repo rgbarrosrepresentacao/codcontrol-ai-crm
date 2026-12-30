@@ -8,6 +8,7 @@ const saveMock = vi.hoisted(() => vi.fn());
 vi.mock('@/services/whatsapp/messages', () => ({ MessageService: { send: sendMock, save: saveMock } }));
 vi.mock('@/services/whatsapp/notifications', () => ({ NotificationService: { sendSaleNotification: vi.fn() } }));
 vi.mock('@/services/whatsapp/logistics', () => ({ ContactService: { upsert: vi.fn() } }));
+// (os contatos da lista são gravados direto no banco falso)
 const listMock = vi.hoisted(() => vi.fn());
 const tplMock = vi.hoisted(() => vi.fn());
 const createTplMock = vi.hoisted(() => vi.fn());
@@ -15,12 +16,14 @@ vi.mock('@/services/whatsapp/MetaProvider', () => ({
     MetaProvider: class { listTemplates = listMock; sendTemplate = tplMock; createTemplate = createTplMock; },
 }));
 
-import { createBroadcast, createBroadcastTemplate, processDueBroadcasts } from './broadcast';
+import { computeAudience, createBroadcast, createBroadcastTemplate, processDueBroadcasts } from './broadcast';
+import { parseList } from './broadcast-list';
 import { BROADCAST_FOOTER, fillBroadcast, metaErrorAction, templateProblem, textProblem, toMetaBody } from './broadcast-text';
 import { selectAudience, type AudienceRow } from './broadcast-audience';
 import { DEFAULT_STAGES } from '@/lib/crm-stages';
 import { deliveryFollowUpBlock } from '@/services/delivery/guards';
 import { phoneHash } from '@/services/lgpd/do-not-contact';
+import { phoneKey } from '@/services/whatsapp/rules';
 
 type Op = [string, unknown[]];
 interface Call { table: string; ops: Op[] }
@@ -66,7 +69,7 @@ const APPROVED = [{
     body: 'Oi {{1}}! Chegou novidade na loja.',
     components: [{ type: 'BODY', text: 'Oi {{1}}! Chegou novidade na loja.' }, { type: 'FOOTER', text: BROADCAST_FOOTER }],
 }];
-const BROADCAST = { id: 'disparo-1', user_id: USER, template_name: 'oferta_20261209_abcd', template_language: 'pt_BR' };
+const BROADCAST = { id: 'disparo-1', user_id: USER, instance_id: OFFICIAL, template_name: 'oferta_20261209_abcd', template_language: 'pt_BR' };
 const CONTACT = { id: 'contato-1', whatsapp_id: '551187654320@s.whatsapp.net', phone: '551187654320', name: 'maria lima', push_name: null, ai_tag: 'COMPRADOR' };
 
 beforeEach(() => {
@@ -134,7 +137,18 @@ describe('quem recebe', () => {
     it('tira quem saiu, está em atendimento, com pedido aberto, recebeu há pouco ou não tem WhatsApp', () => {
         const r = selectAudience(rows, { who: 'todos', stage: null, days: 90 }, DEFAULT_STAGES, new Set(['551190000009']), NOW);
         expect(r.ids.sort()).toEqual(['01', '07']);
-        expect(r.excluded).toEqual({ saiu: 2, atendimento: 1, pedido: 1, recente: 1, semNumero: 1 });
+        expect(r.excluded).toEqual({ saiu: 2, atendimento: 1, pedido: 1, recente: 1, semNumero: 1, bloqueado: 0, invalido: 0, repetido: 0 });
+    });
+    it('filtra pelo produto que a pessoa procurou e tira quem o dono bloqueou', () => {
+        const list = [row('01', { campaign_id: 'body' }), row('07', { campaign_id: 'resina' }), row('09')];
+        const pick = (product: string | null, mine = new Set<string>()) =>
+            selectAudience(list, { who: 'todos', stage: null, days: 0, product }, DEFAULT_STAGES, new Set(), NOW, mine);
+        expect(pick(null).ids.sort()).toEqual(['01', '07', '09']);
+        expect(pick('body').ids).toEqual(['01']);
+        expect(pick('sem').ids).toEqual(['09']);
+        const blocked = pick('body', new Set([phoneKey('551190000001')!]));
+        expect(blocked.ids).toEqual([]);
+        expect(blocked.excluded.bloqueado).toBe(1);
     });
     it('junta dois cadastros da mesma pessoa (com e sem o 9)', () => {
         const same = (id: string, phone: string, extra: Partial<AudienceRow> = {}) => row(id, { phone, whatsapp_id: `${phone}@s.whatsapp.net`, ...extra });
@@ -156,15 +170,17 @@ describe('quem recebe', () => {
 
 describe('envio', () => {
     /** Um disparo em andamento com um contato pendente. */
-    const world = (o: { contact?: unknown; dnc?: unknown[]; sentToday?: number; template?: unknown[] } = {}) => {
+    const world = (o: { contact?: unknown; dnc?: unknown[]; sentToday?: number; sentMonth?: number; template?: unknown[]; fromList?: boolean; blocked?: unknown[] } = {}) => {
         if (o.template) listMock.mockResolvedValue(o.template);
+        const item = o.fromList ? { id: 'r1', contact_id: null, phone: '5521988887777', name: 'joana silva' } : { id: 'r1', contact_id: 'contato-1' };
         let pending = 1;
         return fakeDb(c => {
             if (c.table === 'broadcasts' && has(c, 'select') && isEq(c, 'status', 'enviando')) return { data: [BROADCAST] };
             if (c.table === 'profiles') return { data: { id: USER, is_admin: true } };
             if (c.table === 'whatsapp_instances') return { data: OFFICIAL_ROW };
             if (c.table === 'do_not_contact') return { data: o.dnc || [] };
-            if (c.table === 'contacts') return { data: o.contact ?? CONTACT };
+            if (c.table === 'contacts') return o.fromList ? { data: has(c, 'insert') ? { id: 'contato-novo' } : [] } : { data: o.contact ?? CONTACT };
+            if (c.table === 'broadcast_blocked') return { data: o.blocked || [] };
             if (c.table === 'conversations') return { data: { id: 'conversa-1' } };
             if (c.table === 'broadcast_recipients') {
                 if (has(c, 'update')) {
@@ -174,11 +190,14 @@ describe('envio', () => {
                     return {};
                 }
                 if (has(c, 'select') && arg(c, 'select', 1)) {
-                    if (isEq(c, 'user_id', USER)) return { count: o.sentToday || 0 };
+                    if (isEq(c, 'user_id', USER)) {
+                        const since = Date.parse(c.ops.find(([n]) => n === 'gte')![1][1] as string);
+                        return { count: NOW.getTime() - since > 2 * 86_400_000 ? o.sentMonth || 0 : o.sentToday || 0 };
+                    }
                     const statuses = c.ops.find(([name]) => name === 'in')?.[1][1] as string[];
                     return { count: statuses.includes('pendente') ? pending : 0 };
                 }
-                if (has(c, 'select') && isEq(c, 'broadcast_id', 'disparo-1')) return { data: pending ? [{ id: 'r1', contact_id: 'contato-1' }] : [] };
+                if (has(c, 'select') && isEq(c, 'broadcast_id', 'disparo-1')) return { data: pending ? [item] : [] };
                 return { data: [] };
             }
         });
@@ -208,10 +227,33 @@ describe('envio', () => {
         expect(updates(calls, 'broadcast_recipients')).toContainEqual(expect.objectContaining({ status: 'pulado' }));
     });
 
-    it('respeita o limite do dia', async () => {
-        world({ sentToday: 200 });
+    it('respeita o limite do dia (100) e o de 30 dias (1.000)', async () => {
+        for (const o of [{ sentToday: 100 }, { sentMonth: 1000 }]) {
+            world(o);
+            const r = await processDueBroadcasts({ now: NOW, pauseMs: () => 0 });
+            expect(r.sent).toBe(0);
+        }
+        expect(tplMock).not.toHaveBeenCalled();
+    });
+
+    it('número da lista: manda, vira contato e some da fila', async () => {
+        tplMock.mockResolvedValue({ success: true, message_id: 'wamid.2', wa_id: '552188887777' });
+        const calls = world({ fromList: true });
         const r = await processDueBroadcasts({ now: NOW, pauseMs: () => 0 });
-        expect(r.sent).toBe(0);
+        expect(r.sent).toBe(1);
+        expect(tplMock).toHaveBeenCalledWith('5521988887777@s.whatsapp.net', 'oferta_20261209_abcd', 'pt_BR',
+            [{ type: 'body', parameters: [{ type: 'text', text: 'Joana' }] }]);
+        const created = calls.find(c => c.table === 'contacts' && has(c, 'insert'))!;
+        expect(arg(created, 'insert')).toMatchObject({ whatsapp_id: '552188887777@s.whatsapp.net', phone: '552188887777', name: 'joana silva' });
+        expect(updates(calls, 'broadcast_recipients')).toContainEqual(expect.objectContaining({ status: 'enviado', phone: null, name: null }));
+        expect(updates(calls, 'broadcast_recipients')).toContainEqual({ contact_id: 'contato-novo' });
+        expect(saveMock).toHaveBeenCalledWith(expect.objectContaining({ contact_id: 'contato-novo' }));
+    });
+
+    it('não manda para quem o dono bloqueou', async () => {
+        world({ blocked: [{ phone_key: phoneKey('551187654320') }] });
+        const r = await processDueBroadcasts({ now: NOW, pauseMs: () => 0 });
+        expect(r.skipped).toBe(1);
         expect(tplMock).not.toHaveBeenCalled();
     });
 
@@ -260,6 +302,38 @@ describe('criar o disparo', () => {
         expect(order.map(c => `${c.table}:${has(c, 'insert') ? 'insert' : 'update'}`)).toEqual(['broadcasts:insert', 'broadcast_recipients:insert', 'broadcasts:update']);
         expect(arg(order[0], 'insert')).toMatchObject({ status: 'pausado', total: 1, footer: BROADCAST_FOOTER });
         expect(arg(order[2], 'update')).toMatchObject({ status: 'enviando' });
+    });
+});
+
+describe('lista própria', () => {
+    it('lê números e nomes de várias formas, sem repetir', () => {
+        const r = parseList('Nome;Telefone\nMaria;(11) 98765-4320\n21 98888-7777\n+55 31 8765-4321, João\n11 8765-4320\nsem número aqui 12');
+        expect(r.entries).toEqual([
+            { phone: '5511987654320', key: phoneKey('551187654320'), name: 'Maria' },
+            { phone: '5521988887777', key: phoneKey('5521988887777'), name: null },
+            { phone: '553187654321', key: phoneKey('553187654321'), name: 'João' },
+        ]);
+        expect(r.repeated).toBe(1);
+        expect(r.invalid).toBe(1);
+    });
+    it('tira quem está em atendimento, bloqueado ou pediu para sair; quem já é contato vai pelo cadastro', async () => {
+        fakeDb(c => {
+            if (c.table === 'contacts') {
+                return { data: [
+                    { id: 'c1', whatsapp_id: '551187654320@s.whatsapp.net', phone: '551187654320', ai_tag: null, active_campaign_id: null },
+                    { id: 'c2', whatsapp_id: '552188887777@s.whatsapp.net', phone: '552188887777', ai_tag: 'HUMANO', active_campaign_id: null },
+                ] };
+            }
+            if (c.table === 'broadcast_blocked') return { data: [{ phone_key: phoneKey('5531987654321') }] };
+            if (c.table === 'do_not_contact') return { data: [{ phone_hash: phoneHash(USER, '5541999990000') }] };
+            return { data: [] };
+        });
+        const list = '11 98765-4320\n21 98888-7777\n31 98765-4321\n41 99999-0000\nJoana, 51 98888-1111';
+        const r = await computeAudience(USER, { source: 'lista', who: 'todos', stage: null, days: 0, list }, NOW);
+        expect(r).toMatchObject({ ok: true, targets: [
+            { contact_id: 'c1', phone: null, name: null },
+            { contact_id: null, phone: '5551988881111', name: 'Joana' },
+        ], excluded: { atendimento: 1, bloqueado: 1, saiu: 1 } });
     });
 });
 
