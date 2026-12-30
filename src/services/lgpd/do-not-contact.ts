@@ -26,8 +26,11 @@ export async function addDoNotContact(db: Db, userId: string, phone: string | nu
     return !error;
 }
 
-/** Quais destes números estão na lista desta conta (devolve os números, como vieram). */
-export async function doNotContactPhones(db: Db, userId: string, phones: string[]): Promise<Set<string>> {
+/**
+ * Quais destes números estão na lista desta conta (devolve os números, como vieram).
+ * `strict`: se não der para ler a lista, lança erro (o disparo prefere não mandar).
+ */
+export async function doNotContactPhones(db: Db, userId: string, phones: string[], opts: { strict?: boolean } = {}): Promise<Set<string>> {
     const byHash = new Map<string, string[]>();
     for (const p of phones) {
         const h = phoneHash(userId, p);
@@ -39,7 +42,11 @@ export async function doNotContactPhones(db: Db, userId: string, phones: string[
     for (let i = 0; i < hashes.length; i += 200) {
         const { data, error } = await db.from('do_not_contact').select('phone_hash')
             .eq('user_id', userId).in('phone_hash', hashes.slice(i, i + 200));
-        if (error) { console.warn('[LGPD] Falha ao ler a lista Não contatar:', error.message); return out; }
+        if (error) {
+            if (opts.strict) throw new Error(`Não deu para ler a lista Não contatar: ${error.message}`);
+            console.warn('[LGPD] Falha ao ler a lista Não contatar:', error.message);
+            return out;
+        }
         for (const r of data || []) for (const p of byHash.get(r.phone_hash) || []) out.add(p);
     }
     return out;

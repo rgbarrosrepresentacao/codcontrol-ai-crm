@@ -24,7 +24,11 @@ export async function deliveryFollowUpBlock(supabase: Db, a: {
     let r = supabase.from('review_requests').select('id').eq('contact_id', a.contactId).eq('status', 'enviado');
     if (a.lastInboundAt) r = r.gt('sent_at', a.lastInboundAt);
     const { data: asked } = await r.limit(1);
-    return asked?.length ? 'A última mensagem para a cliente foi um pedido de avaliação.' : null;
+    if (asked?.length) return 'A última mensagem para a cliente foi um pedido de avaliação.';
+    let b = supabase.from('broadcast_recipients').select('id').eq('contact_id', a.contactId).eq('status', 'enviado');
+    if (a.lastInboundAt) b = b.gt('sent_at', a.lastInboundAt);
+    const { data: blasted } = await b.limit(1);
+    return blasted?.length ? 'A última mensagem para a cliente foi um disparo.' : null;
 }
 
 /** Pedido em andamento: nunca recebe lembrete de venda. */

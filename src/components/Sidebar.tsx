@@ -8,7 +8,7 @@ import {
     Bot, LayoutDashboard, Smartphone, Brain, Users, Settings, LogOut, Shield, X, Menu,
     CreditCard, LifeBuoy, MessageSquare, Filter, PlayCircle, BookOpen, Megaphone, Phone,
     Rocket, MessageCircleCode, Building2, Clock, Package, ShoppingBag,
-    PanelLeftClose, PanelLeftOpen, Download, TrendingUp, type LucideIcon, Coins, ShieldCheck, History, FileText, Share2, FlaskConical, CalendarDays, UserPlus, Instagram } from 'lucide-react'
+    PanelLeftClose, PanelLeftOpen, Download, TrendingUp, Send, type LucideIcon, Coins, ShieldCheck, History, FileText, Share2, FlaskConical, CalendarDays, UserPlus, Instagram } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { canUseMetaAPI } from '@/lib/plan-features'
 import { AnnouncementBanner } from '@/components/AnnouncementBanner'
@@ -61,6 +61,7 @@ function buildGroups(isAdmin: boolean, metaAllowed: boolean, directAllowed: bool
                 // "Pixel & Conversões" saiu do menu: o aviso de vendas à Meta agora fica em Lucro por anúncio.
                 { href: '/dashboard/funis', label: 'Funis de Venda', icon: Filter },
                 { href: '/dashboard/follow-up', label: 'Follow-up', icon: Clock },
+                { href: '/dashboard/disparo', label: 'Disparo para clientes', icon: Send },
             ],
         },
         {

@@ -20,6 +20,8 @@ export interface MetaSendResult {
     /** Endereço certo da pessoa no WhatsApp (no Brasil às vezes sem o 9 da frente). Só no envio de modelo. */
     wa_id?: string
     error?: string
+    /** Código de erro da Meta. Só no envio de modelo. */
+    code?: number
 }
 
 export interface MetaTemplateInfo {
@@ -29,6 +31,8 @@ export interface MetaTemplateInfo {
     language: string
     /** Texto do corpo, com {{1}}, {{2}}... */
     body: string | null
+    /** Partes do modelo (título, corpo, rodapé, botões). */
+    components?: { type?: string; format?: string; text?: string; buttons?: { type?: string; url?: string }[] }[]
 }
 
 export class MetaProvider {
@@ -95,13 +99,14 @@ export class MetaProvider {
             }
             const list: unknown[] = Array.isArray(data?.data) ? data.data : []
             return list.map(raw => {
-                const t = raw as { name?: string; status?: string; category?: string; language?: string; components?: { type?: string; text?: string }[] }
+                const t = raw as { name?: string; status?: string; category?: string; language?: string; components?: MetaTemplateInfo['components'] }
                 return {
                     name: t.name || '',
                     status: t.status || '',
                     category: t.category || '',
                     language: t.language || '',
                     body: (t.components || []).find(c => c.type === 'BODY')?.text ?? null,
+                    components: t.components || [],
                 }
             })
         } catch (error) {
@@ -338,7 +343,7 @@ export class MetaProvider {
 
             if (!response.ok) {
                 const errorMsg = data?.error?.message || 'Erro ao enviar template da Meta'
-                return { success: false, error: errorMsg }
+                return { success: false, error: errorMsg, code: Number(data?.error?.code) || undefined }
             }
 
             return { success: true, message_id: data?.messages?.[0]?.id, wa_id: data?.contacts?.[0]?.wa_id }

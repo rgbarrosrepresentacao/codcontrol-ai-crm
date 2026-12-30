@@ -5,6 +5,7 @@ import { evolutionApi } from '@/lib/evolution'
 import { MetaProvider } from '@/services/whatsapp/MetaProvider'
 import { GuardService } from '@/services/whatsapp/guard'
 import { isDoNotContact } from '@/services/lgpd/do-not-contact'
+import { processDueBroadcasts } from '@/services/broadcast/broadcast'
 
 export const maxDuration = 300
 export const revalidate = 0
@@ -31,6 +32,12 @@ export async function GET(req: NextRequest) {
     console.log('[BLAST_CRON] 🚀 Iniciando processamento da fila de disparo...')
 
     const supabase = getSupabaseAdmin()
+
+    // Tela "Disparo para clientes" (tabelas próprias): roda junto, sem atrasar nem parar o disparo do Admin.
+    const clientesRun = processDueBroadcasts().catch(err => {
+        console.error('[DISPARO] Falha na rodada:', err instanceof Error ? err.message : err)
+        return null
+    })
 
     try {
         // 1. Busca itens prontos para envio de campanhas ATIVAS
@@ -72,7 +79,7 @@ export async function GET(req: NextRequest) {
 
         if (!queueItems || queueItems.length === 0) {
             console.log('[BLAST_CRON] ✅ Nenhuma mensagem pendente no momento.')
-            return NextResponse.json({ success: true, processed: 0 })
+            return NextResponse.json({ success: true, processed: 0, clientes: await clientesRun })
         }
 
         console.log(`[BLAST_CRON] 📋 ${queueItems.length} mensagens prontas para envio.`)
@@ -94,6 +101,13 @@ export async function GET(req: NextRequest) {
 
             try {
                 // ── Verificações de segurança ────────────────────────────────
+
+                // Nunca sai pelo número (nem mexe na campanha) de outra conta.
+                if ([instance, campaign, contact].some(row => row.user_id !== item.user_id)) {
+                    console.error(`[BLAST_CRON] 🚫 Item ${item.id} aponta para dados de outra conta. Bloqueado.`)
+                    await supabase.from('blast_queue').update({ status: 'failed', last_error: 'Item de outra conta: bloqueado.' }).eq('id', item.id)
+                    continue
+                }
 
                 // 1. Verifica acesso via GuardService (fonte única de verdade)
                 let profile = profilesCache[item.user_id]
@@ -339,7 +353,7 @@ export async function GET(req: NextRequest) {
         }
 
         console.log(`[BLAST_CRON] ✅ Ciclo finalizado. Processados: ${processedCount}`)
-        return NextResponse.json({ success: true, processed: processedCount })
+        return NextResponse.json({ success: true, processed: processedCount, clientes: await clientesRun })
 
     } catch (err: any) {
         console.error('[BLAST_CRON] 💥 Erro fatal:', err)
