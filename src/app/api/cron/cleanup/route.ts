@@ -10,8 +10,8 @@ export async function GET(req: NextRequest) {
     const authHeader = req.headers.get('authorization');
     const cronSecret = process.env.CRON_SECRET;
 
-    // Verifica o secret se estiver configurado
-    if (cronSecret && authHeader !== `Bearer ${cronSecret}`) {
+    // Sem senha configurada ou senha errada: não roda.
+    if (!cronSecret || authHeader !== `Bearer ${cronSecret}`) {
         console.error('[Cleanup] 🚫 Acesso não autorizado negado.');
         return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }

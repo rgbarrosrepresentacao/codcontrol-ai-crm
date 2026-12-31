@@ -1,22 +1,20 @@
 'use client'
-import { useState, useEffect } from 'react'
+import { useState } from 'react'
 import { supabase } from '@/lib/supabase'
 import { toast } from 'sonner'
 import { 
     Shield, Users, Smartphone, Search, Ban, CheckCircle2, 
     Loader2, Megaphone, Trash2, Send, Clock, GraduationCap, 
-    Plus, ExternalLink, FileText, Wallet, History, RefreshCcw, DollarSign,
-    AlertCircle, Mail, UserCheck, UserX, UsersRound, ListPlus
+    Plus, ExternalLink, FileText, Wallet,
+    AlertCircle
 } from 'lucide-react'
-import { formatDate, formatCurrency } from '@/lib/utils'
+import { formatDate } from '@/lib/utils'
 import { 
     toggleUserStatusAction, saveAnnouncementAction, 
     deleteAnnouncementAction, saveMaterialAction, deleteMaterialAction, 
-    deleteUserAction, getKiwifyStatsAction, refundKiwifyOrderAction,
-    sendMarketingEmailAction
+    deleteUserAction
 } from './actions'
-import BlastPanel from './BlastPanel'
-import { parseEmailList, type EmailActionResult } from '@/lib/emailUtils'
+import FinancePanel from './FinancePanel'
 
 
 interface AdminPanelProps {
@@ -28,7 +26,7 @@ interface AdminPanelProps {
 }
 
 export default function AdminPanel({ users, instances, plans, initialAnnouncements, initialMaterials }: AdminPanelProps) {
-    const [activeTab, setActiveTab] = useState<'users' | 'finance' | 'academy' | 'communications' | 'marketing' | 'blast'>('users')
+    const [activeTab, setActiveTab] = useState<'users' | 'finance' | 'academy' | 'communications'>('users')
 
     const [search, setSearch] = useState('')
     const [userFilter, setUserFilter] = useState<'all' | 'paid' | 'no_payment'>('all')
@@ -36,11 +34,6 @@ export default function AdminPanel({ users, instances, plans, initialAnnouncemen
     const [deletingUser, setDeletingUser] = useState<string | null>(null)
     const [localUsers, setLocalUsers] = useState(users)
     
-    // Kiwify Stats State
-    const [kiwifyData, setKiwifyData] = useState<any>(null)
-    const [loadingKiwify, setLoadingKiwify] = useState(false)
-    const [refunding, setRefunding] = useState<string | null>(null)
-
     // Announcements State
     const [announcement, setAnnouncement] = useState({ title: '', content: '', type: 'info' })
     const [sending, setSending] = useState(false)
@@ -51,47 +44,8 @@ export default function AdminPanel({ users, instances, plans, initialAnnouncemen
     const [material, setMaterial] = useState({ title: '', type: 'PDF', link: '' })
     const [savingMaterial, setSavingMaterial] = useState(false)
 
-    // Email Marketing State
-    const [emailAudience, setEmailAudience] = useState<'leads' | 'paid' | 'all' | 'external'>('leads')
-    const [emailSubject, setEmailSubject] = useState('')
-    const [emailBody, setEmailBody] = useState('')
-    const [externalList, setExternalList] = useState('') // lista avulsa de e-mails
-    const [sendingEmail, setSendingEmail] = useState(false)
-    const [emailResult, setEmailResult] = useState<EmailActionResult | null>(null)
     const [localMaterials, setLocalMaterials] = useState(initialMaterials)
     const [deletingMaterial, setDeletingMaterial] = useState<string | null>(null)
-
-    const fetchKiwifyStats = async () => {
-        setLoadingKiwify(true)
-        try {
-            const data = await getKiwifyStatsAction()
-            setKiwifyData(data)
-        } catch (e: any) {
-            console.error('Kiwify Error:', e.message)
-            toast.error('Erro ao conectar com API da Kiwify: Chaves podem estar inválidas.')
-        } finally {
-            setLoadingKiwify(false)
-        }
-    }
-
-    useEffect(() => {
-        if (activeTab === 'finance') fetchKiwifyStats()
-    }, [activeTab])
-
-    const handleRefund = async (orderId: string) => {
-        if (!confirm('💸 DESEJA REALMENTE REEMBOLSAR ESTA VENDA? \n\nO dinheiro será devolvido ao cliente na Kiwify e o acesso dele será revogado automaticamente.')) return
-        
-        setRefunding(orderId)
-        try {
-            await refundKiwifyOrderAction(orderId)
-            toast.success('Reembolso solicitado com sucesso na Kiwify!')
-            fetchKiwifyStats() // Refresh sales list
-        } catch (e: any) {
-            toast.error('Erro ao processar reembolso: ' + e.message)
-        } finally {
-            setRefunding(null)
-        }
-    }
 
     // Classificação rigorosa: apenas quem REALMENTE pagou via Kiwify
     const isPaid = (u: any) => {
@@ -343,9 +297,6 @@ export default function AdminPanel({ users, instances, plans, initialAnnouncemen
                 <button onClick={() => setActiveTab('communications')} className={`px-4 py-2.5 rounded-xl text-xs font-extrabold transition-all flex items-center gap-2 ${activeTab === 'communications' ? 'bg-teal-500 text-white shadow-sm' : 'text-slate-600 hover:bg-slate-50'}`}>
                     <Megaphone className="w-4 h-4" /> Comunicados
                 </button>
-                <button onClick={() => { setActiveTab('marketing'); setEmailResult(null) }} className={`px-4 py-2.5 rounded-xl text-xs font-extrabold transition-all flex items-center gap-2 ${activeTab === 'marketing' ? 'bg-teal-500 text-white shadow-sm' : 'text-slate-600 hover:bg-slate-50'}`}>
-                    <Mail className="w-4 h-4" /> E-mail Marketing
-                </button>
             </div>
 
             {/* TAB: USERS */}
@@ -476,127 +427,7 @@ export default function AdminPanel({ users, instances, plans, initialAnnouncemen
                 </div>
             )}
 
-            {activeTab === 'finance' && (
-                <div className="space-y-6 animate-slide-up">
-                    {/* Kiwify Balance */}
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                        <div className="gradient-card border border-border rounded-xl p-6 relative overflow-hidden group">
-                            <div className="absolute -right-4 -top-4 w-24 h-24 bg-primary/5 rounded-full group-hover:bg-primary/10 transition-all blur-xl" />
-                            <div className="flex items-center gap-3 mb-4">
-                                <div className="w-12 h-12 rounded-xl bg-emerald-500/20 flex items-center justify-center">
-                                    <Wallet className="w-6 h-6 text-emerald-400" />
-                                </div>
-                                <div>
-                                    <h3 className="text-sm text-muted-foreground">Saldo Disponível (Kiwify)</h3>
-                                    <div className="text-3xl font-bold text-emerald-400">
-                                        {loadingKiwify ? <Loader2 className="w-6 h-6 animate-spin" /> : `R$ ${(kiwifyData?.balance?.available / 100 || 0).toFixed(2)}`}
-                                    </div>
-                                </div>
-                            </div>
-                            <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                                <span className="bg-emerald-500/10 px-2 py-0.5 rounded text-emerald-400 font-bold uppercase tracking-tight">Pronto para Saque</span>
-                            </div>
-                        </div>
-
-                        <div className="gradient-card border border-border rounded-xl p-6 relative overflow-hidden group">
-                            <div className="absolute -right-4 -top-4 w-24 h-24 bg-primary/5 rounded-full group-hover:bg-primary/10 transition-all blur-xl" />
-                            <div className="flex items-center gap-3 mb-4">
-                                <div className="w-12 h-12 rounded-xl bg-orange-500/20 flex items-center justify-center">
-                                    <DollarSign className="w-6 h-6 text-orange-400" />
-                                </div>
-                                <div>
-                                    <h3 className="text-sm text-muted-foreground">Saldo Pendente</h3>
-                                    <div className="text-3xl font-bold text-orange-400">
-                                        {loadingKiwify ? <Loader2 className="w-6 h-6 animate-spin" /> : `R$ ${(kiwifyData?.balance?.pending / 100 || 0).toFixed(2)}`}
-                                    </div>
-                                </div>
-                            </div>
-                            <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                                <span className="bg-orange-500/10 px-2 py-0.5 rounded text-orange-400 font-bold uppercase tracking-tight">Liberando nos próximos dias</span>
-                            </div>
-                        </div>
-                    </div>
-
-                    {/* Sales Table */}
-                    <div className="gradient-card border border-border rounded-xl overflow-hidden">
-                        <div className="p-4 border-b border-border flex items-center justify-between">
-                            <h2 className="font-semibold text-foreground flex items-center gap-2">
-                                <History className="w-5 h-5 text-primary" /> Histórico de Vendas Recentes
-                            </h2>
-                            <button 
-                                onClick={fetchKiwifyStats} 
-                                disabled={loadingKiwify}
-                                className="p-2 text-muted-foreground hover:text-primary transition-all rounded-lg hover:bg-primary/10"
-                            >
-                                <RefreshCcw className={`w-4 h-4 ${loadingKiwify ? 'animate-spin' : ''}`} />
-                            </button>
-                        </div>
-                        <div className="overflow-x-auto">
-                            <table className="w-full">
-                                <thead>
-                                    <tr className="border-b border-border bg-secondary/30 text-xs font-semibold text-muted-foreground uppercase">
-                                        <th className="text-left px-4 py-4">Status</th>
-                                        <th className="text-left px-4 py-4">Cliente</th>
-                                        <th className="text-left px-4 py-4">Faturamento</th>
-                                        <th className="text-left px-4 py-4">Data</th>
-                                        <th className="text-right px-4 py-4">Ação Financeira</th>
-                                    </tr>
-                                </thead>
-                                <tbody className="divide-y divide-border">
-                                    {loadingKiwify ? (
-                                        <tr><td colSpan={5} className="py-20 text-center"><Loader2 className="w-10 h-10 animate-spin text-primary mx-auto" /></td></tr>
-                                    ) : kiwifyData?.sales?.length > 0 ? (
-                                        kiwifyData.sales.map((sale: any) => (
-                                            <tr key={sale.id} className="hover:bg-secondary/20 transition-colors">
-                                                <td className="px-4 py-4">
-                                                    <span className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase ${sale.order_status === 'paid' ? 'bg-emerald-500 text-black' : sale.order_status === 'refunded' ? 'bg-red-500 text-white' : 'bg-gray-500 text-white'}`}>
-                                                        {sale.order_status === 'paid' ? 'Paga' : sale.order_status === 'refunded' ? 'Reembolsada' : sale.order_status}
-                                                    </span>
-                                                </td>
-                                                <td className="px-4 py-4">
-                                                    <div className="text-sm font-medium text-foreground">{sale.Customer?.full_name || 'Desconhecido'}</div>
-                                                    <div className="text-[11px] text-muted-foreground">{sale.Customer?.email}</div>
-                                                </td>
-                                                <td className="px-4 py-4">
-                                                    <div className="text-sm font-bold text-foreground">R$ {(sale.order_amount / 100).toFixed(2)}</div>
-                                                    <div className="text-[10px] text-muted-foreground">ID: {sale.order_id}</div>
-                                                </td>
-                                                <td className="px-4 py-4 text-xs text-muted-foreground">
-                                                    {formatDate(sale.created_at)}
-                                                </td>
-                                                <td className="px-4 py-4 text-right">
-                                                    {sale.order_status === 'paid' && (
-                                                        <button 
-                                                            onClick={() => handleRefund(sale.order_id)}
-                                                            disabled={refunding === sale.order_id}
-                                                            className="text-xs font-bold text-red-500 hover:text-red-400 px-3 py-1.5 border border-red-500/20 rounded-lg hover:bg-red-500/10 transition-all flex items-center gap-1 ml-auto"
-                                                        >
-                                                            {refunding === sale.order_id ? <Loader2 className="w-3 h-3 animate-spin" /> : <RefreshCcw className="w-3 h-3" />}
-                                                            Reembolsar
-                                                        </button>
-                                                    )}
-                                                </td>
-                                            </tr>
-                                        ))
-                                    ) : (
-                                        <tr><td colSpan={5} className="py-12 text-center text-muted-foreground text-sm italic">Nenhuma venda encontrada na Kiwify.</td></tr>
-                                    )}
-                                </tbody>
-                            </table>
-                        </div>
-                    </div>
-
-                    <div className="bg-primary/5 border border-primary/20 rounded-xl p-5 flex items-start gap-3">
-                        <AlertCircle className="w-5 h-5 text-primary shrink-0 mt-0.5" />
-                        <div>
-                            <h4 className="text-sm font-bold text-primary mb-1">Dica de Segurança</h4>
-                            <p className="text-xs text-muted-foreground leading-relaxed">
-                                A função de **Reembolso** revoga o acesso do cliente instantaneamente em nosso banco de dados. Tenha certeza absoluta antes de clicar, pois o processamento na Kiwify é imediato e irreversível via API.
-                            </p>
-                        </div>
-                    </div>
-                </div>
-            )}
+            {activeTab === 'finance' && <FinancePanel />}
 
             {/* TAB: ACADEMY (Materiais) */}
             {activeTab === 'academy' && (
@@ -700,257 +531,6 @@ export default function AdminPanel({ users, instances, plans, initialAnnouncemen
                     </div>
                 </div>
             )}
-
-            {/* TAB: E-MAIL MARKETING */}
-            {activeTab === 'marketing' && (
-                <div className="space-y-6 animate-slide-up">
-
-                    {/* Aviso de segurança */}
-                    <div className="flex items-start gap-3 bg-orange-500/8 border border-orange-500/25 rounded-xl p-4">
-                        <AlertCircle className="w-5 h-5 text-orange-400 shrink-0 mt-0.5" />
-                        <div>
-                            <p className="text-sm font-bold text-orange-300 mb-0.5">Atenção antes de disparar</p>
-                            <p className="text-xs text-orange-300/70 leading-relaxed">
-                                Os e-mails serão enviados um a um via SMTP da Hostinger. Selecione o público com cuidado.
-                                <strong className="text-orange-300"> Clientes pagantes</strong> devem receber comunicações de valor, não spam.
-                            </p>
-                        </div>
-                    </div>
-
-                    <div className="grid lg:grid-cols-2 gap-6">
-
-                        {/* Formulário de disparo */}
-                        <div className="gradient-card border border-border rounded-xl p-6 space-y-5">
-                            <h2 className="font-semibold text-foreground flex items-center gap-2">
-                                <Mail className="w-5 h-5 text-primary" /> Compor E-mail
-                            </h2>
-
-                            {/* Seleção de público */}
-                            <div>
-                                <label className="text-xs text-muted-foreground mb-2 block font-semibold uppercase tracking-wide">Público-alvo</label>
-                                <div className="grid grid-cols-2 gap-2">
-                                    <button
-                                        onClick={() => setEmailAudience('leads')}
-                                        className={`flex flex-col items-center gap-1.5 p-3 rounded-xl border text-xs font-bold transition-all ${
-                                            emailAudience === 'leads'
-                                                ? 'bg-orange-500 text-black border-orange-500 shadow-lg shadow-orange-500/20'
-                                                : 'border-orange-500/30 text-orange-400 hover:bg-orange-500/10'
-                                        }`}
-                                    >
-                                        <UserX className="w-4 h-4" />
-                                        <span>Leads</span>
-                                        <span className="text-[10px] opacity-70">Não pagaram</span>
-                                    </button>
-                                    <button
-                                        onClick={() => setEmailAudience('paid')}
-                                        className={`flex flex-col items-center gap-1.5 p-3 rounded-xl border text-xs font-bold transition-all ${
-                                            emailAudience === 'paid'
-                                                ? 'bg-emerald-500 text-black border-emerald-500 shadow-lg shadow-emerald-500/20'
-                                                : 'border-emerald-500/30 text-emerald-400 hover:bg-emerald-500/10'
-                                        }`}
-                                    >
-                                        <UserCheck className="w-4 h-4" />
-                                        <span>Pagantes</span>
-                                        <span className="text-[10px] opacity-70">Clientes ativos</span>
-                                    </button>
-                                    <button
-                                        onClick={() => setEmailAudience('all')}
-                                        className={`flex flex-col items-center gap-1.5 p-3 rounded-xl border text-xs font-bold transition-all ${
-                                            emailAudience === 'all'
-                                                ? 'bg-primary text-black border-primary shadow-lg shadow-primary/20'
-                                                : 'border-border text-muted-foreground hover:border-primary/40 hover:text-foreground'
-                                        }`}
-                                    >
-                                        <UsersRound className="w-4 h-4" />
-                                        <span>Todos</span>
-                                        <span className="text-[10px] opacity-70">{localUsers.filter(u => !u.is_admin).length} usuários</span>
-                                    </button>
-                                    <button
-                                        onClick={() => setEmailAudience('external')}
-                                        className={`flex flex-col items-center gap-1.5 p-3 rounded-xl border text-xs font-bold transition-all ${
-                                            emailAudience === 'external'
-                                                ? 'bg-violet-500 text-black border-violet-500 shadow-lg shadow-violet-500/20'
-                                                : 'border-violet-500/30 text-violet-400 hover:bg-violet-500/10'
-                                        }`}
-                                    >
-                                        <ListPlus className="w-4 h-4" />
-                                        <span>Lista Externa</span>
-                                        <span className="text-[10px] opacity-70">Cole seus e-mails</span>
-                                    </button>
-                                </div>
-                            </div>
-
-                            {/* Campo lista externa — aparece só quando selecionado */}
-                            {emailAudience === 'external' && (() => {
-                                const parsed = externalList.trim() ? parseEmailList(externalList) : null
-                                return (
-                                    <div className="space-y-2">
-                                        <div className="flex items-center justify-between">
-                                            <label className="text-xs text-muted-foreground font-semibold uppercase tracking-wide">Lista de E-mails</label>
-                                            {parsed && (
-                                                <div className="flex items-center gap-2 text-[10px] font-bold">
-                                                    <span className="text-emerald-400">{parsed.valid.length} válidos</span>
-                                                    {parsed.duplicates > 0 && <span className="text-orange-400">{parsed.duplicates} dupl.</span>}
-                                                    {parsed.invalid.length > 0 && <span className="text-red-400">{parsed.invalid.length} inválidos</span>}
-                                                </div>
-                                            )}
-                                        </div>
-                                        <textarea
-                                            value={externalList}
-                                            onChange={e => setExternalList(e.target.value)}
-                                            placeholder={`Cole aqui sua lista de e-mails — um por linha ou separados por vírgula:\n\nexemplo1@gmail.com\nexemplo2@hotmail.com\nexemplo3@empresa.com.br`}
-                                            rows={6}
-                                            className="w-full bg-secondary/50 border border-violet-500/30 rounded-lg px-4 py-2.5 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-violet-500/40 resize-none font-mono text-[12px]"
-                                        />
-                                        {parsed && parsed.invalid.length > 0 && (
-                                            <div className="bg-red-500/8 border border-red-500/20 rounded-lg px-3 py-2">
-                                                <p className="text-[10px] text-red-400 font-bold mb-1">E-mails com formato inválido (serão ignorados):</p>
-                                                <p className="text-[10px] text-red-400/70 font-mono">{parsed.invalid.slice(0, 8).join(', ')}{parsed.invalid.length > 8 ? '...' : ''}</p>
-                                            </div>
-                                        )}
-                                        {parsed && parsed.valid.length > 0 && (
-                                            <div className="bg-violet-500/8 border border-violet-500/20 rounded-lg px-3 py-2 flex items-center gap-2">
-                                                <ListPlus className="w-3.5 h-3.5 text-violet-400 shrink-0" />
-                                                <p className="text-[11px] text-violet-300 font-semibold">
-                                                    Pronto para disparar para <span className="text-violet-400 font-black">{parsed.valid.length}</span> e-mail(s) válidos
-                                                    {parsed.duplicates > 0 && <span className="text-orange-400 font-normal"> · {parsed.duplicates} duplicata(s) removida(s)</span>}
-                                                </p>
-                                            </div>
-                                        )}
-                                    </div>
-                                )
-                            })()}
-
-                            {/* Assunto */}
-                            <div>
-                                <label className="text-xs text-muted-foreground mb-1.5 block font-semibold uppercase tracking-wide">Assunto do E-mail</label>
-                                <input
-                                    value={emailSubject}
-                                    onChange={e => setEmailSubject(e.target.value)}
-                                    placeholder="Ex: 🎁 Oferta especial para você!"
-                                    className="w-full bg-secondary/50 border border-border rounded-lg px-4 py-2.5 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary/40"
-                                />
-                            </div>
-
-                            {/* Corpo */}
-                            <div>
-                                <label className="text-xs text-muted-foreground mb-1.5 block font-semibold uppercase tracking-wide">Mensagem</label>
-                                <textarea
-                                    value={emailBody}
-                                    onChange={e => setEmailBody(e.target.value)}
-                                    placeholder={`Ex: Olá! Notamos que você se cadastrou mas ainda não começou sua jornada de automação.\n\nPor isso, preparamos uma condição especial exclusiva para você: 30 dias grátis para testar tudo sem compromisso.\n\nClique no botão abaixo e comece agora!`}
-                                    rows={8}
-                                    className="w-full bg-secondary/50 border border-border rounded-lg px-4 py-2.5 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary/40 resize-none"
-                                />
-                                <p className="text-[10px] text-muted-foreground mt-1">Use quebras de linha — elas serão preservadas no e-mail.</p>
-                            </div>
-
-                            {/* Botão de disparo */}
-                            <button
-                                onClick={async () => {
-                                    if (!emailSubject.trim() || !emailBody.trim()) {
-                                        return toast.error('Preencha o assunto e a mensagem.')
-                                    }
-                                    if (emailAudience === 'external' && !externalList.trim()) {
-                                        return toast.error('Cole pelo menos um e-mail na lista externa.')
-                                    }
-                                    const audienceLabel = {
-                                        leads: 'leads (não pagaram)',
-                                        paid: 'clientes pagantes',
-                                        all: 'TODOS os usuários do sistema',
-                                        external: `lista externa`,
-                                    }[emailAudience]
-                                    if (!confirm(`⚠️ Confirmar disparo de e-mail para ${audienceLabel}?\n\nAssunto: "${emailSubject}"\n\nEste envio é irreversível.`)) return
-                                    setSendingEmail(true)
-                                    setEmailResult(null)
-                                    const result = await sendMarketingEmailAction(
-                                        emailSubject,
-                                        emailBody,
-                                        emailAudience,
-                                        emailAudience === 'external' ? externalList : undefined
-                                    )
-                                    setEmailResult(result)
-                                    if (result.error) {
-                                        toast.error('❌ Erro: ' + result.error)
-                                    } else if (result.sent > 0) {
-                                        toast.success(`✅ ${result.sent} e-mail(s) enviado(s) com sucesso!`)
-                                        setEmailSubject('')
-                                        setEmailBody('')
-                                        if (emailAudience === 'external') setExternalList('')
-                                    }
-                                    if (result.failed > 0) {
-                                        toast.error(`⚠️ ${result.failed} falha(s) de envio. Veja o relatório.`)
-                                    }
-                                    setSendingEmail(false)
-                                }}
-                                disabled={sendingEmail || !emailSubject.trim() || !emailBody.trim() || (emailAudience === 'external' && !externalList.trim())}
-                                className="w-full gradient-primary text-white font-bold h-12 rounded-xl text-sm flex items-center justify-center gap-2 hover:opacity-90 disabled:opacity-40 disabled:cursor-not-allowed transition-all"
-                            >
-                                {sendingEmail ? (
-                                    <><Loader2 className="w-4 h-4 animate-spin" /> Enviando...</>
-                                ) : (
-                                    <><Send className="w-4 h-4" /> Disparar E-mail Marketing</>
-                                )}
-                            </button>
-                        </div>
-
-                        {/* Painel direito: resultado + dicas */}
-                        <div className="space-y-4">
-
-                            {/* Resultado do último disparo */}
-                            {emailResult && (
-                                <div className="gradient-card border border-border rounded-xl p-6 space-y-4">
-                                    <h3 className="font-semibold text-foreground flex items-center gap-2">
-                                        <Send className="w-4 h-4 text-primary" /> Relatório do Disparo
-                                    </h3>
-                                    <div className="grid grid-cols-2 gap-3">
-                                        <div className="bg-emerald-500/10 border border-emerald-500/20 rounded-xl p-4 text-center">
-                                            <div className="text-3xl font-black text-emerald-400">{emailResult?.sent ?? 0}</div>
-                                            <div className="text-xs text-emerald-400/70 mt-1">✅ Enviados</div>
-                                        </div>
-                                        <div className="bg-red-500/10 border border-red-500/20 rounded-xl p-4 text-center">
-                                            <div className="text-3xl font-black text-red-400">{emailResult?.failed ?? 0}</div>
-                                            <div className="text-xs text-red-400/70 mt-1">❌ Falhas</div>
-                                        </div>
-                                    </div>
-                                    {(emailResult?.errors?.length ?? 0) > 0 && (
-                                        <div className="bg-secondary/30 rounded-lg p-3 space-y-1 max-h-40 overflow-y-auto">
-                                            <p className="text-xs font-bold text-muted-foreground mb-2">Detalhes das falhas:</p>
-                                            {emailResult?.errors?.map((err, i) => (
-                                                <p key={i} className="text-[10px] text-red-400 font-mono">{err}</p>
-                                            ))}
-                                        </div>
-                                    )}
-                                </div>
-                            )}
-
-
-                            {/* Dicas de uso */}
-                            <div className="gradient-card border border-border rounded-xl p-6 space-y-4">
-                                <h3 className="font-semibold text-foreground">💡 Dicas para boa conversão</h3>
-                                <div className="space-y-3">
-                                    {[
-                                        { icon: '🎯', title: 'Leads (Não Pagaram)', tip: 'Ofereça um bônus, desconto ou período grátis. Crie urgência com prazo.' },
-                                        { icon: '⭐', title: 'Clientes Pagantes', tip: 'Comunique novidades, atualizações e recursos exclusivos. Eles valorizam atenção.' },
-                                        { icon: '📝', title: 'Bons assuntos', tip: 'Use emojis, números e palavras como "exclusivo", "grátis" ou o nome deles.' },
-                                    ].map(item => (
-                                        <div key={item.title} className="flex gap-3">
-                                            <span className="text-lg shrink-0">{item.icon}</span>
-                                            <div>
-                                                <p className="text-xs font-bold text-foreground">{item.title}</p>
-                                                <p className="text-[11px] text-muted-foreground leading-relaxed">{item.tip}</p>
-                                            </div>
-                                        </div>
-                                    ))}
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            )}
-
-            {/* TAB: BLAST (Disparos) */}
-
 
         </div>
 

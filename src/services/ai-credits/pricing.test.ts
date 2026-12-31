@@ -16,9 +16,17 @@ describe('custo de cada uso da IA (dólar)', () => {
     it('sem "usage" não cobra', () => {
         expect(chatCostUsd('gpt-6-luna', null)).toBe(0)
     })
-    it('voz e transcrição têm custo pequeno e positivo', () => {
-        expect(ttsCostUsd('gpt-4o-mini-tts', 150)).toBeCloseTo((10 / 60) * 0.015, 9)
-        expect(transcriptionCostUsd(20_000)).toBeCloseTo((10 / 60) * 0.006, 9)
+    it('voz: cobra pelos tokens que a OpenAI informa (entrada, texto e áudio)', () => {
+        const usd = ttsCostUsd(150, { prompt_tokens: 100, completion_tokens: 260, completion_tokens_details: { audio_tokens: 200 } })
+        expect(usd).toBeCloseTo((100 * 2.5 + 60 * 10 + 200 * 64) / 1e6, 12)
+    })
+    it('voz sem "usage": estima pelo tamanho do texto', () => {
+        expect(ttsCostUsd(150)).toBeCloseTo((10 * 20 * 64) / 1e6, 12)
+    })
+    it('transcrição: usa a duração informada; sem ela, estima pelo tamanho', () => {
+        expect(transcriptionCostUsd(999_999, 30)).toBeCloseTo(0.5 * 0.0045, 12)
+        expect(transcriptionCostUsd(20_000)).toBeCloseTo((10 / 60) * 0.0045, 12)
+        expect(transcriptionCostUsd(20_000, null)).toBeCloseTo((10 / 60) * 0.0045, 12)
         expect(transcriptionCostUsd(0)).toBeGreaterThan(0) // mínimo de 1 segundo
     })
 })

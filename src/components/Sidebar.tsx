@@ -6,8 +6,8 @@ import { toast } from 'sonner'
 import { supabase } from '@/lib/supabase'
 import {
     Bot, LayoutDashboard, Smartphone, Brain, Users, Settings, LogOut, Shield, X, Menu,
-    CreditCard, LifeBuoy, MessageSquare, Filter, PlayCircle, BookOpen, Megaphone, Phone,
-    Rocket, MessageCircleCode, Building2, Clock, Package, ShoppingBag,
+    CreditCard, LifeBuoy, MessageSquare, Filter, PlayCircle, BookOpen, Megaphone,
+    MessageCircleCode, Building2, Clock, Package, ShoppingBag, Lightbulb,
     PanelLeftClose, PanelLeftOpen, Download, TrendingUp, Send, type LucideIcon, Coins, ShieldCheck, History, FileText, Share2, FlaskConical, CalendarDays, UserPlus, Instagram } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { canUseMetaAPI } from '@/lib/plan-features'
@@ -75,6 +75,7 @@ function buildGroups(isAdmin: boolean, metaAllowed: boolean, directAllowed: bool
                 { href: '/dashboard/configuracoes', label: 'Configurações', icon: Settings },
                 { href: '/dashboard/planos', label: 'Planos', icon: CreditCard },
                 { href: '/dashboard/tutoriais', label: 'Área de Membros', icon: PlayCircle },
+                { href: '/dashboard/ideias', label: 'Dar uma ideia', icon: Lightbulb },
                 { href: SUPPORT_URL, label: 'Suporte', icon: LifeBuoy, external: true },
             ],
         },
@@ -86,8 +87,7 @@ function buildGroups(isAdmin: boolean, metaAllowed: boolean, directAllowed: bool
                 { href: '/dashboard/admin', label: 'Painel Admin', icon: Shield },
                 { href: '/dashboard/admin/creditos', label: 'Créditos dos clientes', icon: Coins },
                 { href: '/dashboard/admin/paginas', label: 'Pedidos de página', icon: FileText },
-                { href: '/dashboard/admin/ligacao-ia', label: 'Ligação Automática IA', icon: Phone },
-                { href: '/dashboard/blast', label: 'Disparo Inteligente', icon: Rocket },
+                { href: '/dashboard/admin/ideias', label: 'Ideias dos clientes', icon: Lightbulb },
             ],
         })
     }

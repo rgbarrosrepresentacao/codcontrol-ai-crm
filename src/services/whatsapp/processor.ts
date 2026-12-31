@@ -106,7 +106,8 @@ export class ProcessorService {
 
             const formData = new FormData();
             formData.append('file', new File([audioBuffer as any], `audio.${ext}`, { type: mime }));
-            formData.append('model', 'whisper-1');
+            // O whisper-1 sai do ar em 26/02/2027; o gpt-transcribe é o substituto.
+            formData.append('model', 'gpt-transcribe');
             formData.append('language', 'pt');
 
             const whisperRes = await this.fetchWithTimeout('https://api.openai.com/v1/audio/transcriptions', {
@@ -119,7 +120,7 @@ export class ProcessorService {
                 const whisperData = await whisperRes.json();
                 // Créditos de IA: registra o gasto da transcrição (sem atrasar).
                 Promise.all([import('@/services/ai-credits/wallet'), import('@/services/ai-credits/pricing')])
-                    .then(([{ recordAiUsage }, { transcriptionCostUsd }]) => recordAiUsage(openaiKey, { kind: 'transcricao', model: 'whisper-1', units: audioBuffer.length, costUsd: transcriptionCostUsd(audioBuffer.length) }))
+                    .then(([{ recordAiUsage }, { transcriptionCostUsd }]) => recordAiUsage(openaiKey, { kind: 'transcricao', model: 'gpt-transcribe', units: audioBuffer.length, costUsd: transcriptionCostUsd(audioBuffer.length, whisperData.usage?.seconds) }))
                     .catch(() => { /* medidor nunca atrapalha */ });
                 return { text: whisperData.text, audioUrl };
             } else {

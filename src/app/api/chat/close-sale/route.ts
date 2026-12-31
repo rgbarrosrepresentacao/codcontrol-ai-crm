@@ -3,7 +3,6 @@ import { NextRequest, NextResponse } from 'next/server'
 import { createSupabaseServerClient } from '@/lib/supabase-server'
 import { getSupabaseAdmin } from '@/lib/supabase-admin'
 import { resolveAccount } from '@/services/team/account'
-import { sendMetaCapiEvent } from '@/lib/capi'
 import { sendPurchaseToMeta } from '@/services/ads/meta-ads'
 import { randomUUID } from 'crypto'
 
@@ -106,57 +105,6 @@ export async function POST(req: NextRequest) {
                 trigger: 'manual',
             })
             if (newFlow !== 'skipped') capiResult = { success: newFlow === 'sent' }
-        }
-
-        // 5b) Jeito antigo (menu "Pixel & Conversões"), só se o novo não mandou nada
-        if (sendToFacebook && newFlow === 'skipped') {
-            const { data: pixelSettings } = await db
-                .from('facebook_tracking_settings')
-                .select('*')
-                .eq('user_id', ownerId)
-                .eq('is_active', true)
-                .maybeSingle()
-
-            if (pixelSettings) {
-                const ipHeader = req.headers.get('x-forwarded-for') || req.headers.get('x-real-ip') || null
-                const userAgent = req.headers.get('user-agent') || null
-
-                capiResult = await sendMetaCapiEvent({
-                    userId: ownerId,
-                    pixelId: pixelSettings.pixel_id,
-                    capiTokenEncrypted: pixelSettings.capi_token_encrypted,
-                    testEventCode: pixelSettings.test_event_code,
-                    eventName: 'Purchase',
-                    eventId,
-                    contactId,
-                    conversationId: conversationId || null,
-                    saleId: saleData.id,
-                    user: {
-                        phone: contact.phone,
-                        name: contact.name || contact.push_name,
-                        email: null,
-                        ipAddress: ipHeader,
-                        userAgent,
-                    },
-                    custom: {
-                        value: parseFloat(value),
-                        productName,
-                        currency,
-                    },
-                })
-            } else {
-                // Log pending event (no pixel configured)
-                await db.from('conversion_events').insert({
-                    user_id: ownerId,
-                    sale_id: saleData.id,
-                    contact_id: contactId,
-                    conversation_id: conversationId || null,
-                    event_name: 'Purchase',
-                    event_id: eventId,
-                    status: 'pending',
-                    error_message: 'Pixel não configurado ou inativo',
-                })
-            }
         }
 
         return NextResponse.json({

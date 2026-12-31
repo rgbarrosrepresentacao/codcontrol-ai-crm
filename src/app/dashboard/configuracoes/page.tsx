@@ -18,7 +18,6 @@ export default function ConfiguracoesPage() {
     const [newPassword, setNewPassword] = useState('')
     const [showPassword, setShowPassword] = useState(false)
     const [changingPassword, setChangingPassword] = useState(false)
-    const [vapiKey, setVapiKey] = useState('')
 
     // Alertas de vendas
     const [notifPhone, setNotifPhone] = useState('')
@@ -34,7 +33,6 @@ export default function ConfiguracoesPage() {
             setProfile(p)
             setName(p?.name || '')
             setEmail(user.email || '')
-            setVapiKey(p?.vapi_api_key || '')
             setNotifPhone(p?.notification_whatsapp || '')
             setNotifEnabled(p?.sale_notifications_enabled ?? false)
             setLoading(false)

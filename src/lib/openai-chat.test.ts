@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { buildChatBody, chatCompletion, chatModel, isLegacyModel, DEFAULT_CHAT_MODEL, LEGACY_CHAT_MODEL } from './openai-chat';
+import { buildChatBody, chatCompletion, chatModel, isLegacyModel, DEFAULT_CHAT_MODEL, FALLBACK_CHAT_MODEL } from './openai-chat';
 
 const messages = [{ role: 'user', content: 'oi' }];
 
@@ -65,7 +65,7 @@ describe('plano B automático', () => {
         expect(b.model).toBe(DEFAULT_CHAT_MODEL);
     });
 
-    it('modelo indisponível: cai para o gpt-4o-mini com os parâmetros antigos', async () => {
+    it('modelo indisponível: cai para o modelo reserva, que não está para sair do ar', async () => {
         vi.spyOn(console, 'warn').mockImplementation(() => {});
         vi.spyOn(console, 'error').mockImplementation(() => {});
         const fetchMock = vi.fn()
@@ -76,7 +76,8 @@ describe('plano B automático', () => {
         const res = await chatCompletion('k', { messages, temperature: 0, maxTokens: 20 }, 1000);
         expect(res.status).toBe(200);
         const last = sentModels(fetchMock)[2];
-        expect(last).toEqual({ model: LEGACY_CHAT_MODEL, messages, temperature: 0, max_tokens: 20 });
+        expect(FALLBACK_CHAT_MODEL).toBe('gpt-5.6-luna');
+        expect(last).toEqual({ model: FALLBACK_CHAT_MODEL, messages, reasoning_effort: 'none', temperature: 0, max_completion_tokens: 20 });
     });
 
     it('chave errada ou sem crédito: não troca de modelo (o erro segue igual)', async () => {

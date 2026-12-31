@@ -43,24 +43,6 @@ cron.schedule('*/2 * * * *', async () => {
 });
 
 // ── Follow-up (IA de resgate) — roda a cada 5 minutos ────────────────────────
-// DESATIVADO: O módulo de follow-up automático antigo foi desativado.
-// cron.schedule('*/5 * * * *', async () => {
-//     console.log(`[CRON-FOLLOWUP] Triggering at ${new Date().toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo' })}`);
-//     try {
-//         const port = process.env.PORT || 3000;
-//         const res = await fetch(`http://127.0.0.1:${port}/api/cron/followup`, {
-//             headers: { 
-//                 'Content-Type': 'application/json',
-//                 'Authorization': `Bearer ${process.env.CRON_SECRET}`
-//             }
-//         });
-//         const data = await res.text();
-//         console.log(`[CRON-FOLLOWUP] Response (${res.status}):`, data);
-//     } catch (error) {
-//         console.error('[CRON-FOLLOWUP] Error:', error.message);
-//     }
-// });
-
 // ── Novo Módulo de Follow-up (Agendamento de Tentativas) — roda a cada 5 minutos ────
 cron.schedule('*/5 * * * *', async () => {
     console.log(`[CRON-FOLLOWUP-NEW] Triggering at ${new Date().toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo' })}`);

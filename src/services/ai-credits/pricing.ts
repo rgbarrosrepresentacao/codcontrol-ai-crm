@@ -16,6 +16,7 @@ export const MICROS_PER_REAL = 1_000_000
 interface TokenPrice { input: number; cached: number; output: number }
 const CHAT_PRICES: Array<[RegExp, TokenPrice]> = [
     [/^gpt-6-luna(?!-pro)/, { input: 0.10, cached: 0.01, output: 0.50 }],
+    [/^gpt-5\.6-luna(?!-pro)/, { input: 0.20, cached: 0.02, output: 1.20 }],
     [/^gpt-4o-mini/, { input: 0.15, cached: 0.075, output: 0.60 }],
 ]
 /** Modelo desconhecido: preço alto de propósito (melhor cobrar a mais do que dar prejuízo). */
@@ -42,21 +43,30 @@ export function chatCostUsd(model: string | null | undefined, usage: ChatUsage |
     return ((prompt - cached) * p.input + cached * p.cached + output * p.output) / 1_000_000
 }
 
-/** Voz da Camila (texto → áudio). Estimativa pelo tamanho do texto: ~15 letras por segundo de fala. */
-export function ttsCostUsd(model: string | null | undefined, chars: number): number {
-    const m = (model || '').toLowerCase()
-    const n = Math.max(0, chars)
-    if (m.startsWith('tts-1-hd')) return (n * 30) / 1_000_000
-    if (m.startsWith('tts-1')) return (n * 15) / 1_000_000
-    // gpt-4o-mini-tts: ~US$ 0,015 por minuto de áudio
-    const seconds = n / 15
-    return (seconds / 60) * 0.015
+/** Voz da Camila (texto → áudio) no gpt-audio-1.5: US$ por 1 milhão de tokens. */
+const VOICE_PRICE = { textIn: 2.5, textOut: 10, audioOut: 64 }
+
+export interface VoiceUsage {
+    prompt_tokens?: number
+    completion_tokens?: number
+    completion_tokens_details?: { audio_tokens?: number } | null
 }
 
-/** Áudio da cliente → texto (Whisper, US$ 0,006 por minuto). Duração estimada pelo tamanho do arquivo (ogg/opus ≈ 2 KB por segundo). */
-export function transcriptionCostUsd(bytes: number): number {
-    const seconds = Math.max(1, Math.round(Math.max(0, bytes) / 2000))
-    return (seconds / 60) * 0.006
+/** Custo da voz pelo "usage" da OpenAI; sem ele, estimativa: ~15 letras e ~20 tokens de áudio por segundo. */
+export function ttsCostUsd(chars: number, usage?: VoiceUsage | null): number {
+    if (!usage?.completion_tokens) return ((Math.max(0, chars) / 15) * 20 * VOICE_PRICE.audioOut) / 1_000_000
+    const audio = usage.completion_tokens_details?.audio_tokens || 0
+    const text = Math.max(0, usage.completion_tokens - audio)
+    return ((usage.prompt_tokens || 0) * VOICE_PRICE.textIn + text * VOICE_PRICE.textOut + audio * VOICE_PRICE.audioOut) / 1_000_000
+}
+
+/**
+ * Áudio da cliente → texto (gpt-transcribe, US$ 0,0045 por minuto).
+ * Sem a duração certa, estima pelo tamanho do arquivo (ogg/opus ≈ 2 KB por segundo).
+ */
+export function transcriptionCostUsd(bytes: number, seconds?: number | null): number {
+    const s = seconds && seconds > 0 ? seconds : Math.max(1, Math.round(Math.max(0, bytes) / 2000))
+    return (s / 60) * 0.0045
 }
 
 export interface CreditRates { usdBrl: number; margin: number }

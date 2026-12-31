@@ -1,18 +1,18 @@
 /**
  * Chamada única ao ChatGPT para todo o CRM.
  *
- * Modelo principal: gpt-6-luna (o gpt-4o-mini é desligado pela OpenAI em
- * 14/01/2027). Ele é um modelo que "pensa"; usamos reasoning_effort "none"
- * para responder rápido no WhatsApp.
+ * Modelo principal: gpt-6-luna. Ele é um modelo que "pensa"; usamos
+ * reasoning_effort "none" para responder rápido no WhatsApp.
  *
  * Plano B automático: se a OpenAI recusar o pedido (erro 400/404 — modelo
  * indisponível na conta ou parâmetro não aceito), tenta de novo sem
- * "temperature" e, se ainda falhar, usa o gpt-4o-mini como antes. Cada troca
- * aparece no log como [MODEL_FALLBACK]. Para voltar ao modelo antigo sem
- * publicar código: variável OPENAI_CHAT_MODEL=gpt-4o-mini no servidor.
+ * "temperature" e, se ainda falhar, usa o gpt-5.6-luna. Cada troca aparece no
+ * log como [MODEL_FALLBACK]. (O plano B antigo, gpt-4o-mini, sai do ar em
+ * 14/01/2027.) Para trocar o modelo principal sem publicar código: variável
+ * OPENAI_CHAT_MODEL no servidor.
  */
 
-export const LEGACY_CHAT_MODEL = 'gpt-4o-mini';
+export const FALLBACK_CHAT_MODEL = 'gpt-5.6-luna';
 export const DEFAULT_CHAT_MODEL = 'gpt-6-luna';
 
 export function chatModel(): string {
@@ -114,6 +114,6 @@ export async function chatCompletion(openaiKey: string, req: ChatRequest, timeou
         if (!isRejected(second.status)) return meter(second, openaiKey);
         reason = (await second.text()).slice(0, 300);
     }
-    console.error(`[MODEL_FALLBACK] ${model} indisponível (${first.status}); usando ${LEGACY_CHAT_MODEL}. Motivo: ${reason}`);
-    return meter(await post(buildChatBody(req, LEGACY_CHAT_MODEL), openaiKey, timeoutMs), openaiKey);
+    console.error(`[MODEL_FALLBACK] ${model} indisponível (${first.status}); usando ${FALLBACK_CHAT_MODEL}. Motivo: ${reason}`);
+    return meter(await post(buildChatBody(req, FALLBACK_CHAT_MODEL), openaiKey, timeoutMs), openaiKey);
 }

@@ -2,8 +2,8 @@
 
 import { getSupabaseAdmin } from '@/lib/supabase-admin'
 import { revalidatePath } from 'next/cache'
-import { kiwify } from '@/lib/kiwify'
-import { sendEmail, buildEmailTemplate, BulkEmailResult } from '@/lib/mail'
+import { kiwify, kiwifyKeys } from '@/lib/kiwify'
+import { monthTotals, salesWindow, toSale, type Sale } from '@/lib/kiwify-stats'
 import { createSupabaseServerClient } from '@/lib/supabase-server'
 
 async function requireAdmin() {
@@ -97,20 +97,27 @@ export async function deleteMaterialAction(id: string) {
 
 export async function getKiwifyStatsAction() {
     await requireAdmin()
+    if (!kiwifyKeys()) return { state: 'missing' as const }
     try {
-        const [salesData, balanceData] = await Promise.all([
-            kiwify.getSales(1, 15).catch((e) => {
-                console.error('[KIWIFY_ACTION] Sales error:', e.message)
-                return { data: [] }
-            }),
-            kiwify.getAccountBalance().catch((e) => {
-                console.error('[KIWIFY_ACTION] Balance error:', e.message)
-                return { balance: 0, pending: 0, currency: 'BRL' }
-            })
-        ])
-        return { sales: salesData.data || [], balance: balanceData }
+        const { start, end } = salesWindow()
+        const sales: Sale[] = []
+        let partial = false
+        for (let page = 1; ; page++) {
+            const res = await kiwify.getSales(start, end, page)
+            const rows = res.data || []
+            sales.push(...rows.map(toSale))
+            if (rows.length < (Number(res.pagination?.page_size) || 100)) break
+            if (page === 10) { partial = true; break }
+        }
+        const balance = await kiwify.getAccountBalance().catch((e) => {
+            console.error('[KIWIFY_ACTION] Balance error:', e.message)
+            return null
+        })
+        sales.sort((x, y) => y.createdAt.localeCompare(x.createdAt))
+        return { state: 'ok' as const, balance, month: monthTotals(sales), sales: sales.slice(0, 15), partial }
     } catch (e: any) {
-        throw new Error(e.message)
+        console.error('[KIWIFY_ACTION] Sales error:', e.message)
+        return { state: 'error' as const }
     }
 }
 
@@ -122,134 +129,5 @@ export async function refundKiwifyOrderAction(orderId: string) {
         return true
     } catch (e: any) {
         throw new Error(e.message)
-    }
-}
-
-import { parseEmailList, type EmailActionResult } from '@/lib/emailUtils'
-
-export async function sendMarketingEmailAction(
-    subject: string,
-    bodyContent: string,
-    audience: 'leads' | 'paid' | 'all' | 'external',
-    externalEmailList?: string // raw string with emails for audience === 'external'
-): Promise<EmailActionResult> {
-    await requireAdmin()
-    try {
-        // 1. Validações de segurança
-        if (!subject?.trim() || !bodyContent?.trim()) {
-            return { sent: 0, failed: 0, errors: [], error: 'Assunto e corpo do e-mail são obrigatórios.' }
-        }
-        if (!['leads', 'paid', 'all', 'external'].includes(audience)) {
-            return { sent: 0, failed: 0, errors: [], error: 'Público inválido.' }
-        }
-
-        // 3. Para lista externa, não precisa do banco
-        if (audience === 'external') {
-            if (!externalEmailList?.trim()) {
-                return { sent: 0, failed: 0, errors: [], error: 'Cole pelo menos um e-mail na lista externa.' }
-            }
-            const { valid, invalid, duplicates } = parseEmailList(externalEmailList)
-            if (valid.length === 0) {
-                return { sent: 0, failed: 0, errors: [], error: `Nenhum e-mail válido encontrado. ${invalid.length} inválido(s).` }
-            }
-            console.log(`[MAIL] Lista externa: ${valid.length} válidos, ${invalid.length} inválidos, ${duplicates} duplicatas removidas`)
-
-            const result: EmailActionResult = { sent: 0, failed: 0, errors: [] }
-            for (const email of valid) {
-                try {
-                    const html = buildEmailTemplate({
-                        userName: email.split('@')[0], // usa parte local do email como nome
-                        subject,
-                        bodyContent,
-                    })
-                    await sendEmail({ to: email, subject, htmlBody: html })
-                    result.sent++
-                    await new Promise(r => setTimeout(r, 150))
-                } catch (err: any) {
-                    result.failed++
-                    result.errors.push(`${email}: ${err.message}`)
-                    console.error(`[MAIL] Falha ao enviar para ${email}:`, err.message)
-                }
-            }
-            if (invalid.length > 0) {
-                result.errors.push(`--- ${invalid.length} e-mail(s) ignorado(s) por formato inválido: ${invalid.slice(0, 5).join(', ')}${invalid.length > 5 ? '...' : ''}`)
-            }
-            console.log(`[MAIL] Lista externa concluída: ${result.sent} enviados, ${result.failed} falhas`)
-            return result
-        }
-
-        // 2. Checar variáveis SMTP antes de tudo
-        const smtpHost = process.env.SMTP_HOST
-        const smtpUser = process.env.SMTP_USER
-        const smtpPass = process.env.SMTP_PASS
-        if (!smtpHost || !smtpUser || !smtpPass) {
-            console.error('[MAIL] SMTP não configurado:', { smtpHost, smtpUser: !!smtpUser, smtpPass: !!smtpPass })
-            return { sent: 0, failed: 0, errors: [], error: `SMTP não configurado: SMTP_HOST=${smtpHost || 'undefined'}` }
-        }
-
-        // 3. Cliente admin do Supabase (service role)
-        const adminSupabase = getSupabaseAdmin()
-
-        // 4. Buscar usuários conforme público selecionado
-        const { data: allUsers, error } = await adminSupabase
-            .from('profiles')
-            .select('id, name, email, stripe_subscription_status, is_admin')
-            .eq('is_active', true)
-            .not('email', 'is', null)
-
-        if (error) {
-            console.error('[MAIL] Erro ao buscar usuários:', error.message)
-            return { sent: 0, failed: 0, errors: [], error: 'Erro ao buscar usuários: ' + error.message }
-        }
-
-        const isPaid = (u: any) => {
-            return u.stripe_subscription_status === 'paid' || 
-                   u.stripe_subscription_status === 'active' ||
-                   u.stripe_subscription_status === 'aprovado' ||
-                   u.stripe_subscription_status === 'approved'
-        }
-        const isLead = (u: any) => !isPaid(u) && !u.is_admin
-
-        const targets = (allUsers || []).filter(u => {
-            if (u.is_admin || u.stripe_subscription_status === 'team_member') return false
-            if (audience === 'paid') return isPaid(u)
-            if (audience === 'leads') return isLead(u)
-            return true
-        })
-
-        console.log(`[MAIL] Iniciando disparo para ${targets.length} usuários (audience: ${audience})`)
-
-        // 5. Disparo com controle de resultado
-        const result: EmailActionResult = { sent: 0, failed: 0, errors: [] }
-
-        for (const user of targets) {
-            try {
-                const html = buildEmailTemplate({
-                    userName: user.name || 'Usuário',
-                    subject,
-                    bodyContent,
-                })
-                await sendEmail({
-                    to: user.email,
-                    toName: user.name || undefined,
-                    subject,
-                    htmlBody: html,
-                })
-                result.sent++
-                await new Promise(r => setTimeout(r, 150))
-            } catch (err: any) {
-                result.failed++
-                result.errors.push(`${user.email}: ${err.message}`)
-                console.error(`[MAIL] Falha ao enviar para ${user.email}:`, err.message)
-            }
-        }
-
-        console.log(`[MAIL] Disparo concluído: ${result.sent} enviados, ${result.failed} falhas`)
-        return result
-
-    } catch (err: any) {
-        // Nunca deixa o erro vazar como exceção para o cliente
-        console.error('[MAIL] Erro crítico no sendMarketingEmailAction:', err.message)
-        return { sent: 0, failed: 0, errors: [], error: err.message }
     }
 }

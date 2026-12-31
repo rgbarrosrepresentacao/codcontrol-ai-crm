@@ -380,5 +380,156 @@ export const MODULOS: Modulo[] = [
                 ]
             }
         ]
+    },
+    {
+        "title": "Novidades",
+        "subtitle": "As funções novas do CodControl",
+        "lessons": [
+            {
+                "n": 23,
+                "youtubeId": "8s-hBdPvk28",
+                "menu": "Disparo para clientes",
+                "title": "Disparo para Clientes – Mande Promoção pelo WhatsApp Oficial do Jeito Certo",
+                "duration": "02:37",
+                "summary": "Mande uma novidade ou promoção pelo seu número oficial da Meta para quem aceitou receber.",
+                "steps": [
+                    "No menu, em Marketing, clique em Disparo para clientes.",
+                    "O envio sai só pelo número oficial da Meta: até 100 por dia e 1.000 a cada 30 dias, das 8h às 21h. A Meta cobra por mensagem (cerca de R$ 0,32).",
+                    "Clique em Escrever nova mensagem. Onde colocar {nome}, entra o primeiro nome do cliente. Depois, Enviar para a Meta aprovar.",
+                    "Aprovada, clique em Testar no meu número para ver como chega.",
+                    "Escolha quem recebe: por etapa, por quem comprou ou não, por produto, ou a sua própria lista de números.",
+                    "Confira quantos vão receber e o custo, marque que essas pessoas aceitaram receber e clique em Enviar.",
+                    "Quem responder sair para de receber. Você também pode bloquear um número em Números bloqueados."
+                ]
+            },
+            {
+                "n": 24,
+                "youtubeId": "mcOvNaxIgJ8",
+                "menu": "Agenda",
+                "title": "Agenda com IA – A Inteligência Artificial Marca Horários pelo WhatsApp",
+                "duration": "01:51",
+                "summary": "Para quem trabalha com horário marcado: a IA oferece o que está livre, marca, remarca e desmarca pela conversa.",
+                "steps": [
+                    "No menu, em Vendas, clique em Agenda.",
+                    "Ligue a chave para a IA marcar horários sozinha.",
+                    "Em Configurar, marque os dias, o horário de abrir e fechar e a pausa de almoço.",
+                    "Cadastre os serviços e quantos minutos cada um dura, escolha quantas pessoas atende ao mesmo tempo e clique em Salvar.",
+                    "Na aba Horários você vê o dia. Depois do atendimento, marque Compareceu; para cancelar, Desmarcar.",
+                    "Cliente no balcão ou no telefone? Clique em Marcar horário. Vai folgar? Use Bloquear (folga)."
+                ]
+            },
+            {
+                "n": 25,
+                "youtubeId": "CKtYptMvucc",
+                "menu": "Testar minha IA",
+                "title": "Modelos Prontos e Testar Minha IA – Deixe a Atendente Pronta em Minutos",
+                "duration": "01:34",
+                "summary": "Comece por um modelo do seu tipo de negócio e converse com a IA antes de ela falar com o cliente.",
+                "steps": [
+                    "No menu Atendente IA, clique em Modelos prontos.",
+                    "Escolha o seu tipo de negócio: loja, salão e barbearia, clínica, ou gráfica e orçamentos.",
+                    "Responda o básico (nome, serviços e preços, endereço, horários e pagamento) e clique em Salvar e testar.",
+                    "Em Testar minha IA, escreva como se fosse o cliente. Nada é enviado no WhatsApp.",
+                    "Não gostou? Clique em Responda assim, escreva do seu jeito e clique em Ensinar a IA.",
+                    "Toque em Testar de novo para ver a resposta corrigida."
+                ]
+            },
+            {
+                "n": 26,
+                "youtubeId": "_a5r4dKVPoM",
+                "menu": "Direct do Instagram",
+                "title": "IA no Direct do Instagram – Atenda e Venda Também pelo Instagram",
+                "duration": "01:22",
+                "summary": "A IA também atende pelo Direct. Em liberação: o menu aparece para você assim que a Meta aprovar.",
+                "steps": [
+                    "No menu, em Canais, clique em Direct do Instagram.",
+                    "Clique em Ligar IA no Direct, entre na conta profissional da loja e deixe marcada a permissão de mensagens.",
+                    "Escolha de qual número a IA copia o jeito de atender e marque os produtos que ela pode vender.",
+                    "Clique em Atualizar botões do Direct: a cliente já vê um botão para cada produto, até quatro.",
+                    "O Instagram só deixa responder até 24 horas depois da última mensagem da cliente.",
+                    "Quer responder você mesmo por um tempo? Desmarque A IA responde sozinha."
+                ]
+            },
+            {
+                "n": 27,
+                "youtubeId": "Ff28BYvEfyE",
+                "menu": "Equipe",
+                "title": "Equipe – Outra Pessoa Atende sem Você Passar a Sua Senha",
+                "duration": "01:08",
+                "summary": "Cada pessoa da equipe entra com o próprio acesso e só vê o chat, a agenda e os avisos.",
+                "steps": [
+                    "No menu, em Conta, clique em Equipe.",
+                    "Quem você convidar não vê dinheiro, pedidos, produtos, campanhas nem configurações. São até três pessoas.",
+                    "Escreva o nome de quem vai atender e clique em Criar convite.",
+                    "Copie o link ou mande no WhatsApp. Ele vale por 7 dias, uma vez só.",
+                    "Se o link vencer, clique em Link novo.",
+                    "Para tirar o acesso, clique em Remover."
+                ]
+            },
+            {
+                "n": 28,
+                "youtubeId": "ySgY3EE_XbU",
+                "menu": "Etapas do CRM",
+                "title": "Etapas do CRM – Monte o Funil do Jeito do Seu Negócio",
+                "duration": "01:05",
+                "summary": "Mude a ordem e o nome das etapas, esconda as que não usa e crie até dez etapas suas.",
+                "steps": [
+                    "No menu, clique em CRM e depois em Editar etapas.",
+                    "Use as setas para mudar a ordem.",
+                    "Clique no nome para trocar. A IA continua marcando os contatos do mesmo jeito.",
+                    "Clique no olho para esconder uma etapa.",
+                    "Em Nova etapa, crie até dez etapas suas. Nelas, é você quem coloca os contatos.",
+                    "Clique em Salvar. Para desfazer tudo, use Voltar ao padrão."
+                ]
+            },
+            {
+                "n": 29,
+                "youtubeId": "wNedHBwHtnQ",
+                "menu": "Lembrete de Pix",
+                "title": "Lembrete de Pix – Recupere a Venda de Quem Gerou e Não Pagou",
+                "duration": "01:33",
+                "summary": "Se o Pix ou boleto não for pago, o cliente recebe um lembrete sozinho pelo seu número oficial.",
+                "steps": [
+                    "No menu, clique em Pedidos e depois em Lembrete de Pix.",
+                    "Escolha quanto tempo depois o lembrete sai (30 minutos é o recomendado), escreva o nome da empresa e salve.",
+                    "Clique em Pedir aprovação à Meta.",
+                    "Aprovada, clique em Testar no meu número.",
+                    "Marque Ligar o lembrete e salve.",
+                    "O envio é das 8h às 21h, uma vez por compra. Fora das 24 horas de conversa, a Meta cobra alguns centavos."
+                ]
+            },
+            {
+                "n": 30,
+                "youtubeId": "r9kv0F4KXgc",
+                "menu": "Avaliação no Google",
+                "title": "Avaliação no Google – Peça Estrelas aos Seus Clientes no Automático",
+                "duration": "01:29",
+                "summary": "Depois que o pedido fica entregue ou pago, o cliente recebe o seu link de avaliação do Google.",
+                "steps": [
+                    "No menu, clique em Pedidos e depois em Avaliação no Google.",
+                    "Regra do Google: só para quem atende o cliente pessoalmente, e nada de brinde ou desconto em troca.",
+                    "Cole o link de avaliação do seu Perfil da Empresa, escolha quando pedir, escreva o nome da empresa e salve.",
+                    "Clique em Pedir aprovação à Meta e, quando aprovar, faça um teste no seu número.",
+                    "Marque Ligar o pedido de avaliação e salve.",
+                    "Cada cliente recebe no máximo uma vez a cada 90 dias."
+                ]
+            },
+            {
+                "n": 31,
+                "youtubeId": "LbBPbwbZGis",
+                "menu": "Vender do meu jeito",
+                "title": "Venda do Meu Jeito – A IA Vende como Você Trabalha: Correios, Pix ou Retirada",
+                "duration": "01:14",
+                "summary": "Para quem vende pelos Correios, recebe antes ou entrega do próprio jeito: a IA segue o que você escrever.",
+                "steps": [
+                    "No menu Atendente IA, em Como você vende, escolha Do meu jeito.",
+                    "Nas instruções, clique em Colocar perguntas-guia.",
+                    "Responda como você entrega, como o cliente paga, o que pedir para fechar e o que a IA nunca deve dizer.",
+                    "Clique em Salvar configuração.",
+                    "Só um produto é diferente? Na ficha dele, em Produtos, marque Do meu jeito.",
+                    "O pedido aparece em Pedidos como Para enviar. Depois de mandar, marque como enviado."
+                ]
+            }
+        ]
     }
 ]

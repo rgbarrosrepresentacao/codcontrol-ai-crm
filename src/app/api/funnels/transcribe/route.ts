@@ -32,7 +32,7 @@ export async function POST(req: NextRequest) {
 
         const form = new FormData()
         form.append('file', new File([bytes], `audio.${path.split('.').pop()}`, { type: file.type || 'audio/ogg' }))
-        form.append('model', 'whisper-1')
+        form.append('model', 'gpt-transcribe')
         form.append('language', 'pt')
         const res = await fetch('https://api.openai.com/v1/audio/transcriptions', {
             method: 'POST',
@@ -44,10 +44,9 @@ export async function POST(req: NextRequest) {
             console.warn('[FUNNEL_TRANSCRIBE] A transcrição falhou:', res.status)
             return NextResponse.json({ text: null })
         }
-        const { text } = await res.json()
-        const seconds = oggOpusSeconds(bytes)
-        const costUsd = seconds ? (seconds / 60) * 0.006 : transcriptionCostUsd(bytes.length)
-        await recordAiUsage(key, { kind: 'transcricao', model: 'whisper-1', units: bytes.length, costUsd })
+        const { text, usage } = await res.json()
+        const costUsd = transcriptionCostUsd(bytes.length, usage?.seconds ?? oggOpusSeconds(bytes))
+        await recordAiUsage(key, { kind: 'transcricao', model: 'gpt-transcribe', units: bytes.length, costUsd })
         return NextResponse.json({ text: typeof text === 'string' ? text.trim() : null })
     } catch (err) {
         console.warn('[FUNNEL_TRANSCRIBE] Erro:', err instanceof Error ? err.message : err)
